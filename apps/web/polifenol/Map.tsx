@@ -93,7 +93,7 @@ function layout(scope: Node | null, width: number, height: number, zoom: number)
   const spread = Math.max(1, zoom);
 
   const progress = expansion(zoom);
-  const sizeFor = (node: Node) => 42 + 5 * Math.min(openPulls(node).length, 4);
+  const sizeFor = (node: Node) => 40 + 4 * Math.min(openPulls(node).length, 4);
   if (scope) {
     const positions = portrait
       ? ([
@@ -264,7 +264,7 @@ function Wire({
       className="wire cursor-pointer outline-none"
       data-active={active}
       opacity={
-        (muted ? 0.12 : 0.65) * (groupOf(event.from) === groupOf(event.to) ? a.visibility : 1)
+        (muted ? 0.08 : 0.55) * (groupOf(event.from) === groupOf(event.to) ? a.visibility : 1)
       }
       onClick={open}
       role="button"
@@ -282,7 +282,7 @@ function Wire({
         className="trace"
         d={path}
         stroke="var(--color-wire)"
-        strokeWidth="1.45"
+        strokeWidth="1.25"
         fill="none"
         strokeDasharray={event.kind === "Message" ? "5 5" : undefined}
       />
@@ -394,7 +394,7 @@ function GraphNode({
       <button
         type="button"
         data-node={node.name}
-        className={`node-tile relative flex size-full cursor-grab items-center gap-2.5 px-2 text-left active:cursor-grabbing ${cluster ? "cluster" : ""}`}
+        className="node-tile relative flex size-full cursor-grab items-center gap-3 px-2 text-left active:cursor-grabbing"
         aria-label={
           node.name +
           ", " +
@@ -411,24 +411,22 @@ function GraphNode({
         onClick={open}
         onDoubleClick={expand}
       >
-        <span
-          className="node-mark relative grid shrink-0 place-items-center"
-          style={{ width: size, height: size, background: node.color }}
-        >
-          <Identity node={node} size={size} tile />
+        <span className="relative shrink-0">
+          <Identity node={node} size={size} />
           <span
-            className="absolute -right-0.5 -bottom-0.5 size-3 rounded-full border-2 border-panel"
+            className="absolute -right-0.5 -bottom-0.5 size-3 rounded-full border-2 border-canvas"
             style={{ background: statusColors[status] }}
             aria-label={status}
           />
         </span>
         <span className="min-w-0 flex-1">
-          <span className="block text-[13px] font-semibold leading-5 tracking-tight whitespace-nowrap text-ink">
+          <span className="block text-sm font-semibold leading-5 tracking-tight whitespace-nowrap text-ink">
             {node.name}
           </span>
-          <span className="mt-1 flex h-4 items-center gap-1.5">
+          <span className="mt-1 flex h-4 items-center gap-2">
+            {prs.length > 0 && <span className="w-6 shrink-0" />}
             {cluster && (
-              <span className="mr-0.5 flex items-center gap-1 border-r border-line pr-1.5 text-[11px] font-medium text-muted">
+              <span className="flex items-center gap-1 text-xs font-medium text-muted">
                 <Layers size={12} />
                 {members.length}
               </span>
@@ -442,27 +440,27 @@ function GraphNode({
       {mine && (
         <button
           aria-current={isNext}
-          className="absolute -top-3 right-1 flex items-center gap-1 rounded-md border border-warning/30 bg-notice px-2 py-1 text-[10px] font-semibold text-warning hover:brightness-95 aria-[current=true]:border-warning aria-[current=true]:bg-warning aria-[current=true]:text-panel"
+          className="absolute -top-4 left-2 flex h-6 items-center gap-1.5 rounded-full bg-canvas px-2 text-[11px] font-semibold whitespace-nowrap text-warning hover:underline aria-[current=true]:bg-notice"
           aria-label={gt`Review request from ${{ agent: mine.name }}`}
           onClick={() => select({ node: nodeFor(mine.name) }, "Chat")}
         >
-          <Hand size={11} /> {cluster && isNext ? mine.name : "You"}
+          <Hand size={13} /> {cluster && isNext ? mine.name : "You"}
         </button>
       )}
       {working && (
         <button
-          className="absolute -top-8 left-1/3 z-10 flex -translate-x-1/2 items-center gap-1.5 rounded-md border border-accent/50 bg-panel px-2 py-1 text-[11px] font-semibold whitespace-nowrap text-accent hover:bg-hover"
+          className="absolute -top-5 right-0 z-10 flex items-center gap-1.5 rounded-md bg-canvas px-2 py-1 text-[11px] font-semibold whitespace-nowrap text-accent hover:bg-hover"
           aria-label={"Open chat with " + working.name}
           onClick={() => select({ node: nodeFor(working.name) }, "Chat")}
         >
           <MessageSquare size={12} />
-          {cluster ? working.name : "Open chat"}
+          {!mine && (cluster ? working.name : gt`Open chat`)}
         </button>
       )}
       {prs.length > 0 && (
-        <div className="absolute -bottom-3 right-2 flex w-max items-center gap-1">
+        <div className="absolute top-1/2" style={{ left: size + 16 }}>
           <button
-            className="flex items-center gap-1 rounded-md border border-line bg-panel px-1.5 py-0.5 text-[11px] font-semibold text-muted hover:text-ink"
+            className="flex h-6 items-center gap-1 rounded-sm px-1 text-xs font-medium text-muted hover:bg-hover hover:text-ink"
             aria-label={gt`Open PRs for ${{ node: node.name }}`}
             onClick={() => (prs.length === 1 ? openPull(prs[0]!) : select({ node }, "Connections"))}
           >
@@ -470,11 +468,7 @@ function GraphNode({
             {prs.length}
           </button>
           <div
-            className={
-              zoom > 1.25 || focusedPull
-                ? "flex gap-1"
-                : "hidden gap-1 group-hover:flex group-focus-within:flex"
-            }
+            className={`absolute top-full flex gap-1 pt-1 ${zoom > 1.25 || focusedPull ? "" : "hidden group-hover:flex group-focus-within:flex"}`}
           >
             {prs.map((pr) => (
               <PullButton
@@ -829,7 +823,7 @@ export function FactoryMap({
           {scope.name}
         </button>
       )}
-      <div className="floating absolute bottom-5 left-5 flex items-center p-1">
+      <div className="absolute bottom-4 left-4 flex items-center rounded-lg bg-canvas p-1">
         <button className="tool" aria-label="Zoom out" onClick={() => zoomAt(1 / 1.2)}>
           <Minus />
         </button>
@@ -863,7 +857,7 @@ export function FactoryMap({
           </span>
         ))}
       </div>
-      {!small && !preview && (
+      {!small && !preview && (zoom !== 1 || view.x !== 0 || view.y !== 0) && (
         <button
           className="floating absolute right-5 bottom-5 overflow-hidden"
           aria-label="Recenter map"

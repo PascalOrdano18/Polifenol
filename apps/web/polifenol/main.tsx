@@ -1,4 +1,6 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useTheme } from "../src/hooks/useTheme";
+import { applyThemePalette, resolveThemeHalf, type ThemeAppearance } from "../src/themePalette";
 import { GTProvider, useGT } from "gt-react";
 import { initializeI18n } from "../src/i18n/initializeI18n";
 import { resolveWebLocaleSelection } from "../src/i18n/locales";
@@ -13,7 +15,6 @@ import {
   Check,
   ChevronDown,
   Hand,
-  Layers,
   Network,
   Plus,
   Unplug,
@@ -155,20 +156,28 @@ function takeSnapshot(): GraphSnapshot | null {
 }
 
 const themeKey = "polifenol.theme";
-function initialTheme() {
+function initialTheme(): ThemeAppearance | null {
   try {
     const saved = window.localStorage.getItem(themeKey);
     if (saved === "light" || saved === "dark") return saved;
   } catch {
     // Storage may be disabled for local previews.
   }
-  return window.matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark";
+  return null;
 }
 
 function App({ restored }: { restored: GraphSnapshot | null }) {
   const gt = useGT();
   const newSession = gt`New session`;
-  const [theme, setTheme] = useState<"light" | "dark">(initialTheme);
+  const { theme: palette, themeHalves, resolvedTheme } = useTheme();
+  const [appearance, setTheme] = useState(initialTheme);
+  const theme = appearance ?? resolvedTheme;
+  // Use T3's palette for the graph window without changing other windows' appearance.
+  useLayoutEffect(() => {
+    const mode = appearance ?? resolvedTheme;
+    applyThemePalette(resolveThemeHalf(palette, themeHalves, mode), mode);
+    document.documentElement.classList.toggle("dark", mode === "dark");
+  }, [palette, themeHalves, appearance, resolvedTheme]);
   const nextTheme = theme === "light" ? "dark" : "light";
   function toggleTheme() {
     setTheme(nextTheme);
@@ -326,7 +335,7 @@ function App({ restored }: { restored: GraphSnapshot | null }) {
         data-platform={
           desktop ? (navigator.platform.startsWith("Mac") ? "mac" : "desktop") : undefined
         }
-        className="relative z-30 flex h-[56px] shrink-0 items-center justify-between border-b border-line bg-panel px-4 sm:px-6"
+        className="relative z-30 flex h-[56px] shrink-0 items-center justify-between bg-canvas px-4 sm:px-6"
       >
         <div className="flex items-center gap-4">
           <button onClick={() => enter(null)} aria-label="Polifenol home">
@@ -335,22 +344,28 @@ function App({ restored }: { restored: GraphSnapshot | null }) {
           <span className="hidden text-lg text-muted/40 lg:block">/</span>
           <div data-menu className="relative hidden lg:block">
             <button
+              aria-expanded={popup === "scope"}
               className="flex items-center gap-2 font-medium text-ink"
               onClick={() => setPopup(popup === "scope" ? null : "scope")}
             >
-              Flode Labs <ChevronDown size={14} className="muted" />
+              {scope && <Identity node={scope} size={22} />}
+              {scope?.name ?? "Flode Labs"} <ChevronDown size={14} className="muted" />
             </button>
             {popup === "scope" && (
               <div className="menu left-0">
                 <button className="row" onClick={() => enter(null)}>
-                  <Network size={15} /> Organization
+                  <Network size={18} className="mx-1 text-accent" /> Organization
+                  {!scope && <Check size={14} className="ml-auto text-accent" />}
                 </button>
                 {factory
                   .filter((node) => node.members.length > 1)
                   .map((node) => (
                     <button className="row" key={node.name} onClick={() => enter(node)}>
-                      <Layers size={15} />
+                      <Identity node={node} size={26} />
                       {node.name}
+                      {scope?.name === node.name && (
+                        <Check size={14} className="ml-auto text-accent" />
+                      )}
                     </button>
                   ))}
               </div>
@@ -368,7 +383,7 @@ function App({ restored }: { restored: GraphSnapshot | null }) {
                 name === "Graph" ? enter(null) : show(name === "Agents" ? "Agents" : "Automations")
               }
             >
-              <Icon size={16} />
+              <Icon size={16} className="min-[720px]:hidden" />
               <span className="hidden min-[720px]:block">
                 {name === "Automations" ? gt`Automations` : name}
               </span>
@@ -380,9 +395,12 @@ function App({ restored }: { restored: GraphSnapshot | null }) {
             aria-pressed={directory === "Open PRs"}
             onClick={() => show("Open PRs")}
           >
-            <PullRequestGlyph.pullRequest size={16} className="hidden min-[560px]:block" />
+            <PullRequestGlyph.pullRequest
+              size={16}
+              className="hidden min-[560px]:block min-[720px]:hidden"
+            />
             PRs
-            <span className="hidden rounded-full bg-hover px-1.5 text-[11px] leading-[18px] min-[360px]:inline">
+            <span className="hidden text-xs tabular-nums text-muted min-[360px]:inline">
               {pullRequests.length}
             </span>
           </button>
@@ -392,7 +410,7 @@ function App({ restored }: { restored: GraphSnapshot | null }) {
             aria-pressed={!!page.service}
             onClick={() => (page.service ? back() : openService("GitHub"))}
           >
-            <Unplug size={16} />
+            <Unplug size={16} className="min-[720px]:hidden" />
             <span className="hidden min-[720px]:block">Connections</span>
           </button>
         </nav>
@@ -410,9 +428,6 @@ function App({ restored }: { restored: GraphSnapshot | null }) {
             onClick={() => show("Search")}
           >
             <Search size={17} />
-            <kbd className="hidden rounded border border-line px-1.5 py-0.5 font-sans text-[11px] xl:block">
-              ⌘ K
-            </kbd>
           </button>
           <div data-menu className="relative">
             <button
@@ -465,10 +480,10 @@ function App({ restored }: { restored: GraphSnapshot | null }) {
           className="@container relative flex min-w-0 flex-1 flex-col"
           aria-label="Agent graph"
         >
-          <div className="relative z-10 flex shrink-0 flex-wrap items-center gap-1 border-b border-line bg-panel px-2 py-2.5 text-xs font-medium @[640px]:gap-3 @[640px]:px-5 @[920px]:text-sm">
+          <div className="relative z-10 flex shrink-0 flex-wrap items-center gap-1 bg-canvas px-2 py-2.5 text-xs font-medium @[640px]:gap-3 @[640px]:px-5 @[920px]:text-sm">
             <div data-menu className="relative shrink-0">
               <button
-                className="flex h-8 items-center gap-1 rounded-lg bg-notice px-1.5 font-semibold text-warning hover:brightness-95 @[380px]:gap-1.5 @[380px]:px-2 aria-expanded:ring-1"
+                className="flex h-8 items-center gap-1 rounded-lg hover:bg-notice px-1.5 font-semibold text-warning hover:brightness-95 @[380px]:gap-1.5 @[380px]:px-2 aria-expanded:ring-1"
                 aria-expanded={popup === "queue"}
                 aria-label={next ? gt`Needs you` : gt`All caught up`}
                 onClick={() => setPopup(popup === "queue" ? null : "queue")}
@@ -481,11 +496,7 @@ function App({ restored }: { restored: GraphSnapshot | null }) {
                 <span className="hidden @[360px]:inline">
                   {next ? gt`Your turn` : gt`All caught up`}
                 </span>
-                {next && (
-                  <span className="rounded bg-panel/75 px-1.5 py-0.5 text-xs text-warning">
-                    {queue.length}
-                  </span>
-                )}
+                {next && <span className="text-xs tabular-nums text-warning">{queue.length}</span>}
                 <ChevronDown size={13} className="muted" />
               </button>
               {popup === "queue" && (
@@ -523,7 +534,7 @@ function App({ restored }: { restored: GraphSnapshot | null }) {
                 aria-live="polite"
               >
                 <RequestSummary agent={next} />
-                <span className="primary h-8 text-xs">
+                <span className="flex shrink-0 items-center gap-1.5 text-xs font-semibold text-accent">
                   <MessageSquare size={14} /> {gt`Open chat`}
                 </span>
               </button>
@@ -550,7 +561,7 @@ function App({ restored }: { restored: GraphSnapshot | null }) {
                 onClick={() => setPopup(popup === "filters" ? null : "filters")}
               >
                 <SlidersHorizontal size={15} />
-                <span className="hidden @[640px]:block">Filters</span>
+                <span className="hidden @[900px]:block">Filters</span>
                 {activeFilter && <span className="size-1.5 rounded-full bg-emerald-600" />}
               </button>
               {popup === "filters" && (
@@ -598,7 +609,7 @@ function App({ restored }: { restored: GraphSnapshot | null }) {
             </div>
             <div data-menu className="relative ml-1 shrink-0 @[540px]:ml-2">
               <button
-                className="flex h-8 items-center justify-center gap-1.5 rounded-lg border border-line px-2 font-semibold text-ink hover:bg-hover @[540px]:px-3"
+                className="flex h-8 items-center justify-center gap-1.5 rounded-lg px-2 font-semibold text-ink hover:bg-hover @[540px]:px-3"
                 aria-label={newSession}
                 onClick={() => void launchSession()}
               >
@@ -692,6 +703,7 @@ function App({ restored }: { restored: GraphSnapshot | null }) {
             key={"event" in selected ? selected.event.trigger : selected.node.name}
             {...{
               selected,
+              theme,
               select,
               openPull,
               viewer,

@@ -1,8 +1,8 @@
-@import "tailwindcss" source(none);
+@import "../src/index.css";
 @source "./";
 
 @theme {
-  --color-canvas: #f8f9fb;
+  --color-canvas: #f9fafb;
   --color-panel: #fff;
   --color-line: #e0e4ea;
   --color-ink: #1b2331;
@@ -13,7 +13,7 @@
   --color-notice: #fff0cf;
   --color-deletion: #ba303b;
   --color-wire: #acb6c6;
-  --color-grid: #dde3eb;
+  --color-grid: #e7eaef;
   --font-sans: "Inter Variable", sans-serif;
 }
 @media (max-height: 560px) {
@@ -25,6 +25,9 @@
   }
 }
 @media (max-width: 1100px) {
+  header[data-platform] nav button svg {
+    display: block;
+  }
   header[data-platform] nav button span {
     display: none;
   }
@@ -56,8 +59,8 @@
     accent-color: var(--color-accent);
   }
   [data-theme="dark"] {
-    --color-canvas: #0d1016;
-    --color-panel: #14181f;
+    --color-canvas: #111316;
+    --color-panel: #191b20;
     --color-line: #2b313c;
     --color-ink: #edf1f7;
     --color-muted: #a5afc0;
@@ -66,8 +69,8 @@
     --color-warning: #ffca76;
     --color-notice: #3b2b18;
     --color-deletion: #ff8b94;
-    --color-wire: #495567;
-    --color-grid: #242b36;
+    --color-wire: #596376;
+    --color-grid: #1c1f24;
   }
   [data-theme="dark"] .github-logo {
     filter: invert(1);
@@ -79,7 +82,7 @@
     outline: 2px solid var(--color-accent);
     outline-offset: 2px;
   }
-  h3 {
+  h3:not(.markdown *) {
     @apply mt-6 mb-2 text-[11px] font-semibold tracking-widest text-muted uppercase;
   }
 }
@@ -103,13 +106,8 @@
     cursor: grab;
   }
   .node-tile {
-    background: var(--color-panel);
-    border: 1px solid color-mix(in srgb, currentColor 38%, var(--color-line));
-    border-radius: 16px;
-    box-shadow: 0 3px 8px #1118270b;
-  }
-  .node-mark {
-    border-radius: 50%;
+    background: var(--color-canvas);
+    border-radius: 18px;
   }
   .node-mark img {
     background: #fff;
@@ -117,21 +115,12 @@
     border-radius: 5px;
     filter: none !important;
   }
-  .cluster .node-mark {
-    border-radius: 11px;
-  }
-  .cluster::before {
-    content: "";
-    position: absolute;
-    inset: 3px 4px -5px;
-    background: color-mix(in srgb, currentColor 24%, var(--color-panel));
-    border: 1px solid color-mix(in srgb, currentColor 48%, var(--color-panel));
-    z-index: -1;
-    border-radius: 14px;
-  }
   .node-tile:is(:hover, :focus-visible, [aria-pressed="true"]) {
-    outline: 2px solid var(--color-accent);
-    outline-offset: 3px;
+    background: color-mix(in srgb, currentColor 9%, var(--color-canvas));
+  }
+  .node-tile:is(:focus-visible, [aria-pressed="true"]) {
+    outline: 1.5px solid currentColor;
+    outline-offset: 2px;
   }
   .pr-id {
     @apply inline-flex items-center justify-center gap-1 rounded-md border px-1.5 py-0.5 text-[11px] leading-4 font-semibold tabular-nums;

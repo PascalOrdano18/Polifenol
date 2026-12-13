@@ -163,36 +163,24 @@ export function IntegrationIcon({ name, size = 14 }: { name: string; size?: numb
   return <Icon size={size} aria-label={name} className="text-muted" />;
 }
 
-export function Identity({
-  node,
-  size = 32,
-  tile = false,
-}: {
-  node: Node;
-  size?: number;
-  tile?: boolean;
-}) {
+export function Identity({ node, size = 32 }: { node: Node; size?: number }) {
   const Icon = icons[node.name] ?? Bot;
   const provider =
     node.name === "Slack Intake" ? "Slack" : node.name === "GitHub Sync" ? "GitHub" : null;
   return (
     <span
-      className={
-        tile ? "grid shrink-0 place-items-center" : "grid shrink-0 place-items-center rounded-lg"
-      }
+      className={`node-mark grid shrink-0 place-items-center ${node.members.length > 1 ? "rounded-[28%]" : "rounded-full"}`}
       style={{
         width: size,
         height: size,
-        color: tile ? "light-dark(#fff, #10151e)" : node.color,
-        backgroundColor: tile
-          ? undefined
-          : `color-mix(in srgb, ${node.color} 14%, var(--color-panel))`,
+        color: "light-dark(#fff, #12151b)",
+        backgroundColor: node.color,
       }}
     >
       {provider ? (
-        <IntegrationIcon name={provider} size={Math.round(size * (tile ? 0.48 : 0.6))} />
+        <IntegrationIcon name={provider} size={Math.round(size * 0.62)} />
       ) : (
-        <Icon size={Math.round(size * (tile ? 0.46 : 0.57))} strokeWidth={1.7} />
+        <Icon size={Math.round(size * 0.54)} strokeWidth={1.8} />
       )}
     </span>
   );
