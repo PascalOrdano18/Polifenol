@@ -115,12 +115,32 @@
     border-radius: 5px;
     filter: none !important;
   }
-  .node-tile:is(:hover, :focus-visible, [aria-pressed="true"]) {
-    background: color-mix(in srgb, currentColor 9%, var(--color-canvas));
-  }
-  .node-tile:is(:focus-visible, [aria-pressed="true"]) {
-    outline: 1.5px solid currentColor;
+  .node-tile .node-mark {
+    outline: 3px solid transparent;
     outline-offset: 2px;
+    transition:
+      outline-color 180ms ease-out,
+      scale 180ms ease-out,
+      box-shadow 180ms ease-out;
+  }
+  .node-name {
+    color: var(--color-ink);
+  }
+  .graph-node:hover .node-name,
+  .node-tile:is(:focus-visible, [aria-pressed="true"]) .node-name {
+    color: color-mix(in srgb, var(--node-color) 65%, var(--color-ink));
+  }
+  .graph-node:hover .node-tile .node-mark,
+  .node-tile:is(:focus-visible, [aria-pressed="true"]) .node-mark {
+    scale: 1.055;
+    outline-color: color-mix(in srgb, var(--node-color) 44%, transparent);
+    box-shadow: 0 0 16px color-mix(in srgb, var(--node-color) 22%, transparent);
+  }
+  .node-tile[aria-pressed="true"] .node-mark {
+    outline-color: color-mix(in srgb, var(--node-color) 76%, transparent);
+  }
+  .graph-node .node-tile:active .node-mark {
+    scale: 0.97;
   }
   .pr-id {
     @apply inline-flex items-center justify-center gap-1 rounded-md border px-1.5 py-0.5 text-[11px] leading-4 font-semibold tabular-nums;
@@ -128,30 +148,57 @@
     background: color-mix(in srgb, var(--pr-color) 10%, var(--color-panel));
     border-color: color-mix(in srgb, var(--pr-color) 25%, var(--color-panel));
   }
-  .pr-id:is(:hover, [aria-pressed="true"]) {
+  .pr-id:hover {
+    border-color: var(--pr-color);
+  }
+  .pr-id[aria-pressed="true"] {
     color: var(--color-panel);
     background: var(--pr-color);
     border-color: var(--pr-color);
   }
-  .trace {
-    transition: stroke 0.16s;
+  .wire,
+  .wire-label {
+    transition: opacity 180ms ease-out;
   }
-  .map[data-labels="false"] .wire:not(:hover, :focus-visible, [data-active="true"]) .wire-label {
-    display: none;
+  .trace,
+  .wire-label rect {
+    transition:
+      stroke 180ms ease-out,
+      stroke-width 180ms ease-out;
+  }
+  .map[data-labels="false"] .wire:not(:hover, :focus-visible) .wire-label {
+    opacity: 0;
+    pointer-events: none;
   }
   .wire:is(:hover, :focus-visible, [data-active="true"]) {
     opacity: 1;
-    & .trace,
-    & rect {
+    & .trace {
       stroke: var(--color-accent);
-      stroke-width: 1.6;
+      stroke-width: 1.55;
     }
-    & text {
-      fill: var(--color-accent);
-    }
+  }
+  .wire:is(:hover, :focus-visible) rect {
+    stroke: var(--color-accent);
   }
   .muted {
     color: var(--color-muted);
+  }
+  :is(
+    .node-name,
+    .tab,
+    .row,
+    .tool,
+    .chip,
+    .primary,
+    .segment,
+    .pr-id,
+    .activity-bar button,
+    [data-menu] > button
+  ) {
+    transition:
+      color 150ms ease-out,
+      background-color 150ms ease-out,
+      border-color 150ms ease-out;
   }
   .tab {
     @apply flex items-center justify-center gap-2 border-b-2 border-transparent px-1 py-3 font-medium text-muted hover:text-ink aria-pressed:border-accent aria-pressed:text-accent;
@@ -164,19 +211,19 @@
     @apply shadow-lg absolute top-full z-30 mt-2 max-h-[72dvh] w-56 overflow-y-auto p-2;
   }
   .menu h3 {
-    @apply mt-2 px-2;
+    @apply mt-2 px-3;
   }
   .menu .row {
-    @apply px-2 py-2;
+    @apply px-3 py-2.5;
   }
   .segment {
-    @apply flex h-[30px] items-center gap-2 rounded-md px-3 text-muted hover:text-ink hover:bg-hover aria-pressed:bg-hover aria-pressed:text-ink;
+    @apply flex h-[30px] items-center gap-2 rounded-md px-3 text-muted hover:text-ink aria-pressed:bg-hover aria-pressed:text-ink;
   }
   .row {
-    @apply flex w-full shrink-0 items-center gap-3 rounded-lg px-1 py-3 text-left hover:bg-hover;
+    @apply flex w-full shrink-0 items-center gap-3 rounded-lg px-3 py-3 text-left hover:bg-hover/55;
   }
   .tool {
-    @apply grid size-[30px] place-items-center rounded-md hover:bg-hover;
+    @apply grid size-[30px] place-items-center rounded-lg hover:bg-hover/60;
   }
   .tool svg {
     @apply size-4;
@@ -187,5 +234,86 @@
   }
   .primary {
     @apply bg-ink text-panel;
+  }
+}
+.factory-map {
+  container-type: inline-size;
+}
+.signal {
+  stroke-dasharray: 5 95;
+  animation: transmit 2.2s linear infinite;
+}
+.worker,
+.merge-event {
+  animation: spawn 350ms ease-out;
+}
+.pulse {
+  animation: ping-worker 1.6s ease-out infinite;
+}
+.worker > span:first-child {
+  outline: 3px solid transparent;
+  transition: outline-color 180ms ease-out;
+}
+.work-branch:is(:hover, :focus-visible) .worker > span:first-child {
+  outline-color: color-mix(in srgb, currentColor 20%, transparent);
+}
+.factory-map[data-paused="true"] :is(.worker, .merge-event, .pulse) {
+  animation: none;
+}
+.factory-map[data-paused="true"] .signal {
+  animation-play-state: paused;
+}
+@keyframes transmit {
+  from {
+    stroke-dashoffset: 5;
+  }
+  to {
+    stroke-dashoffset: -95;
+  }
+}
+@keyframes spawn {
+  from {
+    opacity: 0;
+    scale: 0.7;
+  }
+  to {
+    opacity: 1;
+    scale: 1;
+  }
+}
+@keyframes ping-worker {
+  from {
+    opacity: 0.65;
+    scale: 1;
+  }
+  to {
+    opacity: 0;
+    scale: 1.8;
+  }
+}
+@container (width < 1030px) {
+  .activity-bar {
+    bottom: 3.4rem;
+    width: max-content;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .factory-map .node-tile .node-mark {
+    scale: 1;
+  }
+  .factory-map
+    :is(
+      .wire,
+      .wire-label,
+      .wire-label rect,
+      .trace,
+      .node-mark,
+      .node-name,
+      .worker > span:first-child
+    ) {
+    transition: none;
+  }
+  .factory-map :is(.signal, .pulse, .worker, .merge-event) {
+    animation: none;
   }
 }

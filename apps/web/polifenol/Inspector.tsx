@@ -1,6 +1,15 @@
 import { useGT } from "gt-react";
-import { lazy, Suspense, type ReactNode } from "react";
-import { ArrowLeft, ArrowRight, ChevronRight, Hand, Maximize2, Minimize2, X } from "lucide-react";
+import { lazy, Suspense, useRef, type ReactNode } from "react";
+import {
+  ArrowLeft,
+  ArrowRight,
+  ChevronRight,
+  Hand,
+  History,
+  Maximize2,
+  Minimize2,
+  X,
+} from "lucide-react";
 import {
   agents,
   connections,
@@ -10,7 +19,6 @@ import {
   nodeFor,
   nodeStatus,
   pending,
-  pullRequests,
   openPulls,
   team,
   type Agent,
@@ -21,6 +29,8 @@ import {
   type PullRequest,
   type Selection,
 } from "./factory";
+import type { Chats } from "./conversation";
+import type { Activity, Playback } from "./activity";
 import { PullDetails, PullList } from "./PullRequests";
 import { eventIcons, statusColors } from "./Map";
 import { Identity, IntegrationIcon } from "./Identity";
@@ -103,6 +113,7 @@ export function Panel({
   expanded = false,
   tools = false,
   chat = false,
+  firstMessage,
   maximize,
 }: {
   title: string;
@@ -112,18 +123,25 @@ export function Panel({
   expanded?: boolean;
   tools?: boolean;
   chat?: boolean;
+  firstMessage?: () => void;
   maximize?: (() => void) | undefined;
 }) {
+  const gt = useGT();
   return (
     <aside
       aria-label={title}
-      className={`absolute inset-y-0 right-0 z-20 flex shrink-0 flex-col border-l border-line ${chat ? "bg-background text-foreground" : "bg-panel"} ${expanded ? "w-full" : "w-[min(100%,410px)] min-[1180px]:relative"}`}
+      className={`absolute inset-y-0 right-0 z-20 flex shrink-0 flex-col border-l border-line ${chat ? "bg-background text-foreground" : "bg-panel"} ${expanded ? "w-full" : chat ? "w-[min(100%,520px)] min-[1180px]:relative" : "w-[min(100%,410px)] min-[1180px]:relative"}`}
     >
       <div className="flex items-center gap-2 px-3 py-2.5">
         <button className="tool" aria-label="Back" onClick={back}>
           <ArrowLeft />
         </button>
         <h2 className="mr-auto font-medium text-ink">{title}</h2>
+        {chat && (
+          <button className="tool" aria-label={gt`Jump to first message`} onClick={firstMessage}>
+            <History />
+          </button>
+        )}
         {maximize && (
           <button
             className="tool"
@@ -146,9 +164,8 @@ export function Panel({
   );
 }
 
-type ChatMessage = { id: number; author: Person; body: string; time: string };
-export type Chats = Record<string, ChatMessage[]>;
 export type InspectorProps = {
+  pulls: PullRequest[];
   theme: "light" | "dark";
   automate: (event: Flow) => void;
   selected: Selection;
@@ -169,7 +186,8 @@ export type InspectorProps = {
   decisions: Decisions;
   decide: (name: string, decision: Decisions[string] | null) => void;
   chats: Chats;
-  send: (agent: string, message: ChatMessage) => void;
+  playback: Playback;
+  send: (agent: string, body: string) => void;
 };
 
 function EventDetails({ event, select }: { event: Flow; select: InspectorProps["select"] }) {
@@ -208,6 +226,7 @@ export function Inspector(props: InspectorProps) {
   const { selected, select, viewer, decisions, enter, expanded, maximize, back, tab, setTab } =
     props;
   const gt = useGT();
+  const historyRef = useRef<() => void>(null);
   const close = () => select(null);
   if ("event" in selected)
     return (
@@ -226,7 +245,7 @@ export function Inspector(props: InspectorProps) {
   const list = connections(node);
   const chat = !cluster && tab === "Chat";
   const tools = !cluster && tab === "Tools";
-  const pulls = openPulls(node);
+  const pulls = openPulls(node, props.pulls);
   return (
     <Panel
       title={
@@ -241,6 +260,7 @@ export function Inspector(props: InspectorProps) {
       {...{ close, back, expanded }}
       tools={tools}
       chat={chat}
+      firstMessage={() => historyRef.current?.()}
       maximize={chat || tools ? maximize : undefined}
     >
       {!chat && (
@@ -310,8 +330,12 @@ export function Inspector(props: InspectorProps) {
       )}
       {expanded && tools && <hr className="mt-5 border-line" />}
       {chat && (
-        <Suspense fallback={null}>
-          <AgentChat key={viewer} {...props} agent={agent} />
+        <Suspense
+          fallback={
+            <div role="status" className="m-auto text-sm text-muted">{gt`Loading the thread…`}</div>
+          }
+        >
+          <AgentChat key={viewer} historyRef={historyRef} {...props} agent={agent} />
         </Suspense>
       )}
       {tools && (
@@ -353,6 +377,7 @@ export function Inspector(props: InspectorProps) {
 }
 
 export function Directory({
+  activity,
   access,
   openPull,
   mode,
@@ -366,17 +391,23 @@ export function Directory({
   close,
 }: {
   pull: PullRequest | undefined;
+  activity: Activity;
   mode: "Agents" | "Events" | "Search" | "Open PRs";
   back: () => void;
   query: string;
   setQuery: (query: string) => void;
   close: () => void;
 } & Pick<InspectorProps, "viewer" | "decisions" | "select" | "openPull" | "access">) {
+  const gt = useGT();
   const matches = (value: string) => value.toLowerCase().includes(query.toLowerCase().trim());
   if (pull) {
     return (
       <Panel title={"Pull request #" + pull.number} back={back} close={close}>
-        <PullDetails pr={pull} openChat={(name) => select({ node: nodeFor(name) }, "Chat")} />
+        <PullDetails
+          run={activity.lookup(pull.number)}
+          pr={pull}
+          openChat={(name) => select({ node: nodeFor(name) }, "Chat")}
+        />
       </Panel>
     );
   }
@@ -397,19 +428,36 @@ export function Directory({
     />
   );
   if (isPullList) {
-    const pulls = pullRequests
-      .filter((pr) =>
-        matches([`#${pr.number}`, pr.title, pr.repo, pr.status, pr.branch, ...pr.agents].join(" ")),
-      )
-      .reverse();
+    const matchPull = (pr: PullRequest) =>
+      matches(
+        [
+          `#${pr.number}`,
+          pr.title,
+          pr.repo,
+          pr.status,
+          pr.branch,
+          ...pr.agents,
+          ...pr.files.map((file) => file.path),
+        ].join(" "),
+      );
+    const pulls = activity.open.filter(matchPull).reverse();
+    const merged = activity.merged.filter(matchPull);
     return (
       <Panel title="Pull requests" back={back} close={close}>
         {search}
         <h3>{pulls.length} open</h3>
         {pulls.length > 0 ? (
           <PullList pulls={pulls} openPull={openPull} />
-        ) : (
+        ) : merged.length ? null : (
           <p className="muted break-words">No open pull requests match “{query}”</p>
+        )}
+        {merged.length > 0 && (
+          <>
+            <h3>
+              {gt`Recently merged`} · {merged.length}
+            </h3>
+            <PullList pulls={merged} openPull={openPull} />
+          </>
         )}
       </Panel>
     );
@@ -427,7 +475,9 @@ export function Directory({
                 const { tool, action, resource } = permissions[id];
                 return [tool, action, resource].join(" ");
               }),
-              ...openPulls(nodeFor(agent.name)).map((pr) => "#" + pr.number + " " + pr.title),
+              ...openPulls(nodeFor(agent.name), activity.open).map(
+                (pr) => "#" + pr.number + " " + pr.title,
+              ),
               groupOf(agent.name).name,
             ].join(" "),
           ),

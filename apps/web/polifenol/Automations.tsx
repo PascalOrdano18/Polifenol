@@ -115,7 +115,7 @@ export function Automations({
             return (
               <div key={rule.id}>
                 <button
-                  className="flex w-full items-center gap-3 rounded-lg px-1 py-4 text-left hover:bg-hover"
+                  className="flex w-full items-center gap-3 rounded-lg px-3 py-4 text-left transition-colors hover:bg-hover/55"
                   onClick={() => edit(rule)}
                 >
                   <span className="min-w-0 flex-1">

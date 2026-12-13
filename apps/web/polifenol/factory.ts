@@ -1006,8 +1006,8 @@ export const pullRequests = [
 
 export type PullRequest = (typeof pullRequests)[number];
 
-export function openPulls(node: Node) {
-  return pullRequests.filter((pr) => node.members.some((agent) => pr.agents.includes(agent.name)));
+export function openPulls(node: Node, pulls: PullRequest[]) {
+  return pulls.filter((pr) => node.members.some((agent) => pr.agents.includes(agent.name)));
 }
 
 export function integrations(node: Node, access: Access) {
