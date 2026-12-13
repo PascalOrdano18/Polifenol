@@ -13368,7 +13368,14 @@
   "3399ff8d8652ca56": "Threads stay in their current lists.",
   "4ae50f4e814f3569": "Keep a machine's related threads together in the thread list, with threads from other projects and machines. Its agents can read and change groups. Turn it on for each machine. Long press a thread to add it to a group, or a group's heading to rename or ungroup it.",
   "47cd1f3aafc890ef": [
-    ["count", "plural", { "one": [["shown"], " thread"], "other": [["shown"], " threads"] }]
+    [
+      "count",
+      "plural",
+      {
+        "one": [["shown"], " thread"],
+        "other": [["shown"], " threads"]
+      }
+    ]
   ],
   "079c938b15263152": [
     [
@@ -13951,5 +13958,9 @@
   "d0a912f64f4ba86f": "You stay in control",
   "3719e4ffbc0829ba": ["Runs on ", ["name"], "'s account"],
   "5496ee8e7e867ea0": [["name"], "'s account"],
-  "b3d14fe0d5a4e374": ["Answered by ", ["name"]]
+  "b3d14fe0d5a4e374": ["Answered by ", ["name"]],
+  "479399190a553894": "Organization",
+  "aa1af718da80d030": "Admin",
+  "7ee3d5dc2efd354b": "Member",
+  "f6edcb17e2af24fe": "Your name"
 }
