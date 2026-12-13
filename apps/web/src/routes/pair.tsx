@@ -1,4 +1,5 @@
 import { createFileRoute, redirect, useRouter } from "@tanstack/react-router";
+import { fromPolifenol, liveUrl, newSessionUrl, showLiveGraph } from "../polifenolSession";
 
 import {
   HostedPairingRouteSurface,
@@ -47,7 +48,7 @@ function PairRouteView() {
       auth={authGateState.auth}
       onAuthenticated={() => {
         // Recreate the connection so WebSocket and cached scopes use the new pairing cookie.
-        router.history.replace("/");
+        router.history.replace(showLiveGraph ? liveUrl : fromPolifenol ? newSessionUrl : "/");
         router.history.flush();
         window.location.reload();
       }}

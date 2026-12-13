@@ -28,7 +28,7 @@ import { useEnvironmentQuery } from "../src/state/query";
 import { Connections } from "./Connections";
 import { FactoryProvider, useFactory } from "./context";
 import { agentNode, type Node, nodeAt, personName, type Selection, waitingOn } from "./factory";
-import { EntryForm, type EntryKind, type FormTarget, nouns, WhoAreYou } from "./Form";
+import { EntryForm, type EntryKind, type FormTarget, nouns } from "./Form";
 import { Avatar, IntegrationIcon } from "./Identity";
 import { Directory, type DirectoryMode, Inspector, Panel } from "./Inspector";
 import { FactoryMap, type Filters, flowKinds } from "./Map";
@@ -88,7 +88,7 @@ function Graph({
   server: Server;
   openServer: (id: EnvironmentId) => void;
 }) {
-  const { graph, problems, directory: folder, canEdit, viewer, quickSave } = useFactory();
+  const { graph, problems, directory: folder, canEdit, members, viewer, quickSave } = useFactory();
   const openChats = useNavigateToMainApp();
   const [history, setHistory] = useState<Page[]>([]);
   const page = history.at(-1) ?? home;
@@ -98,7 +98,6 @@ function Graph({
   const scope = opened !== null && opened.inside.length > 0 ? opened : null;
   const [filters, setFilters] = useState(defaults);
   const [popup, setPopup] = useState<"filters" | "scope" | "add" | null>(null);
-  const [askingWho, setAskingWho] = useState(viewer === null);
   const [reset, setReset] = useState(0);
   const count = graph.nodes.flatMap((node) => waitingOn(node, viewer)).length;
 
@@ -123,11 +122,7 @@ function Graph({
     if (next === directory) back();
     else push({ directory: next });
   }
-  function openForm(target: FormTarget) {
-    push({ form: target });
-    // An agent needs an owner, and the history a name.
-    if (viewer === null) setAskingWho(true);
-  }
+  const openForm = (target: FormTarget) => push({ form: target });
   function saved({ kind, id }: FormTarget, entry: string) {
     const selection: Selection | null =
       kind === "agents"
@@ -162,6 +157,7 @@ function Graph({
   const activeFilter = filters.service || filters.kind || !filters.labels;
   const connectionsPage = history.findLast((entry) => entry.service !== undefined);
   const onConnections = page.service !== undefined;
+  const organization = members?.organization?.name ?? server.label;
 
   return (
     <div
@@ -187,13 +183,14 @@ function Graph({
               aria-expanded={popup === "scope"}
               onClick={() => setPopup(popup === "scope" ? null : "scope")}
             >
-              <span className="truncate">{scope?.name ?? server.label}</span>
+              <span className="truncate">{scope?.name ?? organization}</span>
               <ChevronDown size={14} className="muted shrink-0" />
             </button>
             {popup === "scope" && (
               <div className="menu left-0">
                 <button className="row" onClick={() => enter(null)}>
-                  <Network size={15} /> Organization
+                  <Network size={15} className="shrink-0" />
+                  <span className="truncate">{organization}</span>
                 </button>
                 {graph.nodes
                   .filter((node) => node.inside.length > 0)
@@ -266,17 +263,14 @@ function Graph({
             <MessagesSquare size={16} />
             <span className="hidden xl:block">Chats</span>
           </button>
-          <button
-            className="flex items-center gap-2"
-            aria-label={viewer ? "You are " + personName(graph, viewer) : "Say who you are"}
-            onClick={() => setAskingWho(true)}
-          >
-            {viewer ? (
+          {viewer && (
+            <button
+              aria-label={"You are " + personName(graph, viewer)}
+              onClick={() => openForm({ kind: "people", id: viewer })}
+            >
               <Avatar person={viewer} />
-            ) : (
-              <span className="text-xs font-medium text-muted hover:text-ink">Who are you?</span>
-            )}
-          </button>
+            </button>
+          )}
         </div>
       </header>
       {problems.length > 0 && (
@@ -516,15 +510,6 @@ function Graph({
           />
         )}
       </main>
-      {askingWho && (
-        <WhoAreYou
-          close={() => setAskingWho(false)}
-          edit={(id) => {
-            setAskingWho(false);
-            openForm({ kind: "people", id });
-          }}
-        />
-      )}
     </div>
   );
 }

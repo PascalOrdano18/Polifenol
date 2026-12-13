@@ -15,7 +15,7 @@ import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime"
 import type { ProviderClientDefinition } from "@t3tools/provider-core/client";
 import {
   type AcpRegistrySearchAgent,
-  AuthProvidersManageScope,
+  AuthSettingsWriteScope,
   ProviderInstanceId,
   ProviderDriverKind,
   type EnvironmentId,
@@ -170,7 +170,8 @@ export function AddProviderInstanceDialog({
   const settings = useEnvironmentSettings(environmentId);
   const secretSources = useSecretSources(environmentId);
   const persistProviderInstance = usePersistEnvironmentProviderInstanceMutation(environmentId);
-  const canManageProviders = useEnvironmentScope(environmentId, AuthProvidersManageScope);
+  // A new instance runs on its creator's account, so anyone who may save settings adds one.
+  const canAddInstance = useEnvironmentScope(environmentId, AuthSettingsWriteScope);
 
   const [wizardStep, setWizardStep] = useState(0);
   const [addingChatGptAccount, setAddingChatGptAccount] = useState(false);
@@ -385,7 +386,7 @@ export function AddProviderInstanceDialog({
 
   // `signIn` moves on to the new instance's sign-in instead of closing, as Sign in to Codex does.
   const handleSave = async ({ signIn = false } = {}) => {
-    if (!readEnvironmentScope(environmentId, AuthProvidersManageScope)) return;
+    if (!readEnvironmentScope(environmentId, AuthSettingsWriteScope)) return;
     if (isSaving || createdInstanceId) return;
     setHasAttemptedSubmit(true);
     if (instanceIdError !== null || (isAcpRegistry && acpSelectionError !== null)) return;
@@ -789,7 +790,7 @@ export function AddProviderInstanceDialog({
                   </Button>
                   <Button
                     size="sm"
-                    disabled={isSaving || !canManageProviders || instanceIdError !== null}
+                    disabled={isSaving || !canAddInstance || instanceIdError !== null}
                     onClick={() => void handleSave({ signIn: true })}
                   >
                     {isSaving ? gt`Adding...` : gt`Sign in to Codex`}
@@ -806,7 +807,7 @@ export function AddProviderInstanceDialog({
               ) : (
                 <Button
                   size="sm"
-                  disabled={isSaving || !canManageProviders}
+                  disabled={isSaving || !canAddInstance}
                   onClick={() => void handleSave()}
                 >
                   {isSaving

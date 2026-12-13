@@ -2,6 +2,8 @@ import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import {
   DEFAULT_SERVER_SETTINGS,
+  MemberId,
+  OWNER_MEMBER_ID,
   type ManagedPolicyDocument,
   ModelSelection,
   ProjectId,
@@ -2550,3 +2552,87 @@ it.effect("publishes edits made before the restored settings watch is registered
     }).pipe(Effect.provide(settingsLayer));
   }).pipe(Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))),
 );
+
+it.effect("saves an instance's owner and sign-in directory from the saving session", () => {
+  const ana = MemberId.make("ana");
+  const beto = MemberId.make("beto");
+  const claude = ProviderDriverKind.make("claudeAgent");
+  const id = ProviderInstanceId.make;
+  const actor = (memberId: MemberId, managesProviders: boolean) => ({
+    memberId,
+    managesProviders,
+    signInHome: (owner: MemberId, instanceId: ProviderInstanceId) =>
+      `/state/members/${owner}/${instanceId}`,
+  });
+  return Effect.gen(function* () {
+    const service = yield* ServerSettingsModule.ServerSettingsService;
+    // A client's owner and directory never count; a member signs in under their own.
+    yield* service.updateProviderInstance(
+      {
+        operation: "create",
+        instanceId: id("claude_ana"),
+        instance: { driver: claude, ownerMemberId: beto, config: { homePath: "~/.claude" } },
+      },
+      {},
+      actor(ana, false),
+    );
+    yield* service.updateProviderInstance(
+      {
+        operation: "upsert",
+        instanceId: id("claude_ana"),
+        instance: {
+          driver: claude,
+          displayName: "Ana",
+          ownerMemberId: OWNER_MEMBER_ID,
+          config: { homePath: "~/.claude" },
+        },
+      },
+      {},
+      actor(ana, false),
+    );
+    // An admin's edit keeps the owner, and the built-in default stays the owner's.
+    yield* service.updateProviderInstance(
+      {
+        operation: "upsert",
+        instanceId: id("claude_beto"),
+        instance: { driver: claude, enabled: false },
+      },
+      {},
+      actor(OWNER_MEMBER_ID, true),
+    );
+    yield* service.updateProviderInstance(
+      {
+        operation: "upsert",
+        instanceId: id("claudeAgent"),
+        instance: { driver: claude, enabled: false },
+      },
+      {},
+      actor(ana, true),
+    );
+    const { providerInstances } = yield* service.getSettings;
+    assert.deepStrictEqual(providerInstances[id("claude_ana")], {
+      driver: claude,
+      displayName: "Ana",
+      ownerMemberId: ana,
+      config: { homePath: "/state/members/ana/claude_ana" },
+    });
+    assert.equal(providerInstances[id("claude_beto")]?.ownerMemberId, beto);
+    assert.deepStrictEqual(providerInstances[id("claude_beto")]?.config, {
+      homePath: "/state/members/beto/claude_beto",
+    });
+    assert.equal(providerInstances[id("claudeAgent")]?.ownerMemberId, undefined);
+    assert.equal(providerInstances[id("claudeAgent")]?.config, undefined);
+  }).pipe(
+    Effect.provide(
+      ServerSettingsModule.ServerSettingsService.layerTest({
+        providerInstances: {
+          [id("claude_beto")]: {
+            driver: claude,
+            ownerMemberId: beto,
+            config: { homePath: "/state/members/beto/claude_beto" },
+          },
+        },
+      }),
+    ),
+  );
+});

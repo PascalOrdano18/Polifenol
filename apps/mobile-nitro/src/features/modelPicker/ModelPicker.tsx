@@ -52,7 +52,9 @@ import {
   defaultNewThreadRuntimeMode,
   newChatDraftAtom,
 } from "../../state/newChat.ts";
+import { useEnvironmentMembers } from "../../state/members.ts";
 import { serverEnvironment } from "../../state/server.ts";
+import { otherProviderInstanceOwner } from "@t3tools/client-runtime/state/members";
 import {
   type ComposerSettings,
   composerSettingsAtom,
@@ -70,6 +72,7 @@ import { useTheme } from "../../ui/theme.ts";
 import { SwitchGlyph } from "../settings/controls.tsx";
 import {
   buildModelOptions,
+  choosableModelOptions,
   findModelOption,
   groupByProvider,
   type ModelOption,
@@ -151,10 +154,22 @@ export function useThreadPicks(ref: ThreadRef | null) {
         )
       : null) ??
     (draftProjectId ? defaultNewThreadModel(config, project) : null);
-  const options = buildModelOptions(config, selection, projectId);
+  const members = useEnvironmentMembers(ref?.environmentId ?? null);
+  // A thread on the server keeps its instance whoever writes; new picks stay on one's own account.
+  const options = choosableModelOptions(
+    buildModelOptions(config, selection, projectId),
+    config,
+    members?.me,
+    shell?.modelSelection.instanceId,
+  );
   const current = findModelOption(config, options, selection);
   return {
     config,
+    accountOwner: otherProviderInstanceOwner(
+      members?.members,
+      members?.me,
+      selection ? config?.settings.providerInstances[selection.instanceId] : undefined,
+    ),
     projectId,
     options,
     selection,
@@ -176,7 +191,7 @@ function descriptor(descriptors: ReadonlyArray<ProviderOptionDescriptor>, id: st
 /** What the composer chip shows: the model's short name and its reasoning effort. */
 export function useModelSummary(ref: ThreadRef) {
   const m = useMessages();
-  const { current, selection } = useThreadPicks(ref);
+  const { current, selection, accountOwner } = useThreadPicks(ref);
   const effort = descriptor(optionDescriptors(current, selection), "effort");
   const effortValue = getProviderOptionCurrentValue(effort, selection);
   const effortLabel =
@@ -187,6 +202,8 @@ export function useModelSummary(ref: ThreadRef) {
     driver: current?.driver ?? null,
     label: current?.shortName ?? selection?.model ?? m(msg("Model")),
     effortLabel,
+    /** Whose account the thread runs on, when it is not the viewer's. */
+    accountOwnerName: accountOwner?.displayName,
   };
 }
 
@@ -656,8 +673,13 @@ function ModelPickerContent() {
   const draftConfig = useAtomValue(
     serverEnvironment.configValueAtom(draftTarget?.environmentId ?? null),
   );
+  const draftMembers = useEnvironmentMembers(draftTarget?.environmentId ?? null);
   const draftOptions = draftTarget
-    ? buildModelOptions(draftConfig, draftTarget.selection, draftTarget.projectId)
+    ? choosableModelOptions(
+        buildModelOptions(draftConfig, draftTarget.selection, draftTarget.projectId),
+        draftConfig,
+        draftMembers?.me,
+      )
     : [];
   const draftCurrent = draftTarget
     ? findModelOption(draftConfig, draftOptions, draftTarget.selection)

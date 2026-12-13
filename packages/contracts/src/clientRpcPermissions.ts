@@ -19,7 +19,14 @@ import { WS_METHODS } from "./rpc.ts";
 
 /** Incremental client enforcement; the server still authorizes every request. */
 export const CLIENT_GUARDED_RPC_SCOPES = {
-  [WS_METHODS.providerAuthRemoveMethod]: AuthProvidersManageScope,
+  [WS_METHODS.membersInvite]: AuthAccessWriteScope,
+  [WS_METHODS.membersUpdate]: AuthAccessWriteScope,
+  [WS_METHODS.membersRemove]: AuthAccessWriteScope,
+  [WS_METHODS.membersUpdateMe]: AuthSettingsWriteScope,
+  [WS_METHODS.organizationCreate]: AuthAccessWriteScope,
+  [WS_METHODS.organizationUpdate]: AuthAccessWriteScope,
+  // On an instance on the caller's own account; the server checks whose it is.
+  [WS_METHODS.providerAuthRemoveMethod]: AuthSettingsWriteScope,
   // An MCP sign-in stores a credential for the agent, as an account sign-in does.
   [WS_METHODS.providerMcpSignInStart]: AuthProvidersManageScope,
   [WS_METHODS.mcpGatewaySignInStart]: AuthProvidersManageScope,

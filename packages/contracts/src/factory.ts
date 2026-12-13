@@ -51,6 +51,9 @@ export const FactoryPerson = Schema.Struct({
   name: text("Full name."),
   color: Schema.optionalKey(text("Color of their avatar.")),
   photo: Schema.optionalKey(text("Address of a picture of them.")),
+  member: Schema.optionalKey(
+    text("Which member of the organization they are. Filled in when they are given an agent."),
+  ),
 });
 export type FactoryPerson = typeof FactoryPerson.Type;
 
@@ -275,8 +278,6 @@ export const FactoryEditInput = Schema.Struct({
   changes: Schema.Array(FactoryChange).check(Schema.isMinLength(1), Schema.isMaxLength(200)),
   /** Says in the history what was done. */
   summary: TrimmedNonEmptyString.check(Schema.isMaxLength(200)),
-  /** The person at the screen, as they say. Names the change in the history and grants nothing. */
-  person: Schema.optionalKey(FactoryId),
 });
 export type FactoryEditInput = typeof FactoryEditInput.Type;
 
@@ -330,7 +331,7 @@ export class FactoryStartError extends Schema.TaggedError<FactoryStartError>()(
   "FactoryStartError",
   {
     agent: FactoryId,
-    reason: Schema.Literals(["unknown_agent", "runs_elsewhere", "launch_failed"]),
+    reason: Schema.Literals(["unknown_agent", "runs_elsewhere", "other_account", "launch_failed"]),
     cause: Schema.optionalKey(Schema.Defect()),
   },
 ) {
@@ -340,6 +341,8 @@ export class FactoryStartError extends Schema.TaggedError<FactoryStartError>()(
         return `${this.agent} is not in agents.yaml.`;
       case "runs_elsewhere":
         return `${this.agent} does not run on this server.`;
+      case "other_account":
+        return `${this.agent} runs on another member's account, so only they can start it.`;
       case "launch_failed":
         return `${this.agent} could not be started.`;
     }

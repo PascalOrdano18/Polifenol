@@ -16,7 +16,6 @@ import * as FactoryFiles from "./FactoryFiles.ts";
 const addAna: FactoryEditInput = {
   changes: [{ kind: "people", id: "ana", before: null, after: { name: "Ana Ruiz" } }],
   summary: "Add Ana Ruiz",
-  person: "ana",
 };
 
 /** A T3 home inside a repository of something else, and the factory's folder in it. */
@@ -63,7 +62,7 @@ it.layer(layer, { excludeTestServices: true })("FactoryFiles", (it) => {
         "people.yaml": "# Ask first.\nbo:\n  name: Bo\n",
       });
       yield* fileSystem.writeFileString(at("notes.txt"), "mine");
-      yield* service.edit(addAna);
+      yield* service.edit(addAna, "Ana Ruiz");
 
       assert.strictEqual(
         yield* read("people.yaml"),

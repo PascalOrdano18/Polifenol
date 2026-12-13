@@ -1,3 +1,4 @@
+import type { CSSProperties } from "react";
 import {
   Bot,
   Boxes,
@@ -5,7 +6,6 @@ import {
   Headphones,
   ListFilter,
   BookOpen,
-  MessageSquare,
   MessagesSquare,
   ShoppingBag,
   ShoppingCart,
@@ -48,8 +48,7 @@ import {
   Workflow,
   type LucideIcon,
 } from "lucide-react";
-import { useFactory } from "./context";
-import { colorOf, type Node, personName } from "./factory";
+import type { Node, PullRequest } from "./factory";
 import github from "./github.svg";
 import slack from "./slack.svg";
 import linear from "./linear.svg";
@@ -164,69 +163,46 @@ export function IntegrationIcon({ name, size = 14 }: { name: string; size?: numb
   return <Icon size={size} aria-label={name} className="text-muted" />;
 }
 
-export function Identity({
-  node,
-  size = 32,
-  tile = false,
-}: {
-  node: Pick<Node, "kind" | "name" | "color">;
-  size?: number;
-  tile?: boolean;
-}) {
-  // Chats and computers are named by people, so their names say nothing about what they are.
-  const named = node.kind === "team" || node.kind === "agent";
-  const Icon = named ? (icons[node.name] ?? Bot) : node.kind === "chat" ? MessageSquare : Monitor;
-  const provider = !named
-    ? null
-    : node.name === "Slack Intake"
-      ? "Slack"
-      : node.name === "GitHub Sync"
-        ? "GitHub"
-        : null;
+export function Identity({ node, size = 32 }: { node: Node; size?: number }) {
+  const Icon = icons[node.name] ?? Bot;
+  const provider =
+    node.name === "Slack Intake" ? "Slack" : node.name === "GitHub Sync" ? "GitHub" : null;
   return (
     <span
-      className={
-        tile ? "grid shrink-0 place-items-center" : "grid shrink-0 place-items-center rounded-lg"
-      }
+      className={`node-mark grid shrink-0 place-items-center ${node.members.length > 1 ? "rounded-[28%]" : "rounded-full"}`}
       style={{
         width: size,
         height: size,
-        color: tile ? "light-dark(#fff, #10151e)" : node.color,
-        backgroundColor: tile
-          ? undefined
-          : `color-mix(in srgb, ${node.color} 14%, var(--color-panel))`,
+        color: "light-dark(#fff, #12151b)",
+        backgroundColor: node.color,
       }}
     >
       {provider ? (
-        <IntegrationIcon name={provider} size={Math.round(size * (tile ? 0.48 : 0.6))} />
+        <IntegrationIcon name={provider} size={Math.round(size * 0.62)} />
       ) : (
-        <Icon size={Math.round(size * (tile ? 0.46 : 0.57))} strokeWidth={1.7} />
+        <Icon size={Math.round(size * 0.54)} strokeWidth={1.8} />
       )}
     </span>
   );
 }
-
-/** Always shown beside the name or in a control that says it. */
-export function Avatar({ person }: { person: string }) {
-  const { graph } = useFactory();
-  const entry = graph.definitions.people[person];
-  const name = personName(graph, person);
-  if (entry?.photo)
-    return <img src={entry.photo} className="size-7 rounded-full object-cover" alt="" />;
+export function PullButton({
+  pr,
+  open,
+  active,
+}: {
+  pr: PullRequest;
+  open: () => void;
+  active: boolean;
+}) {
   return (
-    <span
-      aria-hidden
-
-      className="grid size-7 shrink-0 place-items-center rounded-full text-[11px] font-semibold text-ink"
-      style={{
-        background: `color-mix(in srgb, ${colorOf(entry?.color, person)} 30%, var(--color-panel))`,
-      }}
+    <button
+      className="pr-id shrink-0"
+      style={{ "--pr-color": pr.color } as CSSProperties}
+      aria-label={"Open #" + pr.number + " · " + pr.title}
+      aria-pressed={active}
+      onClick={open}
     >
-      {name
-        .split(/\s+/)
-        .slice(0, 2)
-        .map((word) => word[0]?.toUpperCase())
-        .join("")}
-    </span>
+      #{pr.number}
+    </button>
   );
 }

@@ -15,7 +15,9 @@ import { useRef, useState } from "react";
 import { Text, TextInput, View } from "nitro-ui-renderer";
 
 import { useMessages } from "../../i18n/messages.ts";
+import { useEnvironmentMembers } from "../../state/members.ts";
 import { appAtomRegistry } from "../../state/registry.ts";
+import { otherProviderInstanceOwner } from "@t3tools/client-runtime/state/members";
 import { serverEnvironment } from "../../state/server.ts";
 import { Button } from "../../ui/Button.tsx";
 import { Icon } from "../../ui/Icon.tsx";
@@ -75,6 +77,8 @@ export function ClaudeAccount(props: {
   const { run, pending, error } = useProviderInstanceMutation(environment);
   const instance = environment.serverConfig.settings.providerInstances[provider.instanceId];
   const configDir = claudeConfigDir(instance);
+  const members = useEnvironmentMembers(environment.environmentId);
+  const owner = otherProviderInstanceOwner(members?.members, members?.me, instance);
   const name = provider.displayName ?? "Claude";
   const status = !provider.enabled
     ? m(msg("Turned off"))
@@ -126,6 +130,7 @@ export function ClaudeAccount(props: {
           <Text fontSize={14} color={theme.secondary} numberOfLines={2}>
             {[
               name === "Claude" ? null : "Claude",
+              owner ? m(msg`${{ name: owner.displayName }}'s account`) : null,
               status,
               configDir || m(msg("Default config folder")),
             ]

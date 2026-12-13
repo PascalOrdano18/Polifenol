@@ -212,6 +212,7 @@ import {
   RELAY_URL_SECRET,
 } from "./cloud/config.ts";
 import * as EnvironmentAuth from "./auth/EnvironmentAuth.ts";
+import * as MemberService from "./auth/MemberService.ts";
 import * as EnvironmentAuthPolicy from "./auth/EnvironmentAuthPolicy.ts";
 import * as CloudHttp from "./cloud/http.ts";
 import * as GuestHttp from "./guest/http.ts";
@@ -626,7 +627,8 @@ const layerServerEnvironment = ServerEnvironment.layer.pipe(
   Layer.provide(layerServerSettings),
 );
 
-const layerAuth = EnvironmentAuth.layer.pipe(
+const layerAuth = MemberService.layer.pipe(
+  Layer.provideMerge(EnvironmentAuth.layer),
   Layer.provideMerge(layerPersistence),
   Layer.provide(layerServerEnvironment),
   Layer.provide(ServerSecretStore.layer),

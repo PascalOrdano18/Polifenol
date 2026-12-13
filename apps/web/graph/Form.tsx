@@ -1,23 +1,14 @@
 import type { FactoryKind, FactoryReference, RuntimeMode } from "@t3tools/contracts";
 import * as Equal from "effect/Equal";
-import { ChevronRight, Plus, Trash2, TriangleAlert, X } from "lucide-react";
+import { Plus, Trash2, TriangleAlert, X } from "lucide-react";
 import { useMessages } from "gt-react";
 import { useState, type ReactNode } from "react";
 
 import { runtimeModeConfig } from "../src/components/chat/runtimeModeConfig";
 import { useFactory } from "./context";
-import {
-  type Change,
-  colorNames,
-  colorOf,
-  entryAt,
-  newId,
-  personName,
-  placeName,
-  removal,
-} from "./factory";
+import { type Change, colorNames, colorOf, entryAt, newId, placeName, removal } from "./factory";
 import { entryFields, type Field, tidy } from "./fields";
-import { Avatar, IntegrationIcon } from "./Identity";
+import { IntegrationIcon } from "./Identity";
 import { flowKinds } from "./Map";
 
 type Draft = Record<string, unknown>;
@@ -185,7 +176,7 @@ function Colors({ value, change }: { value: string; change: (value: string) => v
 }
 
 function ProviderFields({ draft, set }: { draft: Draft; set: (change: Draft) => void }) {
-  const { providers, server } = useFactory();
+  const { providers, server, accountOf } = useFactory();
   const provider = String(draft.provider ?? "");
   const model = String(draft.model ?? "");
   const usable = providers.filter((item) => item.enabled && item.installed);
@@ -213,9 +204,13 @@ function ProviderFields({ draft, set }: { draft: Draft; set: (change: Draft) => 
     );
   }
   const models = usable.find((item) => item.instanceId === provider)?.models ?? [];
+  const account = accountOf(provider);
   return (
     <>
-      <Labeled label="Provider">
+      <Labeled
+        label="Provider"
+        hint={account && `Runs on ${account.displayName}'s account, so only they can start it.`}
+      >
         <select
           className={control}
           required
@@ -223,9 +218,9 @@ function ProviderFields({ draft, set }: { draft: Draft; set: (change: Draft) => 
           onChange={(event) => set(firstModel(usable, event.target.value))}
         >
           <option value="">Choose…</option>
-          {usable.map((item) => (
-            <option key={item.instanceId} value={item.instanceId}>
-              {item.displayName ?? item.instanceId}
+          {usable.map(({ instanceId: id, displayName }) => (
+            <option key={id} value={id}>
+              {[displayName ?? id, accountOf(id)?.displayName].filter(Boolean).join(" · ")}
             </option>
           ))}
           {provider && !usable.some((item) => item.instanceId === provider) && (
@@ -478,6 +473,8 @@ function FieldControl({
 const notes: Partial<Record<EntryKind, string>> = {
   flows: "Flows are saved and shown on the graph. They don't start agents yet.",
   services: "Permissions are saved here and not enforced yet.",
+  people:
+    "Members of your organization are here already. Invite them in Settings → Organization, and add here only people who don't use this server.",
   environments:
     "A computer adds itself once T3 Code on it shares what runs there, in Settings → Environments. Vercel is saved, not connected yet.",
 };
@@ -492,7 +489,7 @@ export function EntryForm({
   removed: () => void;
 }) {
   const factory = useFactory();
-  const { graph, save, canEdit, viewer, server, providers } = factory;
+  const { graph, save, canEdit, members, viewer, server, providers, accountOf } = factory;
   const { definitions } = graph;
   const current = id === null ? null : entryAt(definitions, kind, id);
   const [before, setBefore] = useState(current);
@@ -502,11 +499,11 @@ export function EntryForm({
     return {
       runs_on: server,
       permissions: "approval-required",
-      ...firstModel(providers),
+      ...firstModel(providers.filter((item) => !accountOf(item.instanceId))),
       ...preset,
     };
   });
-  // They may say who they are only once the form is open.
+  // Members can arrive after the form opens.
   const draft: Draft = id === null && kind === "agents" ? { owner: viewer ?? "", ...typed } : typed;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -521,8 +518,9 @@ export function EntryForm({
       ({ key }) =>
         // Tools have their own editor, and the team's color wins over the agent's.
         !(kind === "agents" && (key === "tools" || (key === "color" && draft.team))) &&
-        // The server writes it.
-        key !== "t3_environment",
+        // Written without asking.
+        key !== "t3_environment" &&
+        key !== "member",
     )
     // A new entry takes its id from its name.
     .map((field) => (field.key === "name" && id === null ? { ...field, optional: false } : field));
@@ -566,8 +564,12 @@ export function EntryForm({
   }
 
   const gone = id === null ? [] : removal(definitions, kind, id);
+  // A member would be back at once. They leave with the organization.
+  const isMember =
+    kind === "people" &&
+    members?.members.some(({ id, removedAt }) => id === draft.member && removedAt === undefined);
   const flows = gone.filter((change) => change.kind === "flows" && kind !== "flows").length;
-  const members = gone.filter((change) => change.kind === "agents" && kind !== "agents").length;
+  const agents = gone.filter((change) => change.kind === "agents" && kind !== "agents").length;
 
   return (
     <form
@@ -617,7 +619,7 @@ export function EntryForm({
           <button className="primary" disabled={moved}>
             {busy ? "Saving…" : id === null ? "Add " + noun : "Save"}
           </button>
-          {id !== null && !confirming && (
+          {id !== null && !isMember && !confirming && (
             <button
               type="button"
               className="chip ml-auto text-deletion"
@@ -635,8 +637,8 @@ export function EntryForm({
             <p className="leading-5">
               Delete {name}?
               {flows > 0 && ` Its ${flows === 1 ? "flow goes" : flows + " flows go"} too.`}
-              {members > 0 &&
-                ` Its ${members === 1 ? "agent stays" : members + " agents stay"}, without a team.`}
+              {agents > 0 &&
+                ` Its ${agents === 1 ? "agent stays" : agents + " agents stay"}, without a team.`}
             </p>
             <div className="mt-3 flex gap-2">
               <button
@@ -654,92 +656,5 @@ export function EntryForm({
         )}
       </fieldset>
     </form>
-  );
-}
-
-/** Asked once per device. It names changes in the history and grants nothing. */
-export function WhoAreYou({ close, edit }: { close: () => void; edit: (person: string) => void }) {
-  const { graph, viewer, setViewer, save, canEdit } = useFactory();
-  const [name, setName] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  async function add() {
-    const person = newId(name, graph.definitions.people);
-    setBusy(true);
-    const failure = await save(
-      [{ kind: "people", id: person, after: { name: name.trim() } }],
-      "Add person " + name.trim(),
-      person,
-    );
-    setBusy(false);
-    if (failure !== null) return setError(failure);
-    setViewer(person);
-    close();
-  }
-  return (
-    <div className="absolute inset-0 z-40 grid place-items-center bg-canvas/80 p-4">
-      <div
-        role="dialog"
-        aria-label="Who are you?"
-        className="max-h-full w-full max-w-sm overflow-y-auto rounded-2xl border border-line bg-panel p-5 shadow-lg"
-      >
-        <h2 className="text-lg font-semibold tracking-tight">Who are you?</h2>
-        <p className="mt-1 text-xs leading-5 text-muted">
-          Your name goes next to the changes you make, and shows which agents wait on you. It isn't
-          a sign-in.
-        </p>
-        <div className="mt-4 space-y-1">
-          {graph.people.map((person) => (
-            <button
-              key={person.id}
-              className="row px-2 py-2 aria-pressed:bg-hover"
-              aria-pressed={viewer === person.id}
-              onClick={() => {
-                setViewer(person.id);
-                close();
-              }}
-            >
-              <Avatar person={person.id} />
-              {person.name}
-              <ChevronRight size={14} className="ml-auto text-muted" />
-            </button>
-          ))}
-        </div>
-        {canEdit && (
-          <form
-            className="mt-4 space-y-2"
-            onSubmit={(event) => {
-              event.preventDefault();
-              void add();
-            }}
-          >
-            <div className="flex gap-2">
-              <input
-                className={control}
-                aria-label="Your name"
-                placeholder={graph.people.length ? "Someone else: your name" : "Your name"}
-                required
-                value={name}
-                onChange={(event) => setName(event.target.value)}
-              />
-              <button className="primary" disabled={busy || !name.trim()}>
-                {busy ? "Adding…" : "Continue"}
-              </button>
-            </div>
-            {error && <Failure>{error}</Failure>}
-          </form>
-        )}
-        <div className="mt-4 flex justify-between text-xs text-muted">
-          <button className="hover:text-ink" onClick={close}>
-            {viewer ? "Close" : "Just looking"}
-          </button>
-          {viewer && canEdit && (
-            <button className="hover:text-ink" onClick={() => edit(viewer)}>
-              Edit {personName(graph, viewer)}
-            </button>
-          )}
-        </div>
-      </div>
-    </div>
   );
 }

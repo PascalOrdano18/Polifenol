@@ -15,7 +15,10 @@ import { CheckIcon, CopyIcon } from "lucide-react";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 
 import { APP_DISPLAY_NAME, APP_VERSION } from "../branding";
+import { openCommandPalette } from "../commandPaletteBus";
+import { fromPolifenol, showLiveGraph } from "../polifenolSession";
 import { AppSidebarLayout } from "../components/AppSidebarLayout";
+import { OrganizationGate } from "../components/onboarding/OrganizationGate";
 import { CommandPalette } from "../components/CommandPalette";
 import { CustomSnoozeDialogHost, UseInAnotherAppDialogHost } from "../components/LazyRootDialogs";
 import { AddProjectToMachineDialogHost } from "../components/AddProjectToMachineDialog";
@@ -167,6 +170,14 @@ function RootRouteView() {
   );
 }
 
+function PolifenolSessionLaunch() {
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- deliver the launch URL to the imperative palette only after its mount effect, past pairing and onboarding
+  useEffect(() => {
+    openCommandPalette({ open: "new-thread-in" });
+  }, []);
+  return null;
+}
+
 function RootRouteBranch() {
   const pathname = useLocation({ select: (location) => location.pathname });
   const { authGateState } = Route.useRouteContext();
@@ -240,23 +251,29 @@ function RootRouteBranch() {
       {primaryEnvironmentAuthenticated || localEnvironmentDisabled ? (
         <DesktopAppActivationCoordinator />
       ) : null}
-      {isWelcome ? (
-        <>
-          {appHosts}
-          {appShell}
-        </>
-      ) : (
-        <FirstRunGate
-          enabled={primaryEnvironmentAuthenticated}
-          hostedStatic={authGateState.status === "hosted-static"}
-        >
-          {appHosts}
-          {primaryEnvironmentAuthenticated ? (
-            <EventRouter skipInitialBootstrapNavigation={returningFromWelcome} />
-          ) : null}
-          {appShell}
-        </FirstRunGate>
-      )}
+      {/* Before setup and the app: a server needs its organization, and an invited member their name. */}
+      <OrganizationGate>
+        {isWelcome ? (
+          <>
+            {appHosts}
+            {appShell}
+          </>
+        ) : (
+          <FirstRunGate
+            enabled={primaryEnvironmentAuthenticated}
+            hostedStatic={authGateState.status === "hosted-static"}
+          >
+            {appHosts}
+            {primaryEnvironmentAuthenticated ? (
+              <EventRouter skipInitialBootstrapNavigation={returningFromWelcome || fromPolifenol} />
+            ) : null}
+            {appShell}
+            {fromPolifenol && !showLiveGraph && pathname === "/" ? (
+              <PolifenolSessionLaunch />
+            ) : null}
+          </FirstRunGate>
+        )}
+      </OrganizationGate>
       {/* Above both shells and the router, so drafts survive navigation, including to /welcome. */}
       <ThemeEditorHost />
     </>

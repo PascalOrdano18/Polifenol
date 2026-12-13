@@ -61,6 +61,7 @@ import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import type { TimestampFormat } from "@t3tools/contracts/settings";
 import { AssistantCitationChip } from "./AssistantCitationChip";
 import { GuestMessageName } from "./guestMessageStyle";
+import { MemberMessageName, useOtherMemberAuthor } from "./MemberMessageAuthor";
 import { TimelineRowTimestamp } from "./TimelineRowParts";
 import { FoldedMessageHeader, useScheduledTaskTitle } from "./TimelineUserMessageRow";
 import { buildExpandedImagePreview, type ExpandedImagePreview } from "./ExpandedImagePreview";
@@ -594,6 +595,10 @@ function QueuedMessage(props: {
   const attribution = presentation?.attribution ?? null;
   const scheduledTaskId = presentation?.scheduledTaskId;
   const senderThreadId = props.message?.senderThreadId;
+  const memberAuthor = useOtherMemberAuthor(
+    props.environmentId,
+    attribution === null ? props.message?.senderMemberId : undefined,
+  );
   // A linked environment's agent sent it from a thread there.
   const senderRef =
     props.message?.linkedSender ??
@@ -639,6 +644,7 @@ function QueuedMessage(props: {
       {presentation?.guestName === undefined ? null : (
         <GuestMessageName name={presentation.guestName} />
       )}
+      {memberAuthor === undefined ? null : <MemberMessageName member={memberAuthor} />}
       {/* Dashed and unfilled: a turn that has not been sent yet. */}
       <div
         className={cn(

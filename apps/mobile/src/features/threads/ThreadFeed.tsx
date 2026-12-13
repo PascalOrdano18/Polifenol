@@ -51,6 +51,7 @@ import {
   ThreadModelSwitchDivider,
 } from "./thread-handoff-row";
 import { GuestBubbleTint, GuestMessageName } from "./guestMessageStyle";
+import { MemberMessageName } from "./MemberMessageName";
 import { ThreadGuestPendingMessage, useThreadGuestShare } from "./ThreadGuestShareBar";
 import { LinkRequestCard } from "./LinkRequestCard";
 import { FeedbackRequestCard } from "./FeedbackRequestCard";
@@ -2613,6 +2614,12 @@ function renderFeedEntry(
           ) : null}
           {presentation.guestName !== undefined ? (
             <GuestMessageName name={presentation.guestName} />
+          ) : null}
+          {presentation.attribution === null && message.senderMemberId !== undefined ? (
+            <MemberMessageName
+              environmentId={props.environmentId}
+              memberId={message.senderMemberId}
+            />
           ) : null}
           {mediaAttachments.length + pendingMedia.length > 0 ? (
             <View

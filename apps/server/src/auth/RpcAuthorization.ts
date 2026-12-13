@@ -30,6 +30,8 @@ import {
   AuthTerminalReadScope,
   type AuthEnvironmentScope,
   EnvironmentAuthorizationError,
+  type MemberId,
+  type ProviderInstanceId,
   RpcScopeAuthorization,
   WS_METHODS,
   WsRpcGroup,
@@ -107,6 +109,10 @@ export const RPC_REQUIRED_SCOPES = {
   // Other agents' configs can name private URLs and commands; only someone who manages agents sees them.
   [WS_METHODS.toolsAgentMcpServers]: AuthProvidersManageScope,
   [WS_METHODS.peerLinksList]: AuthAccessReadScope,
+  // Every client that reads threads needs members' names to show who wrote what.
+  [WS_METHODS.membersList]: AuthOrchestrationReadScope,
+  [WS_METHODS.membersMe]: AuthOrchestrationReadScope,
+  [WS_METHODS.subscribeMembers]: AuthOrchestrationReadScope,
   // Names only, so a client that reads threads can open a linked environment's.
   [WS_METHODS.peerLinksNames]: AuthOrchestrationReadScope,
   // A linked environment's thread is read as this one's own are.
@@ -302,6 +308,57 @@ const requiredScopesForSettingsUpdate = (payload: unknown) => {
     : [...new Set([...scopes, AuthProvidersManageScope])];
 };
 
+/**
+ * Calls about one provider instance's sign-in. A session that may save settings makes them for
+ * instances on its own member's account; anyone else's still need `providers:manage`.
+ */
+const OWN_PROVIDER_INSTANCE_METHODS: ReadonlySet<string> = new Set([
+  WS_METHODS.providerAuthStart,
+  WS_METHODS.providerAuthRespond,
+  WS_METHODS.providerAuthComplete,
+  WS_METHODS.providerAuthCancel,
+  WS_METHODS.providerAuthRemoveMethod,
+  WS_METHODS.providerAuthLogout,
+  WS_METHODS.providerAuthSubscribe,
+  WS_METHODS.chatGptReconnectProfile,
+  WS_METHODS.chatGptImportProfile,
+  WS_METHODS.chatGptHandoffSubscribe,
+  WS_METHODS.providerConsumeResetCredit,
+]);
+
+/**
+ * The instance a call acts on when owning it can stand in for `providers:manage`. A settings
+ * update qualifies only when the instance mutation is all that asks for it: a secret reference
+ * or a provider-wide patch field still needs the scope.
+ */
+const ownableProviderInstance = (
+  method: string,
+  payload: unknown,
+): { readonly instanceId: ProviderInstanceId; readonly creates: boolean } | undefined => {
+  if (OWN_PROVIDER_INSTANCE_METHODS.has(method)) {
+    // A usage source's reset credit names no instance and stays with admins.
+    return typeof payload === "object" && payload !== null && "instanceId" in payload
+      ? { instanceId: (payload as { instanceId: ProviderInstanceId }).instanceId, creates: false }
+      : undefined;
+  }
+  if (method !== WS_METHODS.serverUpdateSettings) return undefined;
+  const { patch, providerInstanceMutation: mutation } = decodeSettingsUpdate(payload);
+  if (
+    mutation === undefined ||
+    containsSecretReference(mutation) ||
+    requiredScopesForServerSettingsPatch(patch).includes(AuthProvidersManageScope)
+  ) {
+    return undefined;
+  }
+  return { instanceId: mutation.instanceId, creates: mutation.operation === "create" };
+};
+
+/** Who the session acts for, and who owns an instance: `undefined` when no instance has the id. */
+export interface ProviderInstanceAccess {
+  readonly memberId: MemberId;
+  readonly ownerOf: (instanceId: ProviderInstanceId) => Effect.Effect<MemberId | undefined>;
+}
+
 const decodeProjectMutation = Schema.decodeUnknownSync(ProjectMutation);
 const decodeAssetCreateUrlInput = Schema.decodeUnknownSync(AssetCreateUrlInput);
 const decodeSecretRequestAnswer = Schema.decodeUnknownSync(SecretRequestAnswerInput);
@@ -336,6 +393,8 @@ const requiredScopesForRpcCall = (
   method: string,
   payload: unknown,
 ): ReadonlyArray<AuthEnvironmentScope> => {
+  // Clients gate these at `settings:write`; here owning the instance must stand in for the scope.
+  if (OWN_PROVIDER_INSTANCE_METHODS.has(method)) return [AuthProvidersManageScope];
   if (method === WS_METHODS.serverRetryResourceTelemetry) {
     return [AuthEnvironmentMaintainScope, AuthDiagnosticsReadScope];
   }
@@ -386,14 +445,37 @@ const requiredScopesForRpcCall = (
 export const layer = (
   scopes: ReadonlyArray<AuthEnvironmentScope>,
   onAuthorized?: (method: string, payload: unknown) => Effect.Effect<void>,
+  providerInstances?: ProviderInstanceAccess,
 ) =>
   Layer.succeed(RpcScopeAuthorization)((effect, { rpc, payload }) => {
-    const requiredScopes = requiredScopesForRpcCall(rpc._tag, payload);
-    const requiredScope = requiredScopes.find((scope) => !scopes.includes(scope));
-    if (requiredScope !== undefined) return Effect.fail(rpcAuthorizationError(requiredScope));
-    return onAuthorized === undefined
-      ? effect
-      : Effect.tap(effect, () => onAuthorized(rpc._tag, payload));
+    const authorized =
+      onAuthorized === undefined
+        ? effect
+        : Effect.tap(effect, () => onAuthorized(rpc._tag, payload));
+    const missing = requiredScopesForRpcCall(rpc._tag, payload).filter(
+      (scope) => !scopes.includes(scope),
+    );
+    const [requiredScope] = missing;
+    if (requiredScope === undefined) return authorized;
+    const ownable =
+      missing.length === 1 &&
+      requiredScope === AuthProvidersManageScope &&
+      scopes.includes(AuthSettingsWriteScope)
+        ? ownableProviderInstance(rpc._tag, payload)
+        : undefined;
+    if (ownable === undefined || providerInstances === undefined) {
+      return Effect.fail(rpcAuthorizationError(requiredScope));
+    }
+    // A create needs a free id, so it cannot take over a default another member's threads use.
+    return providerInstances
+      .ownerOf(ownable.instanceId)
+      .pipe(
+        Effect.flatMap((owner) =>
+          (ownable.creates ? owner === undefined : owner === providerInstances.memberId)
+            ? authorized
+            : Effect.fail(rpcAuthorizationError(requiredScope)),
+        ),
+      );
   });
 
 /** Retrying can install or restart tools even though ordinary listing is readable. */

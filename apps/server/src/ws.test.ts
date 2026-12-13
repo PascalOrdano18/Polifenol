@@ -72,6 +72,7 @@ import {
   type ServerProvider,
   UsageLimitSourceId,
   type UsageLimitSourceSnapshot,
+  OWNER_MEMBER_ID,
 } from "@t3tools/contracts";
 import {
   DEFAULT_RESOLVED_KEYBINDINGS,
@@ -136,6 +137,7 @@ import {
 } from "../../../packages/client-runtime/src/state/threadStream.ts";
 import * as DirectEndpoints from "./environment/DirectEndpoints.ts";
 import * as EnvironmentAuth from "./auth/EnvironmentAuth.ts";
+import * as MemberService from "./auth/MemberService.ts";
 import * as EnvironmentTheme from "./environmentTheme.ts";
 import * as GitWorkflowService from "./git/GitWorkflowService.ts";
 import * as HostResources from "./resourceTelemetry/HostResources.ts";
@@ -1690,6 +1692,7 @@ const layerUnusedConfigRpcServices = Layer.mergeAll(
   Layer.mock(ServerSelfUpdate.ServerSelfUpdate)({}),
   Layer.mock(NpmRelease.NpmRelease)({}),
   Layer.mock(SessionStore.SessionStore)({ cookieName: "config-test", legacyCookieName: undefined }),
+  Layer.mock(MemberService.MemberService)({}),
   Layer.mock(SourceControlDiscovery.SourceControlDiscovery)({}),
   Layer.mock(SourceControlRepositoryService.SourceControlRepositoryService)({}),
   Layer.mock(SourceControlSignIn.SourceControlSignIn)({}),
@@ -1746,6 +1749,7 @@ it.live.each([
             Effect.succeed({
               sessionId: AuthSessionId.make("compression-test"),
               subject,
+              memberId: OWNER_MEMBER_ID,
               method: "bearer-access-token",
               scopes: [],
             }),
@@ -1996,6 +2000,7 @@ it.effect.each([
             {
               sessionId: AuthSessionId.make("config-test"),
               subject: "config-test",
+              memberId: OWNER_MEMBER_ID,
               method: "browser-session-cookie",
               scopes: [],
             },
@@ -2218,6 +2223,7 @@ it.effect(
             {
               sessionId: AuthSessionId.make("config-delta-test"),
               subject: "config-delta-test",
+              memberId: OWNER_MEMBER_ID,
               method: "browser-session-cookie",
               scopes: [],
             },
@@ -2353,6 +2359,7 @@ it.effect("a scratch folder whose Git check recovers after the snapshot reaches 
           {
             sessionId: AuthSessionId.make("config-scratch-test"),
             subject: "config-scratch-test",
+            memberId: OWNER_MEMBER_ID,
             method: "browser-session-cookie",
             scopes: [],
           },
@@ -2426,6 +2433,7 @@ it.effect("access changes made while the snapshot loads reach the client after i
           {
             sessionId: AuthSessionId.make("current"),
             subject: "current",
+            memberId: OWNER_MEMBER_ID,
             method: "browser-session-cookie",
             scopes: [],
           },
@@ -2645,6 +2653,7 @@ it.effect("on-demand clients get provider config without workspace snapshots", (
           {
             sessionId: AuthSessionId.make("config-test"),
             subject: "config-test",
+            memberId: OWNER_MEMBER_ID,
             method: "browser-session-cookie",
             scopes: [],
           },
@@ -3113,6 +3122,7 @@ it.effect(
             {
               sessionId: AuthSessionId.make("check-stamp-delta-test"),
               subject: "check-stamp-delta-test",
+              memberId: OWNER_MEMBER_ID,
               method: "browser-session-cookie",
               scopes: [],
             },
@@ -3312,6 +3322,7 @@ it.effect(
               {
                 sessionId: AuthSessionId.make("worktree-test"),
                 subject: "worktree-test",
+                memberId: OWNER_MEMBER_ID,
                 method: "browser-session-cookie",
                 scopes: [...scopes],
               },
@@ -3403,6 +3414,7 @@ it.effect(
               {
                 sessionId: AuthSessionId.make("layout-test"),
                 subject: "layout-test",
+                memberId: OWNER_MEMBER_ID,
                 method: "browser-session-cookie",
                 scopes: [...scopes],
               },
@@ -3488,6 +3500,7 @@ it.effect("a git action that fails partway still refreshes the repository status
           {
             sessionId: AuthSessionId.make("git-test"),
             subject: "git-test",
+            memberId: OWNER_MEMBER_ID,
             method: "browser-session-cookie",
             scopes: [AuthSourceControlWriteScope],
           },
@@ -4722,6 +4735,7 @@ it.effect("ACP session RPCs list a thread missing its history and repair it on i
           {
             sessionId: AuthSessionId.make("acp-test"),
             subject: "acp-test",
+            memberId: OWNER_MEMBER_ID,
             method: "browser-session-cookie",
             scopes: [],
           },
@@ -4905,6 +4919,7 @@ const makeWorkflowClient = Effect.fn("test.makeWorkflowClient")(function* (
         {
           sessionId: AuthSessionId.make("workflow-test"),
           subject: "workflow-test",
+          memberId: OWNER_MEMBER_ID,
           method: "browser-session-cookie",
           scopes: [...scopes],
         },
@@ -4973,6 +4988,7 @@ const makeAcpRegistryClient = Effect.fn("test.makeAcpRegistryClient")(function* 
         {
           sessionId: AuthSessionId.make("acp-test"),
           subject: "acp-test",
+          memberId: OWNER_MEMBER_ID,
           method: "browser-session-cookie",
           scopes,
         },
@@ -5206,6 +5222,7 @@ const makeOmittableShellWireCaller = Effect.fn("test.makeOmittableShellWireCalle
         {
           sessionId: AuthSessionId.make("omittable-shell-test"),
           subject: "omittable-shell-test",
+          memberId: OWNER_MEMBER_ID,
           method: "browser-session-cookie",
           scopes,
         },
@@ -5673,6 +5690,7 @@ it.effect(
             {
               sessionId: AuthSessionId.make("compact-test"),
               subject: "compact-test",
+              memberId: OWNER_MEMBER_ID,
               method: "browser-session-cookie",
               scopes,
             },
@@ -6044,6 +6062,7 @@ it.effect(
             {
               sessionId: AuthSessionId.make("digest-mismatch"),
               subject: "digest-mismatch",
+              memberId: OWNER_MEMBER_ID,
               method: "browser-session-cookie",
               scopes,
             },
@@ -6552,6 +6571,7 @@ it.effect(
             {
               sessionId: AuthSessionId.make("targeted-projection-test"),
               subject: "targeted-projection-test",
+              memberId: OWNER_MEMBER_ID,
               method: "browser-session-cookie",
               scopes: [AuthOrchestrationReadScope],
             },
@@ -6883,6 +6903,7 @@ it.effect(
             {
               sessionId: AuthSessionId.make("search-skills-test"),
               subject: "search-skills-test",
+              memberId: OWNER_MEMBER_ID,
               method: "browser-session-cookie",
               scopes: [AuthOrchestrationReadScope],
             },
@@ -7003,6 +7024,7 @@ it.effect("vcs.refreshStatus omits the full status payload when omitResult is tr
           {
             sessionId: AuthSessionId.make("vcs-refresh-test"),
             subject: "vcs-refresh-test",
+            memberId: OWNER_MEMBER_ID,
             method: "browser-session-cookie",
             scopes,
           },

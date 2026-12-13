@@ -66,8 +66,10 @@ import { ProviderIcon } from "../../components/ProviderIcon";
 import { ThemedSwitch } from "../../components/ui/ThemedSwitch";
 import { cn } from "../../lib/cn";
 import { useReduceMotionEnabled } from "../../lib/appState";
+import { useEnvironmentMembers } from "../../state/members";
 import {
   buildModelOptions,
+  choosableModelOptions,
   groupByProvider,
   serverConfigForCwd,
   type ModelOption,
@@ -1614,6 +1616,7 @@ export function ExistingThreadSettingsRouteScreen({
   const draftSettings = useComposerDraftSettings(draftKey);
   const threadDraftSettings = useComposerDraftSettings(threadKey);
   const prompt = useComposerDraft(draftKey).text;
+  const members = useEnvironmentMembers(route.params.environmentId);
 
   if (!selectedThread) {
     return <View className="flex-1 bg-sheet" />;
@@ -1630,11 +1633,16 @@ export function ExistingThreadSettingsRouteScreen({
   })
     ? undefined
     : modelSelection.instanceId;
-  const modelOptions = buildModelOptions(
+  const modelOptions = choosableModelOptions(
+    buildModelOptions(
+      serverConfig,
+      modelSelection,
+      lockedProviderInstanceId,
+      selectedThread.projectId,
+    ),
     serverConfig,
-    modelSelection,
-    lockedProviderInstanceId,
-    selectedThread.projectId,
+    members?.me,
+    selectedThread.modelSelection.instanceId,
   );
   const currentModelOption =
     modelOptions.find(

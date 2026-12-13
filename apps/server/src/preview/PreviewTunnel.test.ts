@@ -8,6 +8,7 @@ import {
   DEFAULT_SERVER_SETTINGS,
   type ManagedPolicySummary,
   type ServerSettings,
+  OWNER_MEMBER_ID,
 } from "@t3tools/contracts";
 import * as NodeNet from "node:net";
 import * as Context from "effect/Context";
@@ -105,6 +106,7 @@ const serveTunnel = (
               Effect.succeed({
                 sessionId: AuthSessionId.make("tunnel-test"),
                 subject: "tunnel-test",
+                memberId: OWNER_MEMBER_ID,
                 method: "bearer-access-token",
                 scopes: request.url.includes("wsTicket=reader")
                   ? [AuthOrchestrationReadScope]

@@ -39,6 +39,7 @@ import {
   AuthOrchestrationOperateScope,
   AuthSessionId,
   ORCHESTRATION_PROTOCOL_HEADER,
+  OWNER_MEMBER_ID,
 } from "@t3tools/contracts";
 import { layerOtlpSerialization } from "@t3tools/shared/observability";
 import {
@@ -274,6 +275,7 @@ describe("browser trace export", () => {
       Effect.succeed({
         sessionId: AuthSessionId.make("otlp-test"),
         subject: "otlp-test",
+        memberId: OWNER_MEMBER_ID,
         method: "bearer-access-token",
         scopes: [AuthOrchestrationOperateScope],
       }),

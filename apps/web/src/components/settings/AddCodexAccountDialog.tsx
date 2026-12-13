@@ -1,4 +1,4 @@
-import { AuthProvidersManageScope } from "@t3tools/contracts";
+import { AuthSettingsWriteScope } from "@t3tools/contracts";
 import { readEnvironmentScope, useEnvironmentScope } from "../../state/session";
 import { useAtomValue } from "@effect/atom-react";
 import {
@@ -11,7 +11,6 @@ import { T, useGT } from "gt-react";
 import { useState, type ReactNode } from "react";
 import { usesChatGptSharing } from "@t3tools/shared/usageLimits";
 
-import { useEnvironmentSettings } from "../../hooks/useSettings";
 import { randomUUID } from "../../lib/utils";
 import { serverEnvironment } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
@@ -39,10 +38,13 @@ export function AddCodexAccountDialog({
   readonly renderSetup: (instanceId: ProviderInstanceId, provider: ServerProvider) => ReactNode;
 }) {
   const gt = useGT();
-  const canManageProviders = useEnvironmentScope(environmentId, AuthProvidersManageScope);
-  const settings = useEnvironmentSettings(environmentId);
+  // The new account is its creator's own, so anyone who may save settings adds one.
+  const canAddAccount = useEnvironmentScope(environmentId, AuthSettingsWriteScope);
   const providers = useAtomValue(serverEnvironment.providersValueAtom(environmentId));
-  const update = useAtomCommand(serverEnvironment.updateSettings, "Add ChatGPT account");
+  const mutateProviderInstance = useAtomCommand(
+    serverEnvironment.mutateProviderInstance,
+    "Add ChatGPT account",
+  );
   const [name, setName] = useState(
     () => gt({ context: "default name for a ChatGPT account" })`Personal`,
   );
@@ -55,22 +57,22 @@ export function AddCodexAccountDialog({
   const connected = usesChatGptSharing(provider);
 
   const createAccount = async () => {
-    if (pending || !name.trim() || !readEnvironmentScope(environmentId, AuthProvidersManageScope))
+    if (pending || !name.trim() || !readEnvironmentScope(environmentId, AuthSettingsWriteScope))
       return;
     setPending(true);
     const id = ProviderInstanceId.make(`codex_${randomUUID()}`);
-    const result = await update({
+    const result = await mutateProviderInstance({
       environmentId,
       input: {
-        patch: {
-          providerInstances: {
-            ...settings.providerInstances,
-            [id]: {
-              driver: CODEX_DRIVER_KIND,
-              displayName,
-              enabled: true,
-              config: { enabled: true, setupMode: "managed" },
-            },
+        patch: {},
+        providerInstanceMutation: {
+          operation: "create",
+          instanceId: id,
+          instance: {
+            driver: CODEX_DRIVER_KIND,
+            displayName,
+            enabled: true,
+            config: { enabled: true, setupMode: "managed" },
           },
         },
       },
@@ -144,7 +146,7 @@ export function AddCodexAccountDialog({
               <Button
                 type="submit"
                 form="add-codex-account"
-                disabled={pending || !name.trim() || !canManageProviders}
+                disabled={pending || !name.trim() || !canAddAccount}
               >
                 {pending ? gt`Adding account…` : gt`Continue`}
               </Button>

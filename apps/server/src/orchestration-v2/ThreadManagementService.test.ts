@@ -4,6 +4,7 @@ import {
   CommandId,
   EnvironmentId,
   EventId,
+  MemberId,
   MessageId,
   type OrchestrationV2Command,
   ProjectId,
@@ -12,6 +13,9 @@ import {
   ProviderThreadId,
   ProviderTurnId,
   ThreadId,
+  NodeId,
+  RuntimeRequestId,
+  TurnItemId,
 } from "@t3tools/contracts";
 import * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
 import { AgentScope } from "@t3tools/shared/AgentScope";
@@ -32,6 +36,7 @@ import * as CommandReceiptStore from "./CommandReceiptStore.ts";
 import * as EventSink from "./EventSink.ts";
 import * as LegacyV1ThreadImporter from "./legacy/LegacyV1ThreadImporter.ts";
 import * as Orchestrator from "./Orchestrator.ts";
+import * as ProjectionStore from "./ProjectionStore.ts";
 import * as ProviderAdapterRegistry from "./ProviderAdapterRegistry.ts";
 import * as ProviderReplayHarness from "./testkit/ProviderReplayHarness.ts";
 import * as ThreadManagementService from "./ThreadManagementService.ts";
@@ -108,6 +113,7 @@ it("stamps authoritative provenance on commands that create threads or messages"
     branch: null,
     worktreePath: null,
     linkOrigin: { sessionId: "forged", label: "Somewhere else" },
+    senderMemberId: MemberId.make("forged-member"),
     delegatedFrom: {
       environmentId: EnvironmentId.make("environment:elsewhere"),
       threadId: ThreadId.make("thread:elsewhere"),
@@ -135,6 +141,128 @@ it("stamps authoritative provenance on commands that create threads or messages"
   expect(stamped).not.toHaveProperty("delegatedFrom");
   expect(stamped).not.toHaveProperty("initialMessage");
   expect(stamped).not.toHaveProperty("workflowRun");
+  expect(stamped).not.toHaveProperty("senderMemberId");
+
+  const member = MemberId.make("member:session");
+  const message: OrchestrationV2Command = {
+    type: "message.dispatch",
+    createdBy: "user",
+    creationSource: "web",
+    senderMemberId: MemberId.make("forged-member"),
+    commandId: CommandId.make("command:thread-management:message"),
+    threadId: ThreadId.make("thread:thread-management:create"),
+    messageId: MessageId.make("message:thread-management:message"),
+    text: "Hello",
+    attachments: [],
+    dispatchMode: { type: "queue_after_active" },
+  };
+  for (const forged of [command, message]) {
+    expect(
+      ThreadManagementService.withCreationProvenance(forged, {
+        createdBy: "user",
+        creationSource: "web",
+        senderMemberId: member,
+      }),
+    ).toMatchObject({ senderMemberId: member });
+  }
+});
+
+it.effect("records the member who answered a question as its responder and reply author", () => {
+  const threadId = ThreadId.make("thread:member-answer");
+  const requestId = RuntimeRequestId.make("request:member-answer");
+  const nodeId = NodeId.make("node:member-answer");
+  const member = MemberId.make("member:answering");
+  const asMember = { createdBy: "user", creationSource: "web", senderMemberId: member } as const;
+  return Effect.gen(function* () {
+    const orchestrator = yield* Orchestrator.OrchestratorV2;
+    const projections = yield* ProjectionStore.ProjectionStoreV2;
+    const threads = yield* ThreadManagementService.ThreadManagementService;
+    yield* threads.dispatch(
+      ThreadManagementService.withCreationProvenance(
+        {
+          type: "thread.create",
+          commandId: CommandId.make("command:member-answer:create"),
+          threadId,
+          projectId: ProjectId.make("project:member-answer"),
+          title: "Member answer",
+          modelSelection,
+          runtimeMode: "full-access",
+          interactionMode: "default",
+          branch: null,
+          worktreePath: null,
+          createdBy: "user",
+          creationSource: "web",
+        },
+        asMember,
+      ),
+    );
+    const now = yield* DateTime.now;
+    // A question a restart left without its live turn is answered with a message.
+    yield* projections.apply({
+      id: EventId.make("event:member-answer:request"),
+      type: "runtime-request.updated",
+      threadId,
+      occurredAt: now,
+      payload: {
+        id: requestId,
+        nodeId,
+        providerTurnId: null,
+        nativeRequestRef: null,
+        kind: "user_input",
+        status: "pending",
+        responseCapability: { type: "message" },
+        createdAt: now,
+        resolvedAt: null,
+      },
+    });
+    yield* projections.apply({
+      id: EventId.make("event:member-answer:item"),
+      type: "turn-item.updated",
+      threadId,
+      occurredAt: now,
+      payload: {
+        id: TurnItemId.make("item:member-answer"),
+        threadId,
+        runId: null,
+        nodeId,
+        providerThreadId: null,
+        providerTurnId: null,
+        nativeItemRef: null,
+        parentItemId: null,
+        ordinal: 1,
+        status: "waiting",
+        title: null,
+        startedAt: now,
+        completedAt: null,
+        updatedAt: now,
+        type: "user_input_request",
+        requestId,
+        questions: [{ id: "approve", header: "Approve", question: "Approve?", options: [] }],
+      },
+    });
+
+    yield* threads.dispatch(
+      ThreadManagementService.withCreationProvenance(
+        {
+          type: "runtime-request.respond",
+          commandId: CommandId.make("command:member-answer:respond"),
+          threadId,
+          requestId,
+          answers: { approve: "Approve" },
+        },
+        asMember,
+      ),
+    );
+
+    expect((yield* projections.getRuntimeRequest(threadId, requestId))?.respondedByMemberId).toBe(
+      member,
+    );
+    const projection = yield* orchestrator.getThreadProjection(threadId);
+    const reply = projection.messages.find((message) => message.id === `async-answer:${requestId}`);
+    expect(reply?.senderMemberId).toBe(member);
+    const question = projection.turnItems.find((item) => item.type === "user_input_request");
+    expect(question?.type === "user_input_request" && question.respondedByMemberId).toBe(member);
+  }).pipe(Effect.provide(makeLayer()));
 });
 
 it.effect(

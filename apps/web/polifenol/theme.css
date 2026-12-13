@@ -1,192 +1,319 @@
-/*
- * The agent graph's own look, kept inside .factory-graph. It follows the app's light and dark
- * theme. muted, accent and warning are names the app has too, so they are set again in here.
- */
+@import "../src/index.css";
+@source "./";
+
 @theme {
-  --color-canvas: #f8f9fb;
+  --color-canvas: #f9fafb;
   --color-panel: #fff;
   --color-line: #e0e4ea;
   --color-ink: #1b2331;
+  --color-muted: #5a6679;
   --color-hover: #edf0f5;
+  --color-accent: #05765f;
+  --color-warning: #895006;
   --color-notice: #fff0cf;
   --color-deletion: #ba303b;
   --color-wire: #acb6c6;
-  --color-grid: #dde3eb;
+  --color-grid: #e7eaef;
+  --font-sans: "Inter Variable", sans-serif;
+}
+@media (max-height: 560px) {
+  .connections-page {
+    overflow-y: auto;
+  }
+  .connections-page > div:nth-child(2) {
+    min-height: 540px;
+  }
+}
+@media (max-width: 1100px) {
+  header[data-platform] nav button svg {
+    display: block;
+  }
+  header[data-platform] nav button span {
+    display: none;
+  }
+}
+
+@media (max-height: 540px) {
+  .access-panel {
+    overflow-y: auto;
+  }
+  .access-panel .permission-editor {
+    flex: none;
+  }
+  .access-panel .permission-list {
+    overflow: visible;
+  }
+  .access-panel [role="status"] {
+    position: sticky;
+    bottom: 0;
+    background: var(--color-panel);
+  }
 }
 
 @layer base {
-  .factory-graph {
-    --muted: #5a6679;
-    --contrast-accent: #05765f;
-    --warning: #895006;
-    --color-muted: var(--muted);
-    --color-accent: var(--contrast-accent);
-    --color-warning: var(--warning);
-    font-family: "Inter Variable", sans-serif;
+  body {
     font-size: 13px;
-    accent-color: var(--color-accent);
     -webkit-font-smoothing: antialiased;
-    & button {
-      cursor: pointer;
-    }
-    & button:focus-visible {
-      outline: 2px solid var(--color-accent);
-      outline-offset: 2px;
-    }
-    & h3 {
-      @apply mt-6 mb-2 text-[11px] font-semibold tracking-widest text-muted uppercase;
-    }
   }
-  .dark .factory-graph {
-    --color-canvas: #0d1016;
-    --color-panel: #14181f;
+  [data-theme] {
+    accent-color: var(--color-accent);
+  }
+  [data-theme="dark"] {
+    --color-canvas: #111316;
+    --color-panel: #191b20;
     --color-line: #2b313c;
     --color-ink: #edf1f7;
+    --color-muted: #a5afc0;
     --color-hover: #262c37;
+    --color-accent: #74ecc5;
+    --color-warning: #ffca76;
     --color-notice: #3b2b18;
     --color-deletion: #ff8b94;
-    --color-wire: #495567;
-    --color-grid: #242b36;
-    --muted: #a5afc0;
-    --contrast-accent: #74ecc5;
-    --warning: #ffca76;
-    & .github-logo {
-      filter: invert(1);
-    }
+    --color-wire: #596376;
+    --color-grid: #1c1f24;
+  }
+  [data-theme="dark"] .github-logo {
+    filter: invert(1);
+  }
+  button {
+    cursor: pointer;
+  }
+  button:focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
+  }
+  h3:not(.markdown *) {
+    @apply mt-6 mb-2 text-[11px] font-semibold tracking-widest text-muted uppercase;
   }
 }
 
 @layer components {
-  .factory-graph {
-    header[data-platform] {
-      -webkit-app-region: drag;
-      height: 52px;
+  header[data-platform] {
+    -webkit-app-region: drag;
+    height: 52px;
+  }
+  header[data-platform="mac"] {
+    padding-left: 96px;
+  }
+  header[data-platform="desktop"] {
+    padding-right: 155px;
+  }
+  header[data-platform] :is(button, .menu) {
+    -webkit-app-region: no-drag;
+  }
+  .map {
+    background-image: radial-gradient(circle, var(--color-grid) 0.8px, transparent 1px);
+    cursor: grab;
+  }
+  .node-tile {
+    background: var(--color-canvas);
+    border-radius: 18px;
+  }
+  .node-mark img {
+    background: #fff;
+    padding: 2px;
+    border-radius: 5px;
+    filter: none !important;
+  }
+  .node-tile .node-mark {
+    outline: 3px solid transparent;
+    outline-offset: 2px;
+    transition:
+      outline-color 180ms ease-out,
+      scale 180ms ease-out,
+      box-shadow 180ms ease-out;
+  }
+  .node-name {
+    color: var(--color-ink);
+  }
+  .graph-node:hover .node-name,
+  .node-tile:is(:focus-visible, [aria-pressed="true"]) .node-name {
+    color: color-mix(in srgb, var(--node-color) 65%, var(--color-ink));
+  }
+  .graph-node:hover .node-tile .node-mark,
+  .node-tile:is(:focus-visible, [aria-pressed="true"]) .node-mark {
+    scale: 1.055;
+    outline-color: color-mix(in srgb, var(--node-color) 44%, transparent);
+    box-shadow: 0 0 16px color-mix(in srgb, var(--node-color) 22%, transparent);
+  }
+  .node-tile[aria-pressed="true"] .node-mark {
+    outline-color: color-mix(in srgb, var(--node-color) 76%, transparent);
+  }
+  .graph-node .node-tile:active .node-mark {
+    scale: 0.97;
+  }
+  .pr-id {
+    @apply inline-flex items-center justify-center gap-1 rounded-md border px-1.5 py-0.5 text-[11px] leading-4 font-semibold tabular-nums;
+    color: var(--pr-color);
+    background: color-mix(in srgb, var(--pr-color) 10%, var(--color-panel));
+    border-color: color-mix(in srgb, var(--pr-color) 25%, var(--color-panel));
+  }
+  .pr-id:hover {
+    border-color: var(--pr-color);
+  }
+  .pr-id[aria-pressed="true"] {
+    color: var(--color-panel);
+    background: var(--pr-color);
+    border-color: var(--pr-color);
+  }
+  .wire,
+  .wire-label {
+    transition: opacity 180ms ease-out;
+  }
+  .trace,
+  .wire-label rect {
+    transition:
+      stroke 180ms ease-out,
+      stroke-width 180ms ease-out;
+  }
+  .map[data-labels="false"] .wire:not(:hover, :focus-visible) .wire-label {
+    opacity: 0;
+    pointer-events: none;
+  }
+  .wire:is(:hover, :focus-visible, [data-active="true"]) {
+    opacity: 1;
+    & .trace {
+      stroke: var(--color-accent);
+      stroke-width: 1.55;
     }
-    header[data-platform="mac"] {
-      padding-left: 96px;
-    }
-    header[data-platform="desktop"] {
-      padding-right: 155px;
-    }
-    header[data-platform] :is(button, .menu) {
-      -webkit-app-region: no-drag;
-    }
-    .map {
-      background-image: radial-gradient(circle, var(--color-grid) 0.8px, transparent 1px);
-      cursor: grab;
-    }
-    .node-tile {
-      background: var(--color-panel);
-      border: 1px solid color-mix(in srgb, currentColor 38%, var(--color-line));
-      border-radius: 16px;
-      box-shadow: 0 3px 8px #1118270b;
-    }
-    .node-mark {
-      border-radius: 50%;
-    }
-    .node-mark img {
-      background: #fff;
-      padding: 2px;
-      border-radius: 5px;
-      filter: none !important;
-    }
-    .cluster .node-mark {
-      border-radius: 11px;
-    }
-    .cluster::before {
-      content: "";
-      position: absolute;
-      inset: 3px 4px -5px;
-      background: color-mix(in srgb, currentColor 24%, var(--color-panel));
-      border: 1px solid color-mix(in srgb, currentColor 48%, var(--color-panel));
-      z-index: -1;
-      border-radius: 14px;
-    }
-    .node-tile:is(:hover, :focus-visible, [aria-pressed="true"]) {
-      outline: 2px solid var(--color-accent);
-      outline-offset: 3px;
-    }
-    .trace {
-      transition: stroke 0.16s;
-    }
-    .wire:is(:hover, :focus-visible, [data-active="true"]) {
-      opacity: 1;
-      & .trace,
-      & rect {
-        stroke: var(--color-accent);
-        stroke-width: 1.6;
-      }
-      & text {
-        fill: var(--color-accent);
-      }
-    }
-    .muted {
-      color: var(--color-muted);
-    }
-    .tab {
-      @apply flex items-center justify-center gap-2 border-b-2 border-transparent px-1 py-3 font-medium text-muted hover:text-ink aria-pressed:border-accent aria-pressed:text-accent;
-    }
-    .floating,
-    .menu {
-      @apply rounded-[10px] border border-line bg-panel text-ink shadow-xs;
-    }
-    .menu {
-      @apply shadow-lg absolute top-full z-30 mt-2 max-h-[72dvh] w-56 overflow-y-auto p-2;
-    }
-    .menu h3 {
-      @apply mt-2 px-2;
-    }
-    .menu .row {
-      @apply px-2 py-2;
-    }
-    .segment {
-      @apply flex h-[30px] items-center gap-2 rounded-md px-3 text-muted hover:text-ink hover:bg-hover aria-pressed:bg-hover aria-pressed:text-ink;
-    }
-    .row {
-      @apply flex w-full shrink-0 items-center gap-3 rounded-lg px-1 py-3 text-left hover:bg-hover;
-    }
-    .tool {
-      @apply grid size-[30px] place-items-center rounded-md hover:bg-hover;
-    }
-    .tool svg {
-      @apply size-4;
-    }
+  }
+  .wire:is(:hover, :focus-visible) rect {
+    stroke: var(--color-accent);
+  }
+  .muted {
+    color: var(--color-muted);
+  }
+  :is(
+    .node-name,
+    .tab,
+    .row,
+    .tool,
     .chip,
-    .primary {
-      @apply flex shrink-0 items-center justify-center gap-1.5 rounded-lg bg-hover px-3 py-2 font-semibold hover:brightness-110;
-    }
-    .primary {
-      @apply bg-ink text-panel;
-    }
-    @media (max-height: 560px) {
-      .connections-page {
-        overflow-y: auto;
-      }
-      .connections-page > div:nth-child(2) {
-        min-height: 540px;
-      }
-    }
-    @media (max-width: 1100px) {
-      header[data-platform] nav button span {
-        display: none;
-      }
-    }
-
-    @media (max-height: 540px) {
-      .access-panel {
-        overflow-y: auto;
-      }
-      .access-panel .permission-editor {
-        flex: none;
-      }
-      .access-panel .permission-list {
-        overflow: visible;
-      }
-      .access-panel [role="status"] {
-        position: sticky;
-        bottom: 0;
-        background: var(--color-panel);
-      }
-    }
+    .primary,
+    .segment,
+    .pr-id,
+    .activity-bar button,
+    [data-menu] > button
+  ) {
+    transition:
+      color 150ms ease-out,
+      background-color 150ms ease-out,
+      border-color 150ms ease-out;
+  }
+  .tab {
+    @apply flex items-center justify-center gap-2 border-b-2 border-transparent px-1 py-3 font-medium text-muted hover:text-ink aria-pressed:border-accent aria-pressed:text-accent;
+  }
+  .floating,
+  .menu {
+    @apply rounded-[10px] border border-line bg-panel text-ink shadow-xs;
+  }
+  .menu {
+    @apply shadow-lg absolute top-full z-30 mt-2 max-h-[72dvh] w-56 overflow-y-auto p-2;
+  }
+  .menu h3 {
+    @apply mt-2 px-3;
+  }
+  .menu .row {
+    @apply px-3 py-2.5;
+  }
+  .segment {
+    @apply flex h-[30px] items-center gap-2 rounded-md px-3 text-muted hover:text-ink aria-pressed:bg-hover aria-pressed:text-ink;
+  }
+  .row {
+    @apply flex w-full shrink-0 items-center gap-3 rounded-lg px-3 py-3 text-left hover:bg-hover/55;
+  }
+  .tool {
+    @apply grid size-[30px] place-items-center rounded-lg hover:bg-hover/60;
+  }
+  .tool svg {
+    @apply size-4;
+  }
+  .chip,
+  .primary {
+    @apply flex shrink-0 items-center justify-center gap-1.5 rounded-lg bg-hover px-3 py-2 font-semibold hover:brightness-110;
+  }
+  .primary {
+    @apply bg-ink text-panel;
+  }
+}
+.factory-map {
+  container-type: inline-size;
+}
+.signal {
+  stroke-dasharray: 5 95;
+  animation: transmit 2.2s linear infinite;
+}
+.worker,
+.merge-event {
+  animation: spawn 350ms ease-out;
+}
+.pulse {
+  animation: ping-worker 1.6s ease-out infinite;
+}
+.worker > span:first-child {
+  outline: 3px solid transparent;
+  transition: outline-color 180ms ease-out;
+}
+.work-branch:is(:hover, :focus-visible) .worker > span:first-child {
+  outline-color: color-mix(in srgb, currentColor 20%, transparent);
+}
+.factory-map[data-paused="true"] :is(.worker, .merge-event, .pulse) {
+  animation: none;
+}
+.factory-map[data-paused="true"] .signal {
+  animation-play-state: paused;
+}
+@keyframes transmit {
+  from {
+    stroke-dashoffset: 5;
+  }
+  to {
+    stroke-dashoffset: -95;
+  }
+}
+@keyframes spawn {
+  from {
+    opacity: 0;
+    scale: 0.7;
+  }
+  to {
+    opacity: 1;
+    scale: 1;
+  }
+}
+@keyframes ping-worker {
+  from {
+    opacity: 0.65;
+    scale: 1;
+  }
+  to {
+    opacity: 0;
+    scale: 1.8;
+  }
+}
+@container (width < 1030px) {
+  .activity-bar {
+    bottom: 3.4rem;
+    width: max-content;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .factory-map .node-tile .node-mark {
+    scale: 1;
+  }
+  .factory-map
+    :is(
+      .wire,
+      .wire-label,
+      .wire-label rect,
+      .trace,
+      .node-mark,
+      .node-name,
+      .worker > span:first-child
+    ) {
+    transition: none;
+  }
+  .factory-map :is(.signal, .pulse, .worker, .merge-event) {
+    animation: none;
   }
 }

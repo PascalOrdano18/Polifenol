@@ -771,6 +771,8 @@ interface ProviderInstanceCardProps {
   readonly selected?: boolean | undefined;
   readonly onSelect?: (() => void) | undefined;
   readonly readOnly?: boolean | undefined;
+  /** Whose account the instance signs in with, when it is someone else's. */
+  readonly ownerName?: string | undefined;
   readonly canWriteSettings?: boolean;
   readonly onUpdate: (nextInstance: ProviderInstanceConfig) => Promise<boolean>;
   readonly onDelete?: (() => void) | undefined;
@@ -845,6 +847,7 @@ export function ProviderInstanceCard({
   selected = false,
   onSelect,
   readOnly = false,
+  ownerName,
   canWriteSettings = true,
   onUpdate,
   onDelete,
@@ -1262,6 +1265,11 @@ export function ProviderInstanceCard({
               ) : null}
               {versionAdvisoryNode}
             </span>
+            {ownerName ? (
+              <span className="mt-0.5 block truncate text-xs text-muted-foreground">
+                {gt`${{ name: ownerName }}'s account`}
+              </span>
+            ) : null}
             <span className="mt-0.5 flex items-start gap-1.5 text-xs leading-normal text-muted-foreground/80">
               {statusDotNode && !updateProgress ? (
                 <span className="flex h-[1.45em] shrink-0 items-center">{statusDotNode}</span>
@@ -1437,6 +1445,12 @@ export function ProviderInstanceCard({
   return (
     <>
       <SettingsSection title={displayName} icon={titleIconNode} headerAction={editorHeaderAction}>
+        {ownerName ? (
+          <SettingsRow
+            title={gt`Account`}
+            description={gt`Signs in with ${{ name: ownerName }}'s account. Only they or an admin can change it.`}
+          />
+        ) : null}
         <SettingsRow title={gt`Status`} status={statusContent} />
         <SettingsRow
           title={gt`Display name`}

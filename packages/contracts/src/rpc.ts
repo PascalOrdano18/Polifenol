@@ -42,6 +42,22 @@ import {
   PeerLinkThreadReadError,
 } from "./peerLink.ts";
 import {
+  Member,
+  MemberError,
+  MembersInviteInput,
+  MembersInviteResult,
+  MembersRemoveInput,
+  MembersSnapshot,
+  MembersUpdateInput,
+  MembersUpdateMeInput,
+} from "./members.ts";
+import {
+  Organization,
+  OrganizationCreateInput,
+  OrganizationError,
+  OrganizationUpdateInput,
+} from "./organization.ts";
+import {
   ChatGptReconnectProfileInput,
   ChatGptReconnectProfile,
   ChatGptImportProfileInput,
@@ -651,6 +667,14 @@ export const WS_METHODS = {
   serverGetDatabaseStorage: "server.getDatabaseStorage",
   serverReclaimDatabaseSpace: "server.reclaimDatabaseSpace",
   peerLinksList: "peerLinks.list",
+  membersList: "members.list",
+  membersMe: "members.me",
+  membersInvite: "members.invite",
+  membersUpdate: "members.update",
+  membersRemove: "members.remove",
+  membersUpdateMe: "members.updateMe",
+  organizationCreate: "organization.create",
+  organizationUpdate: "organization.update",
   peerLinksNames: "peerLinks.names",
   threadHandoffOptions: "threadHandoff.options",
   threadHandoffStart: "threadHandoff.start",
@@ -802,6 +826,7 @@ export const WS_METHODS = {
   subscribeServerConfig: "subscribeServerConfig",
   subscribeServerLifecycle: "subscribeServerLifecycle",
   subscribeAuthAccess: "subscribeAuthAccess",
+  subscribeMembers: "subscribeMembers",
   subscribeResourceTelemetry: "subscribeResourceTelemetry",
 } as const;
 
@@ -1102,6 +1127,62 @@ const WsThreadHandoffAdoptRpc = Rpc.make(WS_METHODS.threadHandoffAdopt, {
 const WsServerReclaimDatabaseSpaceRpc = Rpc.make(WS_METHODS.serverReclaimDatabaseSpace, {
   payload: Schema.Struct({}),
   error: Schema.Union([DatabaseReclaimError, EnvironmentAuthorizationError]),
+});
+
+const WsMembersListRpc = Rpc.make(WS_METHODS.membersList, {
+  payload: Schema.Struct({}),
+  success: MembersSnapshot,
+  error: Schema.Union([MemberError, OrganizationError, EnvironmentAuthorizationError]),
+});
+
+const WsMembersMeRpc = Rpc.make(WS_METHODS.membersMe, {
+  payload: Schema.Struct({}),
+  success: Member,
+  error: Schema.Union([MemberError, EnvironmentAuthorizationError]),
+});
+
+const WsMembersInviteRpc = Rpc.make(WS_METHODS.membersInvite, {
+  payload: MembersInviteInput,
+  success: MembersInviteResult,
+  error: Schema.Union([MemberError, EnvironmentAuthorizationError]),
+});
+
+const WsMembersUpdateRpc = Rpc.make(WS_METHODS.membersUpdate, {
+  payload: MembersUpdateInput,
+  success: Member,
+  error: Schema.Union([MemberError, EnvironmentAuthorizationError]),
+});
+
+const WsMembersRemoveRpc = Rpc.make(WS_METHODS.membersRemove, {
+  payload: MembersRemoveInput,
+  success: Member,
+  error: Schema.Union([MemberError, EnvironmentAuthorizationError]),
+});
+
+const WsMembersUpdateMeRpc = Rpc.make(WS_METHODS.membersUpdateMe, {
+  payload: MembersUpdateMeInput,
+  success: Member,
+  error: Schema.Union([MemberError, EnvironmentAuthorizationError]),
+});
+
+const WsOrganizationCreateRpc = Rpc.make(WS_METHODS.organizationCreate, {
+  payload: OrganizationCreateInput,
+  success: Organization,
+  error: Schema.Union([OrganizationError, EnvironmentAuthorizationError]),
+});
+
+const WsOrganizationUpdateRpc = Rpc.make(WS_METHODS.organizationUpdate, {
+  payload: OrganizationUpdateInput,
+  success: Organization,
+  error: Schema.Union([OrganizationError, EnvironmentAuthorizationError]),
+});
+
+/** The organization and every member, removed ones included, again whenever one changes. */
+const WsSubscribeMembersRpc = Rpc.make(WS_METHODS.subscribeMembers, {
+  payload: Schema.Struct({}),
+  success: MembersSnapshot,
+  error: Schema.Union([MemberError, OrganizationError, EnvironmentAuthorizationError]),
+  stream: true,
 });
 
 const WsPeerLinksListRpc = Rpc.make(WS_METHODS.peerLinksList, {
@@ -2786,6 +2867,14 @@ export const WsRpcGroup = RpcGroup.make(
   WsServerReclaimDatabaseSpaceRpc,
   WsServerUpdateSettingsRpc,
   WsPeerLinksListRpc,
+  WsMembersListRpc,
+  WsMembersMeRpc,
+  WsMembersInviteRpc,
+  WsMembersUpdateRpc,
+  WsMembersRemoveRpc,
+  WsMembersUpdateMeRpc,
+  WsOrganizationCreateRpc,
+  WsOrganizationUpdateRpc,
   WsPeerLinksNamesRpc,
   WsThreadHandoffOptionsRpc,
   WsThreadHandoffStartRpc,
@@ -2990,6 +3079,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsSubscribeServerConfigRpc,
   WsSubscribeServerLifecycleRpc,
   WsSubscribeAuthAccessRpc,
+  WsSubscribeMembersRpc,
   WsSubscribeResourceTelemetryRpc,
   WsOrchestrationV2DispatchCommandRpc,
   WsOrchestrationV2GetWorkflowScriptRpc,

@@ -66,8 +66,14 @@ export class FactoryFiles extends Context.Service<
     readonly current: Effect.Effect<FactoryFilesState>;
     /** The state now, then each time it changes. */
     readonly changes: Stream.Stream<FactoryFilesState>;
-    /** Make the changes together, if nobody else changed the same entries, and commit them. */
-    readonly edit: (input: FactoryEditInput) => Effect.Effect<void, FactoryEditError>;
+    /**
+     * Make the changes together, if nobody else changed the same entries, and commit them under
+     * the author's name, or the server's without one.
+     */
+    readonly edit: (
+      input: FactoryEditInput,
+      author?: string,
+    ) => Effect.Effect<void, FactoryEditError>;
   }
 >()("t3/factory/FactoryFiles") {}
 
@@ -191,7 +197,7 @@ const make = Effect.gen(function* () {
   );
 
   const edit = Effect.fn("FactoryFiles.edit")(
-    function* (input: FactoryEditInput) {
+    function* (input: FactoryEditInput, author?: string) {
       const before = yield* readTexts;
       const read = readFactory(before);
       if (read.problems.length > 0) return yield* new FactoryInvalidError(read);
@@ -227,14 +233,12 @@ const make = Effect.gen(function* () {
         OUTSIDE_EDITS,
       );
       yield* describeToEditors();
-      const person =
-        input.person === undefined ? undefined : next.definitions.people[input.person]?.name;
       yield* Effect.forEach(changed, (kind) => write(kind, after[kind]), { discard: true }).pipe(
         Effect.andThen(
           commit(
             changed.map(factoryFileName),
             input.summary,
-            person === undefined ? undefined : { name: person, email: SERVER_IDENTITY.email },
+            author === undefined ? undefined : { name: author, email: SERVER_IDENTITY.email },
           ),
         ),
         Effect.onError(() =>

@@ -43,6 +43,48 @@ model.
   Stored grants are never expanded when scopes split. Auth responses preserve legacy `scopes`
   alongside exact `permissions` so older clients and servers stay compatible.
 
+## Members are the person, `subject` is the kind of session
+
+A session's `subject` names how it was issued (pairing link, T3 Connect, MCP client, desktop
+bootstrap, CLI), never who uses it. The person is the session's `member_id`, inherited from the
+pairing link it was redeemed from; sessions without one act for the owner, so the CLI, the desktop
+app and sessions from before members keep working. Clients never name their member: the server
+stamps `senderMemberId` on threads, messages and runtime answers from the session and drops any
+value a command carries ([`withCreationProvenance`](../../apps/server/src/orchestration-v2/ThreadManagementService.ts)).
+
+- **Roles narrow scopes when read.** A member link grants the inviter's standard scopes, and
+  [`SessionStore`](../../apps/server/src/auth/SessionStore.ts) drops access, provider and relay
+  management from any session whose member is not an admin each time it verifies one
+  ([`scopesForMemberRole`](../../packages/contracts/src/members.ts)), so a role change
+  applies at the session's next use without reissuing it. A live socket keeps the scopes it was
+  opened with until it reconnects.
+- **The organization is the server.** One `organization` row at most, enforced by the table, so
+  a second one is refused rather than merged. A new server has none until its first admin creates
+  it, which renames the owner instead of adding an admin; a server people had signed in to got a
+  default name in the migration. Renaming the organization or its logo needs `access:write`; a
+  member renames only themselves (`members.updateMe`), which also marks an invite as accepted.
+- **Removing a member ends their access.** It revokes their sessions and unspent links, and a
+  session whose member was removed fails verification even before it is revoked. The owner can
+  be neither removed nor demoted, because unattributed sessions fall back to it.
+- **Provider instances belong to a member.** `ownerMemberId` on an instance is stamped by the
+  server from the saving session ([`ProviderInstanceOwnership`](../../apps/server/src/provider/ProviderInstanceOwnership.ts));
+  instances without one, the built-in defaults on the host's own sign-in among them, are the
+  owner's. On instance sign-in RPCs, and on a settings update whose instance mutation is all that
+  needs `providers:manage`, [`RpcAuthorization`](../../apps/server/src/auth/RpcAuthorization.ts)
+  lets `settings:write` plus owning the instance stand in for the scope; a create needs a free id,
+  so nobody takes over a default others' threads run on. Only admins choose an instance's
+  `homePath`: a member's Claude or Codex instance signs in under `members/<member>/<instance>` in
+  the state directory. Installing or updating provider binaries, ACP registry agents, the MCP
+  gateway and secret references stay admin-only. Thread intake rejects starting or switching work
+  onto another member's instance, except the one the thread already runs on, so a shared thread
+  keeps its owner's account (Claude Code keeps the conversation in its config directory).
+- **Not a boundary between people.** Members share the server's OS user, and `terminal:operate`
+  can still run `t3 auth session issue`; roles keep honest people from managing access by
+  accident, as the default grant above explains. The same holds for provider credentials: every
+  member's sign-in sits on the same disk under the same OS user, so a member with a terminal, or an
+  agent, can read another's. Ownership separates them in the UI and RPCs only, until agents run in
+  their own VMs.
+
 ## Non-standard principals
 
 - **Guest links are not sessions.** [GuestShareService](../../apps/server/src/guest/GuestShareService.ts)

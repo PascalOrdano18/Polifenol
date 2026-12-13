@@ -66,6 +66,7 @@ import {
   SnapShotAttachmentDetails,
 } from "./SnapShotAttachmentDetails";
 import { GuestMessageName, guestBubbleClassName } from "./guestMessageStyle";
+import { MemberMessageName, useOtherMemberAuthor } from "./MemberMessageAuthor";
 import { MessageCopyButton } from "./MessageCopyButton";
 import { promptLinkFor } from "../promptLinks/copyPromptLink";
 import { PierreEntryIcon } from "./PierreEntryIcon";
@@ -602,6 +603,10 @@ function UserTimelineRow({ row }: { row: Extract<TimelineRow, { kind: "message" 
     (attachment) => !isImageAttachment(attachment) && !isFileAttachment(attachment),
   );
   const userMessage = resolveUserMessagePresentation(row.message);
+  const memberAuthor = useOtherMemberAuthor(
+    ctx.activeThreadEnvironmentId,
+    userMessage.attribution === null ? row.message.senderMemberId : undefined,
+  );
   // Messages from other agents fold to one line so the user's own messages stay easy to find.
   const folded = userMessage.attribution === "agent";
   const [expanded, setExpanded] = useState(false);
@@ -1050,6 +1055,11 @@ function UserTimelineRow({ row }: { row: Extract<TimelineRow, { kind: "message" 
           <GuestMessageName name={userMessage.guestName} />
         </div>
       ) : null}
+      {memberAuthor !== undefined ? (
+        <div aria-hidden>
+          <MemberMessageName member={memberAuthor} />
+        </div>
+      ) : null}
       {(row.message.inputIntent === "steer" ||
         row.message.inputIntent === "promoted_queued_to_steer") &&
       !row.continuesSteer ? (
@@ -1103,9 +1113,10 @@ function UserTimelineRow({ row }: { row: Extract<TimelineRow, { kind: "message" 
           <MessageAuthorHeading>
             {folded
               ? senderLabel
-              : userMessage.guestName === undefined
-                ? gt({ context: "author of the user's own message" })`You`
-                : gt`${{ name: userMessage.guestName }} (guest)`}
+              : userMessage.guestName !== undefined
+                ? gt`${{ name: userMessage.guestName }} (guest)`
+                : (memberAuthor?.displayName ??
+                  gt({ context: "author of the user's own message" })`You`)}
           </MessageAuthorHeading>
         )}
         {folded ? (

@@ -16,7 +16,7 @@
   },
   "include": [
     "src",
-    "polifenol",
+    "graph",
     "vite",
     "vite.config.ts",
     "vercel.ts",

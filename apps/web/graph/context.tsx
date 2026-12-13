@@ -1,4 +1,5 @@
 import { useAtomValue } from "@effect/atom-react";
+import { otherProviderInstanceOwner } from "@t3tools/client-runtime/state/members";
 import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
@@ -6,20 +7,25 @@ import {
 import {
   type EnvironmentId,
   factoryMainEnvironment,
+  type FactoryDefinitions,
   type FactoryProblem,
   type FactorySnapshot,
+  type Member,
+  type MembersSnapshot,
   type ProjectId,
+  ProviderInstanceId,
   type ServerProvider,
   type ThreadId,
 } from "@t3tools/contracts";
-import * as Schema from "effect/Schema";
+import * as Equal from "effect/Equal";
 import { createContext, use, useState, type ReactNode } from "react";
 
 import { stackedThreadToast, toastManager } from "../src/components/ui/toast";
-import { useLocalStorage } from "../src/hooks/useLocalStorage";
+import { useEnvironmentSettings } from "../src/hooks/useSettings";
 import { useProjects } from "../src/state/entities";
 import { useEnvironmentProviders } from "../src/state/environments";
 import { factoryEnvironment } from "../src/state/factory";
+import { useEnvironmentMembers } from "../src/state/members";
 import { useAtomCommand } from "../src/state/use-atom-command";
 import {
   addEdits,
@@ -32,6 +38,7 @@ import {
   toFactoryChange,
   unsettled,
   withEdits,
+  withMembers,
 } from "./factory";
 
 type Factory = {
@@ -41,14 +48,17 @@ type Factory = {
   /** Why the files as they are now can't be used. Nothing can be saved until they are fixed. */
   problems: readonly FactoryProblem[];
   canEdit: boolean;
-  /** The person at this device, as they say. */
+  /** Null until it is heard from. */
+  members: MembersSnapshot | null;
+  /** Who is signed in, as a person on the graph. */
   viewer: string | null;
-  setViewer: (person: string) => void;
   providers: readonly ServerProvider[];
+  /** The other member whose account a provider signs in with. Only they can start agents on it. */
+  accountOf: (provider: string) => Member | undefined;
   /** Id of the connected server in environments.yaml, or the one it gets with its first agent. */
   server: string;
   /** Writes the changes to the files. Gives back what went wrong, or null. */
-  save: (changes: Change[], summary: string, person?: string) => Promise<string | null>;
+  save: (changes: Change[], summary: string) => Promise<string | null>;
   /** The same, for a change made without a form: a toast says what went wrong. */
   quickSave: (changes: Change[], summary: string) => void;
   start: (
@@ -59,9 +69,25 @@ type Factory = {
 };
 
 const FactoryContext = createContext<Factory | null>(null);
-const StoredPerson = Schema.NullOr(Schema.String);
 
 const runsOn = (entry: unknown) => (entry as { runs_on?: string } | null)?.runs_on;
+/** The members the changes give an agent to and the file doesn't have yet, as changes of their own. */
+const missingOwners = (
+  definitions: FactoryDefinitions,
+  people: FactoryDefinitions["people"],
+  changes: Change[],
+) =>
+  [
+    ...new Set(
+      changes.flatMap(({ kind, after }) =>
+        kind === "agents" ? ((after as { owner?: string } | null)?.owner ?? []) : [],
+      ),
+    ),
+  ].flatMap((id): Change[] =>
+    people[id] === undefined || Equal.equals(people[id], definitions.people[id])
+      ? []
+      : [{ kind: "people", id, after: people[id] }],
+  );
 const failureText = (result: Parameters<typeof squashAtomCommandFailure>[0]) => {
   const error = squashAtomCommandFailure(result);
   return error instanceof Error ? error.message : String(error);
@@ -82,12 +108,11 @@ export function FactoryProvider({
   const waiting = unsettled(snapshot.definitions, edits);
   if (waiting !== edits) setEdits(waiting);
   const definitions = withEdits(snapshot.definitions, waiting);
-  const [stored, setViewer] = useLocalStorage(
-    "polifenol.person:" + environmentId,
-    null,
-    StoredPerson,
-  );
-  const viewer = stored !== null && stored in definitions.people ? stored : null;
+  const members = useEnvironmentMembers(environmentId);
+  const people = members ? withMembers(definitions.people, members.members) : definitions.people;
+  const viewer =
+    (members && Object.keys(people).find((id) => people[id]!.member === members.me)) ?? null;
+  const accounts = useEnvironmentSettings(environmentId, (settings) => settings.providerInstances);
   const providers = useEnvironmentProviders().get(environmentId) ?? [];
   const allowed = useAtomValue(factoryEnvironment.edit.permissionAtom(environmentId));
   const edit = useAtomCommand(factoryEnvironment.edit, { reportFailure: false });
@@ -95,17 +120,25 @@ export function FactoryProvider({
 
   const server = factoryMainEnvironment(definitions);
 
-  const save: Factory["save"] = async (wanted, summary, person = viewer ?? undefined) => {
+  const save: Factory["save"] = async (wanted, summary) => {
     const needsServer =
       !Object.hasOwn(definitions.environments, server) &&
       wanted.some(({ kind, after }) => kind === "agents" && runsOn(after) === server);
-    const changes: Change[] = needsServer
-      ? [{ kind: "environments", id: server, after: { type: "t3", main: true } }, ...wanted]
-      : wanted;
+    const changes: Change[] = [
+      ...(needsServer
+        ? [{ kind: "environments" as const, id: server, after: { type: "t3", main: true } }]
+        : []),
+      ...missingOwners(definitions, people, wanted),
+      ...wanted.map((change) =>
+        // A member nobody wrote down has no entry to have seen.
+        change.kind === "people" && Equal.equals(change.before, people[change.id])
+          ? { ...change, before: definitions.people[change.id] ?? null }
+          : change,
+      ),
+    ];
     const input = {
       changes: changes.map((change) => toFactoryChange(definitions, change)),
       summary: summary.slice(0, 200),
-      ...(person === undefined ? {} : { person }),
     };
     setEdits((current) => addEdits(current, definitions, changes));
     const result = await edit({ environmentId, input });
@@ -120,13 +153,19 @@ export function FactoryProvider({
 
   const value: Factory = {
     environmentId,
-    graph: buildGraph(definitions, snapshot, label),
+    graph: buildGraph({ ...definitions, people }, snapshot, label),
     directory: snapshot.directory,
     problems: snapshot.problems,
     canEdit: allowed && snapshot.problems.length === 0,
+    members,
     viewer,
-    setViewer,
     providers,
+    accountOf: (provider) =>
+      otherProviderInstanceOwner(
+        members?.members,
+        members?.me,
+        accounts[ProviderInstanceId.make(provider)],
+      ),
     server,
     save,
     quickSave: (changes, summary) =>

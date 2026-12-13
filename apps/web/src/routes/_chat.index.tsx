@@ -7,6 +7,9 @@ import { T, useGT } from "gt-react";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 
 import { isElectron } from "../env";
+import { openCommandPalette } from "../commandPaletteBus";
+import { PolifenolLive } from "../components/PolifenolLive";
+import { fromPolifenol, graphUrl, showLiveGraph } from "../polifenolSession";
 import { NoProjectsHero } from "../components/NoProjectsHero";
 import { sortScopedProjectsForSidebar } from "../components/Sidebar.logic";
 import { Button } from "../components/ui/button";
@@ -32,6 +35,7 @@ import { expectsPrimaryEnvironment, useEnvironmentShellHasSnapshot } from "../st
 const PRIMARY_STARTUP_TIMEOUT_MS = 5_000;
 
 function ChatIndexRouteView() {
+  const gt = useGT();
   const { authGateState } = Route.useRouteContext();
   const { environments, isReady } = useEnvironments();
 
@@ -40,6 +44,27 @@ function ChatIndexRouteView() {
     if (environments.length === 0) return <HostedEmptyState />;
   }
 
+  // Let the user pick a project before creating a draft, even when the most recent one is cached.
+  if (fromPolifenol) {
+    return (
+      <SidebarInset className="h-dvh min-h-0 overflow-hidden">
+        {isElectron ? <WorkspacePageHeader electron /> : null}
+        {showLiveGraph ? (
+          <PolifenolLive />
+        ) : (
+          <Empty className="flex-1">
+            <Button onClick={() => openCommandPalette({ open: "new-thread-in" })}>
+              {gt`New thread in...`}
+            </Button>
+            <Button variant="ghost" render={<a href={graphUrl} />}>
+              {/* oxlint-disable-next-line t3code/no-untranslated-copy -- product name */}
+              {"Polifenol"}
+            </Button>
+          </Empty>
+        )}
+      </SidebarInset>
+    );
+  }
   return <IndexDraftLanding />;
 }
 

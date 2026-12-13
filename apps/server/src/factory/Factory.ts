@@ -12,6 +12,7 @@ import {
   type FactorySnapshot,
   FactoryStartError,
   type FactoryStartInput,
+  type MemberId,
   MessageId,
   ProviderInstanceId,
   ThreadId,
@@ -30,7 +31,10 @@ import * as SubscriptionRef from "effect/SubscriptionRef";
 import * as ServerConfig from "../config.ts";
 import * as ThreadLaunch from "../orchestration-v2/ThreadLaunchService.ts";
 import * as ThreadManagement from "../orchestration-v2/ThreadManagementService.ts";
+import * as ThreadMessageIntake from "../orchestration-v2/ThreadMessageIntake.ts";
+import * as DocumentText from "../provider/DocumentText.ts";
 import { forkParked } from "../serverActivation.ts";
+import * as ServerSettings from "../serverSettings.ts";
 import * as FactoryFiles from "./FactoryFiles.ts";
 import * as FactoryPlaces from "./FactoryPlaces.ts";
 import { stringifyEntries } from "./factoryYaml.ts";
@@ -45,10 +49,14 @@ export class Factory extends Context.Service<
   {
     /** The whole of it now, then again after each change. */
     readonly changes: Stream.Stream<FactorySnapshot>;
-    readonly edit: (input: FactoryEditInput) => Effect.Effect<void, FactoryEditError>;
-    /** Start a chat with one of the agents, as its entry sets it up. */
+    readonly edit: (
+      input: FactoryEditInput,
+      author?: string,
+    ) => Effect.Effect<void, FactoryEditError>;
+    /** Start a chat with one of the agents, as its entry sets it up, on the member's own account. */
     readonly start: (
       input: FactoryStartInput,
+      member: MemberId,
     ) => Effect.Effect<{ readonly thread: ThreadId }, FactoryStartError>;
   }
 >()("t3/factory/Factory") {}
@@ -84,7 +92,14 @@ const make = Effect.gen(function* () {
   const files = yield* FactoryFiles.FactoryFiles;
   const config = yield* ServerConfig.ServerConfig;
   const threads = yield* ThreadManagement.ThreadManagementService;
-  const launches = yield* ThreadLaunch.ThreadLaunchService;
+  const intakeContext = yield* Effect.context<
+    | ThreadManagement.ThreadManagementService
+    | ThreadLaunch.ThreadLaunchService
+    | FileSystem.FileSystem
+    | ServerConfig.ServerConfig
+    | ServerSettings.ServerSettingsService
+    | DocumentText.DocumentText
+  >();
   const places = yield* FactoryPlaces.FactoryPlaces;
   const fileSystem = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
@@ -141,7 +156,7 @@ const make = Effect.gen(function* () {
     }),
   );
 
-  const start = Effect.fn("Factory.start")(function* (input: FactoryStartInput) {
+  const start = Effect.fn("Factory.start")(function* (input: FactoryStartInput, member: MemberId) {
     const { definitions } = yield* files.current;
     const agent = definitions.agents[input.agent];
     if (agent === undefined) {
@@ -152,7 +167,7 @@ const make = Effect.gen(function* () {
     }
     const newId = randomUuidV4;
     return yield* Effect.gen(function* () {
-      const { threadId } = yield* launches.launch({
+      const { threadId } = yield* ThreadMessageIntake.launchThread({
         commandId: CommandId.make(yield* newId),
         threadId: ThreadId.make(yield* newId),
         projectId: input.project,
@@ -172,7 +187,8 @@ const make = Effect.gen(function* () {
         },
         createdBy: "user",
         creationSource: "web",
-      });
+        senderMemberId: member,
+      }).pipe(Effect.provide(intakeContext));
       yield* threads.dispatch({
         type: "thread.tag.set",
         commandId: CommandId.make(yield* newId),
@@ -183,7 +199,13 @@ const make = Effect.gen(function* () {
       return { thread: threadId };
     }).pipe(
       Effect.mapError(
-        (cause) => new FactoryStartError({ agent: input.agent, reason: "launch_failed", cause }),
+        (cause) =>
+          new FactoryStartError({
+            agent: input.agent,
+            reason:
+              cause._tag === "EnvironmentAuthorizationError" ? "other_account" : "launch_failed",
+            cause,
+          }),
       ),
     );
   });

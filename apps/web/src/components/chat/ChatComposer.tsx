@@ -16,6 +16,7 @@ import {
 } from "./runtimeModeConfig";
 import { isLocalEnvironmentDisabled } from "../../localEnvironment";
 import { usePrimaryEnvironmentId } from "../../state/environments";
+import { useEnvironmentMembers } from "../../state/members";
 import { useRightPanelStore } from "~/rightPanelStore";
 import {
   importPastedComposerText,
@@ -53,7 +54,7 @@ import type {
 import {
   EnvironmentRequestInvalidError,
   AuthOrchestrationOperateScope,
-  AuthProvidersManageScope,
+  AuthSettingsWriteScope,
   clampManagedRuntimeMode,
   ProviderDriverKind,
   ProviderInstanceId,
@@ -313,6 +314,7 @@ import {
   type ComposerDispatchMode,
 } from "@t3tools/client-runtime/state/composer-dispatch";
 import { parseCodexFeedbackCommand } from "@t3tools/client-runtime/state/threads";
+import { otherProviderInstanceOwner } from "@t3tools/client-runtime/state/members";
 import {
   resolveProviderSkillsForCwd,
   resolveProviderSlashCommandsForCwd,
@@ -1146,6 +1148,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     supportsAttachmentUploads,
   ]);
 
+  const members = useEnvironmentMembers(environmentId);
   const {
     providerInstanceEntries,
     selectedProviderEntry,
@@ -1174,6 +1177,11 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     lockedProvider,
     lockedInstanceId:
       activeThread?.runtime?.providerInstanceId ?? activeThreadModelSelection?.instanceId,
+    me: members?.me,
+    threadInstanceId:
+      routeKind === "server"
+        ? (activeThread?.runtime?.providerInstanceId ?? activeThreadModelSelection?.instanceId)
+        : undefined,
   });
   const noProviderAvailable =
     selectedProviderEntry === undefined && multipleModelSelections === null;
@@ -1185,7 +1193,8 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         ? providerInstanceEntries.find((entry) => hasProviderSetup(entry.snapshot))?.instanceId
         : undefined))
     : undefined;
-  const canManageProviders = useEnvironmentScope(environmentId, AuthProvidersManageScope);
+  // Anyone who may save settings adds providers on their own account.
+  const canAddOwnProvider = useEnvironmentScope(environmentId, AuthSettingsWriteScope);
   // One object per open, so a late close from an earlier wizard cannot clear a newer one.
   const [addProviderRequest, setAddProviderRequest] = useState<{
     environmentId: EnvironmentId;
@@ -1196,7 +1205,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   const managedPolicy = useManagedPolicy(environmentId);
   // Same gate as Settings: a policy that allows no provider leaves nothing to add.
   const canAddProvider =
-    canManageProviders && managedPolicy?.limits?.providers?.allowedDrivers?.length !== 0;
+    canAddOwnProvider && managedPolicy?.limits?.providers?.allowedDrivers?.length !== 0;
   const runtimeModeLimitsFor = runtimeModeLimitsTarget(
     environmentId,
     draftRuntimeModeLimitsInstance(selectedProviderEntry?.instanceId, multipleModelSelections),
@@ -3206,6 +3215,11 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         onModelPickerOpenChange={setIsComposerModelPickerOpen}
         modelPickerIconClassName={composerProviderState.modelPickerIconClassName}
         getModelDisabledReason={getModelDisabledReason}
+        accountOwner={otherProviderInstanceOwner(
+          members?.members,
+          members?.me,
+          settings.providerInstances[selectedInstanceId],
+        )}
       />
     </RuntimeModeLimitsTargetContext>
   );

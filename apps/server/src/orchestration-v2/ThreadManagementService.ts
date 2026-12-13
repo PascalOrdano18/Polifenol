@@ -15,6 +15,7 @@ import {
   isDelegatedAppThread,
   isListedThreadLineage,
   isOrchestrationV2WorkActive,
+  type MemberId,
   MessageId,
   OrchestrationV2StopWorkflowError,
   type OrchestrationV2StopWorkflowInput,
@@ -89,30 +90,38 @@ export type ThreadManagementSendMode = "auto" | "queue" | "steer" | "restart";
 export interface ThreadManagementProvenance {
   readonly createdBy: OrchestrationV2Actor;
   readonly creationSource: OrchestrationV2CreationSource;
+  /** The member whose session sent the command; only the server stamps one. */
+  readonly senderMemberId?: MemberId;
 }
 
 export function withCreationProvenance(
   command: OrchestrationV2Command,
   provenance: ThreadManagementProvenance,
 ): OrchestrationV2Command {
+  const { senderMemberId, ...creation } = provenance;
+  const member = senderMemberId === undefined ? {} : { senderMemberId };
   switch (command.type) {
     case "thread.create": {
-      // Only the server stamps a link's origin or folds in a first message, so a client cannot.
+      // Only the server stamps a link's origin, a sender or a first message, so a client cannot.
       const {
         linkOrigin: _linkOrigin,
         delegatedFrom: _delegatedFrom,
         initialMessage: _initialMessage,
         workflowRun: _workflowRun,
+        senderMemberId: _senderMemberId,
         ...rest
       } = command;
-      return { ...rest, ...provenance };
+      return { ...rest, ...creation, ...member };
     }
     case "message.dispatch":
-    case "runtime-request.respond":
+    case "runtime-request.respond": {
+      const { senderMemberId: _senderMemberId, ...rest } = command;
+      return { ...rest, ...creation, ...member };
+    }
     case "thread.fork":
     case "thread.merge_back":
     case "delegated_task.request":
-      return { ...command, ...provenance };
+      return { ...command, ...creation };
     default:
       return command;
   }

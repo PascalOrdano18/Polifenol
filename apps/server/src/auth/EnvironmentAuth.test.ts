@@ -1,18 +1,28 @@
 import * as NodePlatformCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
-import { AuthAdministrativeClientScopes, connectDeviceVerificationCode } from "@t3tools/contracts";
+import {
+  AuthAccessWriteScope,
+  AuthAdministrativeClientScopes,
+  connectDeviceVerificationCode,
+  type OrganizationLogoAssetId,
+  OWNER_MEMBER_ID,
+} from "@t3tools/contracts";
 import { expect, it } from "@effect/vitest";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
+import * as Fiber from "effect/Fiber";
+import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Redacted from "effect/Redacted";
 import * as TestClock from "effect/testing/TestClock";
 
+import { organizationLogoPath } from "../assets/OrganizationLogo.ts";
 import * as ServerConfig from "../config.ts";
 import { makeDpopKey } from "./dpop.testkit.ts";
 import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
 import * as EnvironmentAuth from "./EnvironmentAuth.ts";
+import * as MemberService from "./MemberService.ts";
 import * as PairingGrantStore from "./PairingGrantStore.ts";
 
 import * as ServerSecretStore from "./ServerSecretStore.ts";
@@ -41,6 +51,12 @@ const layerEnvironmentAuth = (overrides?: Partial<ServerConfig.ServerConfig["Ser
     Layer.provide(ServerSecretStore.layer),
     Layer.provide(ServerEnvironment.layerIdentity),
     Layer.provide(layerServerConfig(overrides)),
+  );
+
+const layerMembers = () =>
+  MemberService.layer.pipe(
+    Layer.provideMerge(layerServerConfig()),
+    Layer.provideMerge(layerEnvironmentAuth()),
   );
 
 const makeCookieRequest = (
@@ -717,7 +733,154 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodePlatformCrypto.layer))(
 
         expect(verified.scopes).toEqual(AuthAdministrativeClientScopes);
         expect(verified.subject).toBe("administrative-bootstrap");
+        expect(verified.memberId).toBe(OWNER_MEMBER_ID);
       }).pipe(Effect.provide(layerEnvironmentAuth())),
+    );
+
+    it.effect("signs an invited device in as its member, with that member's role", () =>
+      Effect.gen(function* () {
+        const serverAuth = yield* EnvironmentAuth.EnvironmentAuth;
+        const sessions = yield* SessionStore.SessionStore;
+        const members = yield* MemberService.MemberService;
+
+        const invite = yield* members.invite(
+          { displayName: "Ada", role: "member" },
+          AuthAdministrativeClientScopes,
+        );
+        const exchanged = yield* serverAuth.createBrowserSession(
+          invite.credential,
+          requestMetadata,
+        );
+        const request = makeCookieRequest(sessions.cookieName, exchanged.sessionToken);
+        const asMember = yield* serverAuth.authenticateHttpRequest(request);
+        expect(asMember.memberId).toBe(invite.member.id);
+        expect(asMember.scopes).not.toContain(AuthAccessWriteScope);
+
+        yield* members.update({ memberId: invite.member.id, role: "admin" });
+        const asAdmin = yield* serverAuth.authenticateHttpRequest(request);
+        expect(asAdmin.scopes).toContain(AuthAccessWriteScope);
+
+        // A socket keeps the scopes it opened with, so demoting its member closes it.
+        const openSocket = yield* sessions
+          .awaitInvalidation(asAdmin.sessionId)
+          .pipe(Effect.forkScoped({ startImmediately: true }));
+        yield* members.update({ memberId: invite.member.id, role: "member" });
+        yield* Fiber.join(openSocket);
+        expect((yield* serverAuth.authenticateHttpRequest(request)).scopes).not.toContain(
+          AuthAccessWriteScope,
+        );
+
+        const unspent = yield* members.invite(
+          { memberId: invite.member.id },
+          AuthAdministrativeClientScopes,
+        );
+        yield* members.remove(invite.member.id);
+        expect((yield* Effect.flip(serverAuth.authenticateHttpRequest(request)))._tag).toBe(
+          "ServerAuthInvalidCredentialError",
+        );
+        expect(
+          (yield* Effect.flip(serverAuth.createBrowserSession(unspent.credential, requestMetadata)))
+            ._tag,
+        ).toBe("ServerAuthInvalidCredentialError");
+      }).pipe(Effect.scoped, Effect.provide(layerMembers())),
+    );
+
+    it.effect("sets up a new server's only organization with its first admin", () =>
+      Effect.gen(function* () {
+        const members = yield* MemberService.MemberService;
+        expect(yield* members.organization).toBeNull();
+
+        const organization = yield* members.createOrganization(
+          { name: "Acme", displayName: "Ada Lovelace" },
+          OWNER_MEMBER_ID,
+        );
+        expect(organization.name).toBe("Acme");
+        // The generic owner is renamed, not joined by a second admin.
+        const [owner, ...others] = yield* members.list;
+        expect(others).toEqual([]);
+        expect(owner).toMatchObject({
+          id: OWNER_MEMBER_ID,
+          displayName: "Ada Lovelace",
+          role: "admin",
+        });
+        expect(owner?.joinedAt).toBeDefined();
+
+        const second = yield* Effect.flip(
+          members.createOrganization({ name: "Other", displayName: "Eve" }, OWNER_MEMBER_ID),
+        );
+        expect(second.reason).toBe("exists");
+        expect((yield* members.organization)?.name).toBe("Acme");
+        expect((yield* members.get(OWNER_MEMBER_ID)).displayName).toBe("Ada Lovelace");
+      }).pipe(Effect.provide(layerMembers())),
+    );
+
+    it.effect("lets an invited member confirm the name the admin gave them", () =>
+      Effect.gen(function* () {
+        const serverAuth = yield* EnvironmentAuth.EnvironmentAuth;
+        const sessions = yield* SessionStore.SessionStore;
+        const members = yield* MemberService.MemberService;
+
+        const invite = yield* members.invite(
+          { displayName: "Grace", role: "member" },
+          AuthAdministrativeClientScopes,
+        );
+        expect(invite.member.joinedAt).toBeUndefined();
+        const exchanged = yield* serverAuth.createBrowserSession(
+          invite.credential,
+          requestMetadata,
+        );
+        const session = yield* serverAuth.authenticateHttpRequest(
+          makeCookieRequest(sessions.cookieName, exchanged.sessionToken),
+        );
+
+        // Messages name their sender by id, so the new name shows on old and new ones alike.
+        const confirmed = yield* members.updateMe(session.memberId, "Grace Hopper");
+        expect(confirmed).toMatchObject({ id: invite.member.id, displayName: "Grace Hopper" });
+        expect(confirmed.joinedAt).toBeDefined();
+        const renamed = yield* members.updateMe(session.memberId, "Rear Admiral Hopper");
+        expect(renamed.joinedAt).toEqual(confirmed.joinedAt);
+      }).pipe(Effect.provide(layerMembers())),
+    );
+
+    it.effect("keeps one logo file for the organization, and only a real image", () =>
+      Effect.gen(function* () {
+        const members = yield* MemberService.MemberService;
+        const fileSystem = yield* FileSystem.FileSystem;
+        const { stateDir } = yield* ServerConfig.ServerConfig;
+        const png = (byte: number) => ({
+          mimeType: "image/png" as const,
+          dataBase64: Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, byte]).toString(
+            "base64",
+          ),
+        });
+        const logoExists = (assetId: OrganizationLogoAssetId | undefined) =>
+          assetId === undefined
+            ? Effect.succeed(false)
+            : fileSystem.exists(organizationLogoPath(stateDir, assetId));
+
+        expect((yield* Effect.flip(members.updateOrganization({ name: "Early" }))).reason).toBe(
+          "not_configured",
+        );
+        yield* members.createOrganization({ name: "Acme", displayName: "Ada" }, OWNER_MEMBER_ID);
+
+        const first = yield* members.updateOrganization({ logo: png(1) });
+        expect(yield* logoExists(first.logoAssetId)).toBe(true);
+        const second = yield* members.updateOrganization({ name: "Acme Labs", logo: png(2) });
+        expect(second.name).toBe("Acme Labs");
+        expect(yield* logoExists(first.logoAssetId)).toBe(false);
+        expect(yield* logoExists(second.logoAssetId)).toBe(true);
+
+        const html = Buffer.from("<html><script>alert(1)</script>").toString("base64");
+        const refused = yield* Effect.flip(
+          members.updateOrganization({ logo: { mimeType: "image/png", dataBase64: html } }),
+        );
+        expect(refused.reason).toBe("invalid_logo");
+        expect((yield* members.organization)?.logoAssetId).toBe(second.logoAssetId);
+
+        const cleared = yield* members.updateOrganization({ logo: null });
+        expect(cleared.logoAssetId).toBeUndefined();
+        expect(yield* logoExists(second.logoAssetId)).toBe(false);
+      }).pipe(Effect.provide(layerMembers())),
     );
 
     it.effect(
