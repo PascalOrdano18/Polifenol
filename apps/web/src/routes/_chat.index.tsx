@@ -34,6 +34,7 @@ import { expectsPrimaryEnvironment, useEnvironmentShellHasSnapshot } from "../st
 const PRIMARY_STARTUP_TIMEOUT_MS = 5_000;
 
 function ChatIndexRouteView() {
+  const gt = useGT();
   const { authGateState } = Route.useRouteContext();
   const { environments, isReady } = useEnvironments();
 
@@ -49,7 +50,7 @@ function ChatIndexRouteView() {
         {isElectron ? <WorkspacePageHeader electron /> : null}
         <Empty className="flex-1">
           <Button onClick={() => openCommandPalette({ open: "new-thread-in" })}>
-            <T>New thread in...</T>
+            {gt`New thread in...`}
           </Button>
           <Button variant="ghost" render={<a href={graphUrl} />}>
             {/* oxlint-disable-next-line t3code/no-untranslated-copy -- product name */}
