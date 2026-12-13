@@ -15869,7 +15869,16 @@
   "e05df18a60c4310e": "Delad policy",
   "1a242d5421628927": "Styr om bakgrundsarbete får köras efter att ett prenumererat intervall har utlösts.",
   "77fdf9a4e5c0285d": "Uppdatera status för fjärrgrenar i bakgrunden.",
-  "f611fca39aa67e8f": [["count", "plural", { "one": "sekund", "other": "sekunder" }]],
+  "f611fca39aa67e8f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "sekund",
+        "other": "sekunder"
+      }
+    ]
+  ],
   "ec045fc4902f8611": "Intervall för leverantörshälsa",
   "bae66b38e31db722": "Uppdatera leverantörernas tillgänglighet, versioner och autentiseringsstatus. Uppdateringar av modellkatalogen följer leverantörens uppdateringskontroller.",
   "4105164e21ea3baf": "Strömövervakning av värd",
@@ -23288,5 +23297,31 @@
   "66825eec862c9c1c": "Slå bara på det du vill prova. Du kan stänga av dem här senare.",
   "454bb336dd9f898e": "Tillbaka",
   "0cba1f5dd57f69fe": "Jag förstår",
-  "7fb7ec3e37bcad13": "Det gick inte att spara. Försök igen."
+  "7fb7ec3e37bcad13": "Det gick inte att spara. Försök igen.",
+  "7cbb077c92b90863": "Medlemmar",
+  "aaa2fe9be5a780bb": "Alla här ser och använder alla projekt och trådar. Administratörer hanterar också medlemmar och leverantörer.",
+  "36a1220a64f2a90a": "Bjud in",
+  "097dbd3f72445a72": [
+    "Ta bort ",
+    ["name"],
+    "? Personens enheter loggas ut direkt. Meddelandena behåller namnet."
+  ],
+  "c7d509d405f984e4": "Du",
+  "f5bac55da59d3938": "Ägare",
+  "efbf95a12ca865cd": ["Roll för ", ["name"]],
+  "fae1e414e0f775d0": "Ny länk",
+  "c4d505f2feac75d6": "Ta bort",
+  "b9913cb7f2d8997f": "Bjuder in…",
+  "0be472d729cab429": "Skapa inbjudningslänk",
+  "9687f91f5f32ac74": ["Inbjudan till ", ["name"]],
+  "bbb57d41a79888e0": "Inbjudningslänk",
+  "f7b96a21de3257f9": "Kopiera inbjudan",
+  "aa1af718da80d030": "Administratör",
+  "7ee3d5dc2efd354b": "Medlem",
+  "bce5326912a9b163": "Bjud in en medlem",
+  "2b7c8d636a845cb8": "Du får en länk att skicka. När den öppnas loggas enheten in som personen, och personens meddelanden visar namnet.",
+  "e4fb6f05a843a642": "E-post (valfritt)",
+  "882899ce03a4baa3": "Roll",
+  "df19b16d96c7305d": "Skicka den här parkopplingskoden. Om du vill dela den som länk eller QR-kod för en annan adress använder du den väntande länken under Auktoriserade klienter.",
+  "3e4dc8b21736ff76": "Skicka den här länken. Den fungerar en gång, på en enhet, och upphör om 7 dagar."
 }

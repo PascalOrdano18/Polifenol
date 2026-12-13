@@ -17299,7 +17299,12 @@
     [
       "count",
       "plural",
-      { "few": "sekundy", "many": "sekund", "one": "sekunda", "other": "sekundy" }
+      {
+        "few": "sekundy",
+        "many": "sekund",
+        "one": "sekunda",
+        "other": "sekundy"
+      }
     ]
   ],
   "ec045fc4902f8611": "Interwał sprawdzania stanu dostawcy",
@@ -25097,5 +25102,31 @@
   "66825eec862c9c1c": "Włącz tylko to, co chcesz wypróbować. Każdą z nich możesz później wyłączyć tutaj.",
   "454bb336dd9f898e": "Wróć",
   "0cba1f5dd57f69fe": "Rozumiem",
-  "7fb7ec3e37bcad13": "Nie udało się zapisać. Spróbuj ponownie."
+  "7fb7ec3e37bcad13": "Nie udało się zapisać. Spróbuj ponownie.",
+  "7cbb077c92b90863": "Członkowie",
+  "aaa2fe9be5a780bb": "Wszyscy tutaj widzą i używają każdego projektu i wątku. Administratorzy dodatkowo zarządzają członkami i dostawcami.",
+  "36a1220a64f2a90a": "Zaproś",
+  "097dbd3f72445a72": [
+    "Usunąć ",
+    ["name"],
+    "? Urządzenia tej osoby zostaną od razu wylogowane. Wiadomości zachowają jej imię."
+  ],
+  "c7d509d405f984e4": "Ty",
+  "f5bac55da59d3938": "Właściciel",
+  "efbf95a12ca865cd": ["Rola: ", ["name"]],
+  "fae1e414e0f775d0": "Nowy link",
+  "c4d505f2feac75d6": "Usuń",
+  "b9913cb7f2d8997f": "Zapraszanie…",
+  "0be472d729cab429": "Utwórz link z zaproszeniem",
+  "9687f91f5f32ac74": ["Zaproszenie dla: ", ["name"]],
+  "bbb57d41a79888e0": "Link z zaproszeniem",
+  "f7b96a21de3257f9": "Kopiuj zaproszenie",
+  "aa1af718da80d030": "Administrator",
+  "7ee3d5dc2efd354b": "Członek",
+  "bce5326912a9b163": "Zaproś członka",
+  "2b7c8d636a845cb8": "Otrzymasz link do wysłania. Otwarcie go loguje to urządzenie jako tę osobę, a jej wiadomości pokazują jej imię.",
+  "e4fb6f05a843a642": "E-mail (opcjonalnie)",
+  "882899ce03a4baa3": "Rola",
+  "df19b16d96c7305d": "Wyślij tej osobie ten kod parowania. Aby udostępnić go jako link lub kod QR dla innego adresu, użyj oczekującego linku w sekcji Autoryzowani klienci.",
+  "3e4dc8b21736ff76": "Wyślij tej osobie ten link. Działa raz, na jednym urządzeniu, i wygasa po 7 dniach."
 }

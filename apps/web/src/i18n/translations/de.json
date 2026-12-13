@@ -16014,7 +16014,16 @@
   "e05df18a60c4310e": "Gemeinsame Richtlinie",
   "1a242d5421628927": "Steuert, ob Hintergrundarbeit laufen darf, nachdem ein abonniertes Intervall ausgelöst wurde.",
   "77fdf9a4e5c0285d": "Status der Remote-Branches im Hintergrund aktualisieren.",
-  "f611fca39aa67e8f": [["count", "plural", { "one": "Sekunde", "other": "Sekunden" }]],
+  "f611fca39aa67e8f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "Sekunde",
+        "other": "Sekunden"
+      }
+    ]
+  ],
   "ec045fc4902f8611": "Intervall für Anbieterzustand",
   "bae66b38e31db722": "Verfügbarkeit, Versionen und Anmeldestatus der Anbieter aktualisieren. Aktualisierungen des Modellkatalogs folgen den Update-Prüfungen der Anbieter.",
   "4105164e21ea3baf": "Energiemonitor des Hosts",
@@ -23518,5 +23527,30 @@
   "66825eec862c9c1c": "Schalte nur ein, was du ausprobieren möchtest. Du kannst alles hier später wieder ausschalten.",
   "454bb336dd9f898e": "Zurück",
   "0cba1f5dd57f69fe": "Verstanden",
-  "7fb7ec3e37bcad13": "Speichern fehlgeschlagen. Versuch es noch einmal."
+  "7fb7ec3e37bcad13": "Speichern fehlgeschlagen. Versuch es noch einmal.",
+  "7cbb077c92b90863": "Mitglieder",
+  "aaa2fe9be5a780bb": "Alle hier sehen und nutzen jedes Projekt und jeden Thread. Admins verwalten außerdem Mitglieder und Anbieter.",
+  "36a1220a64f2a90a": "Einladen",
+  "097dbd3f72445a72": [
+    ["name"],
+    " entfernen? Die Geräte werden sofort abgemeldet. Die Nachrichten behalten den Namen."
+  ],
+  "c7d509d405f984e4": "Du",
+  "f5bac55da59d3938": "Inhaber",
+  "efbf95a12ca865cd": ["Rolle von ", ["name"]],
+  "fae1e414e0f775d0": "Neuer Link",
+  "c4d505f2feac75d6": "Entfernen",
+  "b9913cb7f2d8997f": "Wird eingeladen…",
+  "0be472d729cab429": "Einladungslink erstellen",
+  "9687f91f5f32ac74": ["Einladung für ", ["name"]],
+  "bbb57d41a79888e0": "Einladungslink",
+  "f7b96a21de3257f9": "Einladung kopieren",
+  "aa1af718da80d030": "Admin",
+  "7ee3d5dc2efd354b": "Mitglied",
+  "bce5326912a9b163": "Mitglied einladen",
+  "2b7c8d636a845cb8": "Du erhältst einen Link zum Weitergeben. Wer ihn öffnet, meldet dieses Gerät als diese Person an, und ihre Nachrichten zeigen ihren Namen.",
+  "e4fb6f05a843a642": "E-Mail (optional)",
+  "882899ce03a4baa3": "Rolle",
+  "df19b16d96c7305d": "Gib diesen Kopplungscode weiter. Um ihn als Link oder QR-Code für eine andere Adresse zu teilen, nutze den offenen Link unter Autorisierte Clients.",
+  "3e4dc8b21736ff76": "Gib diesen Link weiter. Er funktioniert einmal, auf einem Gerät, und läuft in 7 Tagen ab."
 }
