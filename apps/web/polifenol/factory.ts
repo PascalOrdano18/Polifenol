@@ -25,7 +25,6 @@ export type Agent = {
 export type Node = {
   name: string;
   color: string;
-  shape: number;
   x: number;
   y: number;
   members: Agent[];
@@ -39,7 +38,6 @@ export const factory: Node[] = [
   {
     name: "Slack Intake",
     color: "#55d9ee",
-    shape: 0,
     x: 0.095,
     y: 0.29,
     members: [
@@ -55,7 +53,6 @@ export const factory: Node[] = [
   {
     name: "Product",
     color: "#b699ff",
-    shape: 1,
     x: 0.287,
     y: 0.17,
     members: [
@@ -86,7 +83,6 @@ export const factory: Node[] = [
   {
     name: "GitHub Sync",
     color: "#9db9fc",
-    shape: 2,
     x: 0.095,
     y: 0.66,
     members: [
@@ -103,7 +99,6 @@ export const factory: Node[] = [
   {
     name: "Engineering",
     color: "#609eff",
-    shape: 3,
     x: 0.294,
     y: 0.754,
     members: [
@@ -133,7 +128,6 @@ export const factory: Node[] = [
   {
     name: "Orchestrator",
     color: "#68ffce",
-    shape: 4,
     x: 0.5,
     y: 0.448,
     members: [
@@ -149,7 +143,6 @@ export const factory: Node[] = [
   {
     name: "Cyber Security",
     color: "#ff916e",
-    shape: 5,
     x: 0.702,
     y: 0.17,
     members: [
@@ -181,7 +174,6 @@ export const factory: Node[] = [
   {
     name: "QA Agent",
     color: "#fb91c9",
-    shape: 6,
     x: 0.905,
     y: 0.29,
     members: [
@@ -197,7 +189,6 @@ export const factory: Node[] = [
   {
     name: "Infrastructure",
     color: "#56ded4",
-    shape: 7,
     x: 0.706,
     y: 0.754,
     members: [
@@ -228,7 +219,6 @@ export const factory: Node[] = [
   {
     name: "Release Manager",
     color: "#ffcb69",
-    shape: 8,
     x: 0.905,
     y: 0.66,
     members: [
@@ -428,7 +418,43 @@ export function nodeFor(name: string): Node {
   if (node) return node;
   const group = groupOf(name);
   const index = group.members.findIndex((member) => member.name === name);
-  return { ...group, name, shape: (group.shape + index + 1) % 9, members: [group.members[index]!] };
+  return { ...group, name, members: [group.members[index]!] };
+}
+
+export const pullRequests = [
+  {
+    number: 842,
+    title: "Export filtered reports as CSV",
+    repo: "flode/reports",
+    status: "Approved",
+    agents: [
+      "GitHub Sync",
+      "Frontend",
+      "Backend",
+      "Code Review",
+      "Orchestrator",
+      "QA Agent",
+      "Build Agent",
+      "Policy Agent",
+    ],
+  },
+  {
+    number: 843,
+    title: "Prepare the v2.8.0 release notes",
+    repo: "flode/reports",
+    status: "In review",
+    agents: ["GitHub Sync", "Release Manager", "Code Review"],
+  },
+];
+
+export function openPulls(node: Node) {
+  return pullRequests.filter((pr) => node.members.some((agent) => pr.agents.includes(agent.name)));
+}
+
+export function integrations(node: Node) {
+  return [
+    ...new Set(node.members.flatMap((agent) => agent.tools.map((tool) => tool.split(" · ")[0]!))),
+  ];
 }
 
 export type Selection = { node: Node } | { event: Flow };

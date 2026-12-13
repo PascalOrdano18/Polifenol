@@ -4,8 +4,7 @@ import {
   ArrowLeftRight,
   ChevronRight,
   Hand,
-  Layers,
-  Maximize,
+  RotateCcw,
   MessageSquare,
   Minus,
   MousePointer2,
@@ -24,12 +23,14 @@ import {
   events,
   factory,
   groupOf,
+  integrations,
   nodeFor,
   nodeStatus,
+  openPulls,
   pending,
   team,
 } from "./factory";
-import { Orb } from "./Orb";
+import { Identity, IntegrationIcon } from "./Identity";
 
 export const eventIcons = {
   Webhook,
@@ -39,11 +40,20 @@ export const eventIcons = {
   Summon: Workflow,
 };
 export const statusColors = { Running: "#61dfb2", Waiting: "#ffc067", Idle: "#9397a3" };
-export type Filters = { mine: boolean; kind: EventKind | null; cursors: boolean; labels: boolean };
+export type Filters = {
+  mine: boolean;
+  kind: EventKind | null;
+  integration: "Slack" | "GitHub" | null;
+  cursors: boolean;
+  labels: boolean;
+};
 
 type Point = { x: number; y: number };
-type Placed = Node & { size: number };
+type Placed = Node & { size: number; visibility: number };
 type MapProps = {
+  offsets: Record<string, Point>;
+  move: (name: string, delta: Point) => void;
+  resetLayout: () => void;
   scope: Node | null;
   enter: (node: Node | null) => void;
   selected: Selection | null;
@@ -55,41 +65,71 @@ type MapProps = {
 
 const initialView = { x: 0, y: 0, zoom: 1 };
 
-function layout(scope: Node | null, width: number, height: number) {
-  const portrait = height > width * 1.15;
-  const scale = Math.min(
-    1.25,
-    Math.max(
-      portrait ? 0.46 : 0.64,
-      Math.min((portrait ? height : width) / 1280, (portrait ? width : height) / 740),
-    ),
-  );
-  const bounds = { x: Math.min(1660, width), y: Math.min(portrait ? height - 156 : height, 1060) };
-  const positions = [
-    [0.24, 0.57],
-    [0.5, 0.25],
-    [0.76, 0.57],
-  ] as const;
-  const nodes = scope
-    ? scope.members.map((member, i) => {
-        const [x, y] = positions[i]!;
-        return { ...nodeFor(member.name), x, y };
-      })
-    : factory;
-  return nodes.map((node) => {
-    const diameter = scope
-      ? 137
-      : node.name === "Orchestrator"
-        ? 168
-        : node.members.length > 1
-          ? 119
-          : 88;
-    return {
-      ...node,
-      size: diameter * scale,
-      x: ((portrait ? node.y + 0.04 : node.x) - 0.5) * bounds.x,
-      y: ((portrait ? node.x : node.y) - 0.5) * bounds.y - (portrait ? 10 : 0),
-    };
+function expansion(zoom: number) {
+  const t = Math.min(1, Math.max(0, (zoom - 1.14) / 0.42));
+  return t * t * (3 - 2 * t);
+}
+
+function layout(scope: Node | null, width: number, height: number, zoom: number): Placed[] {
+  const portrait = height > width;
+  const w = Math.min(1660, width);
+  const h = Math.min(1060, height);
+  const spread = Math.max(1, zoom);
+  const unit = portrait ? Math.min(0.82, w / 550) : Math.min(1.12, w / 1300, h / 770);
+  const progress = expansion(zoom);
+  if (scope) {
+    const positions = portrait
+      ? ([
+          [0, -0.28],
+          [0, 0],
+          [0, 0.28],
+        ] as const)
+      : ([
+          [-0.28, 0.1],
+          [0, -0.21],
+          [0.28, 0.1],
+        ] as const);
+    return scope.members.map((member, i) => {
+      const [x, y] = positions[i]!;
+      return {
+        ...nodeFor(member.name),
+        x: x * w * spread,
+        y: y * h * spread,
+        size: 86 * unit,
+        visibility: 1,
+      };
+    });
+  }
+  return factory.flatMap((group) => {
+    const cluster = group.members.length > 1;
+    const side = Math.sign(group.x - 0.5);
+    const row = Math.sign(group.y - 0.45);
+    const x = (portrait ? row * (cluster ? 0.25 : 0.23) : group.x - 0.5) * w * spread;
+    const y =
+      (portrait ? side * (cluster ? 0.196 : 0.41) * (h - 160) : (group.y - 0.49) * (h - 85)) *
+      spread;
+    const size = unit * (side === 0 ? 108 : 62 + 12 * (group.members.length - 1));
+    if (!side) return [{ ...group, x: 0, y: -18 * spread, size, visibility: 1 }];
+    if (!cluster || !progress) return [{ ...group, x, y, size, visibility: 1 }];
+
+    // Each child starts at its parent's position. Event endpoints follow it out.
+    const children = group.members.map((agent, index) => {
+      const direction = index - 1;
+      const inward = direction === -side;
+      const dx = portrait ? (direction === 0 ? row * 22 : -row * 24) : direction * w * 0.112;
+      const dy = portrait
+        ? direction * (h - 160) * 0.103
+        : row * h * (inward ? -0.142 : direction ? 0.042 : -0.012);
+      return {
+        ...nodeFor(agent.name),
+        x: x + dx * progress * spread,
+        y: y + dy * progress * spread,
+        size: unit * 66,
+        visibility: progress,
+      };
+    });
+    if (progress < 1) children.unshift({ ...group, x, y, size, visibility: 1 - progress });
+    return children;
   });
 }
 
@@ -107,13 +147,19 @@ function linkNodes(nodes: Placed[]) {
 function route(a: Placed, b: Placed) {
   const dx = b.x - a.x;
   const dy = b.y - a.y;
-  const vertical = Math.abs(dx) < Math.abs(dy) * 0.45;
+  // Blend the two curve orientations as the endpoints move apart.
+  const ratio = Math.abs(dx) / Math.max(1, Math.abs(dy));
+  const vertical = Math.max(0, Math.min(1, (0.6 - ratio) / 0.3));
   const bend =
-    vertical && a.name !== "Orchestrator" && b.name !== "Orchestrator"
-      ? (a.x > 0 ? 1 : -1) * Math.min(85, Math.abs(dy) * 0.29, Math.abs(a.x) * 0.13 + 35)
-      : 0;
-  const first = { x: a.x + (vertical ? bend : dx * 0.47), y: a.y + (vertical ? dy * 0.3 : 0) };
-  const last = { x: b.x + (vertical ? bend : -dx * 0.47), y: b.y - (vertical ? dy * 0.3 : 0) };
+    a.name === "Orchestrator" || b.name === "Orchestrator"
+      ? 0
+      : vertical *
+        Math.max(-1, Math.min(1, a.x / 80)) *
+        Math.min(85, Math.abs(dy) * 0.29, Math.abs(a.x) * 0.13 + 35);
+  const handleX = dx * 0.47 * (1 - vertical);
+  const handleY = dy * 0.3 * vertical;
+  const first = { x: a.x + bend + handleX, y: a.y + handleY };
+  const last = { x: b.x + bend - handleX, y: b.y - handleY };
   const path = `M ${a.x} ${a.y} C ${first.x} ${first.y}, ${last.x} ${last.y}, ${b.x} ${b.y}`;
   const arrow = (distance: number) => {
     const length = 0.75 * Math.hypot(dx + last.x - first.x, dy + last.y - first.y);
@@ -157,7 +203,7 @@ function Wire({
     <g
       className="wire cursor-pointer outline-none"
       data-active={active}
-      opacity={muted ? 0.16 : 1}
+      opacity={(muted ? 0.16 : 1) * (groupOf(event.from) === groupOf(event.to) ? a.visibility : 1)}
       onClick={open}
       role="button"
       tabIndex={0}
@@ -233,83 +279,94 @@ function GraphNode({
   const cluster = members.length > 1;
   const mine = pending(node, decisions, viewer).length > 0;
   const status = nodeStatus(node, decisions);
-  const compact = zoom < 0.8;
-  const ring = size * (cluster ? 1.17 : 1.04);
+  const wait = pending(node, decisions)[0]?.request;
+  const provider = node.name === "Slack Intake" || node.name === "GitHub Sync";
+  const logos = provider ? [] : integrations(node).filter((tool) => tool !== "Agents");
+  const prs = openPulls(node);
+  const showDetails = zoom > 1.15 || provider;
+  const caption = prs.map((pr) => "#" + pr.number).join(" ");
   return (
-    <div
-      className="absolute -translate-x-1/2 -translate-y-1/2 transition-opacity hover:z-10 focus-within:z-10"
-      style={{ left: node.x, top: node.y, opacity: muted ? 0.24 : 1 }}
+    <button
+      type="button"
+      data-node={node.name}
+      className="planet-button group absolute -translate-x-1/2 -translate-y-1/2 cursor-grab rounded-full hover:z-10 focus-visible:z-10 active:cursor-grabbing"
+      disabled={node.visibility < 0.5}
+      style={{
+        left: node.x,
+        top: node.y,
+        color,
+        opacity: (muted ? 0.22 : 1) * node.visibility,
+        scale: 0.4 + 0.6 * node.visibility,
+        pointerEvents: node.visibility < 0.5 ? "none" : "auto",
+      }}
+      aria-label={
+        node.name + (mine ? ", needs you" : "") + (cluster ? ", open cluster details" : "")
+      }
+      aria-pressed={selected}
+      onClick={open}
+      onDoubleClick={expand}
     >
-      <button
-        type="button"
-        className="group relative grid place-items-center rounded-full outline-none"
-        style={{ width: ring, height: ring, color }}
-        aria-label={
-          node.name + (mine ? ", needs you" : "") + (cluster ? ", open cluster details" : "")
-        }
-        onClick={open}
-        onDoubleClick={expand}
+      <Identity node={node} size={size} round />
+      {cluster && (
+        <span
+          className="pointer-events-none absolute -inset-[12%] rounded-full border border-dashed"
+          style={{ borderColor: color + "76" }}
+        >
+          {members.map((member, index) => {
+            const angle = (index * 2 * Math.PI) / members.length - 0.66;
+            return (
+              <span
+                key={member.name}
+                className="absolute size-[5px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-current"
+                style={{
+                  left: 50 + 50 * Math.cos(angle) + "%",
+                  top: 50 + 50 * Math.sin(angle) + "%",
+                }}
+              />
+            );
+          })}
+        </span>
+      )}
+      {wait && (
+        <span
+          className={`absolute flex items-center gap-1 whitespace-nowrap rounded-full border px-1.5 py-1 text-[10px] leading-3 font-medium ${small ? "-top-2 -right-3" : "-top-3 left-[82%]"} ${mine ? "border-[#795528] bg-[#342611] text-[#ffca80]" : "border-[#444650] bg-[#1d2027] text-[#cbd1db]"}`}
+        >
+          <Hand size={12} />
+          {!small && (mine ? "Needs you" : wait.person)}
+        </span>
+      )}
+      <span
+        style={{ opacity: Math.min(1, node.visibility * 1.5) }}
+        className={`absolute left-1/2 flex -translate-x-1/2 flex-col items-center gap-1.5 whitespace-nowrap ${cluster ? "top-[121%]" : "top-[110%]"}`}
       >
         <span
-          className="absolute inset-0 rounded-full bg-[#0b0e13] group-hover:brightness-125"
-          style={{
-            background: `radial-gradient(circle,${color}18, #0c0f14 73%)`,
-            boxShadow: `0 0 ${size * 0.48}px ${color}12`,
-          }}
-        />
-        {cluster && (
-          <span className="absolute inset-0 rounded-full border border-dashed border-current/45">
-            <i className="absolute top-[14%] left-[14%] size-1.5 rounded-full bg-current" />
-            <i className="absolute bottom-[14%] right-[14%] size-1.5 rounded-full bg-current" />
+          className="flex items-center gap-1.5 font-semibold tracking-[-.01em] text-[#ebeff6] [text-shadow:0_1px_4px_#0b0e13,0_0_8px_#0b0e13]"
+          style={{ fontSize: small ? 11.5 : node.name === "Orchestrator" ? 16 : 13 }}
+        >
+          <span
+            className="size-1.5 rounded-full"
+            style={{ background: statusColors[status] }}
+            aria-label={status}
+          />
+          {node.name}
+        </span>
+        {zoom > 0.78 && (
+          <span className="flex items-center gap-1.5 text-[11px] font-medium text-[#aab3c2]">
+            {logos.map((tool) => (
+              <IntegrationIcon key={tool} name={tool} size={12} />
+            ))}
+            {cluster ? (
+              <span className="flex items-center gap-0.5">
+                {members.length}
+                <ChevronRight size={10} />
+              </span>
+            ) : (
+              showDetails && caption
+            )}
           </span>
         )}
-        <span
-          className="absolute inset-0 rounded-full border border-current opacity-0 group-hover:opacity-60 group-focus-visible:opacity-100"
-          style={selected ? { opacity: 1, boxShadow: `0 0 18px ${color}33` } : undefined}
-        />
-        <span className="grid place-items-center transition-transform group-hover:scale-105">
-          <Orb size={size} node={node} />
-        </span>
-        {mine && (
-          <span
-            className="absolute -top-1 left-[72%] flex items-center gap-1 rounded-full border border-[#795732] bg-[#352716] px-2 py-1 text-[11px] font-semibold whitespace-nowrap text-[#ffcb81] shadow-md"
-            style={node.x > 0 && !cluster ? { left: "auto", right: 0, top: -16 } : undefined}
-          >
-            <Hand size={12} />
-            {!small && !compact && "Needs you"}
-          </span>
-        )}
-        <span className="absolute top-full mt-1.5 flex flex-col items-center gap-1 rounded-md bg-[#0b0e13]/95 px-1.5 py-0.5 whitespace-nowrap">
-          <span
-            className="flex items-center gap-1.5 font-semibold tracking-[-0.02em] text-[#edf0f5]"
-            style={{ fontSize: small ? 11 : compact ? 16 : node.name === "Orchestrator" ? 18 : 14 }}
-          >
-            <span
-              className="size-1.5 shrink-0 rounded-full"
-              style={{ background: statusColors[status] }}
-            />
-            {node.name}
-          </span>
-          {!compact && !small && (
-            <span className="flex items-center gap-1 text-[11px] font-medium text-[#98a1b0]">
-              {cluster ? (
-                <>
-                  <Layers size={12} />
-                  {members.length} agents <ChevronRight size={10} />
-                </>
-              ) : (
-                members[0]!.model
-              )}
-            </span>
-          )}
-          {zoom >= 1.25 && (
-            <span className="text-[10px] text-slate-400">
-              {status} · {[...new Set(members.map((agent) => agent.owner))].join(", ")}
-            </span>
-          )}
-        </span>
-      </button>
-    </div>
+      </span>
+    </button>
   );
 }
 
@@ -318,8 +375,9 @@ function Cursor({ person, node }: { person: Person; node: Placed }) {
     <div
       className="pointer-events-none absolute"
       style={{
-        left: node.x + node.size * 0.52,
-        top: node.y + node.size * 0.28,
+        left: node.x + node.size * 0.56,
+        top: node.y + node.size * 0.29,
+        opacity: node.visibility,
         color: team[person].color,
       }}
     >
@@ -335,6 +393,9 @@ function Cursor({ person, node }: { person: Person; node: Placed }) {
 }
 
 export function FactoryMap({
+  offsets,
+  move,
+  resetLayout,
   scope,
   enter,
   selected,
@@ -346,25 +407,89 @@ export function FactoryMap({
   const canvas = useRef<HTMLDivElement>(null);
   const pointers = useRef(new Map<number, Point>());
   const moved = useRef(false);
+  const dragging = useRef<string | null>(null);
   const [bounds, setBounds] = useState({ width: 1200, height: 760 });
   const [view, setView] = useState(initialView);
+  const target = useRef(initialView);
+  const frame = useRef(0);
+  useEffect(() => () => cancelAnimationFrame(frame.current), []);
+
+  function moveCamera(next: typeof initialView, animate = false) {
+    target.current = next;
+    if (!animate || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      cancelAnimationFrame(frame.current);
+      frame.current = 0;
+      setView(next);
+      return;
+    }
+    // Track the latest wheel or pinch target with one animation loop.
+    if (frame.current) return;
+    let current = view;
+    let last = performance.now();
+    function tick(now: number) {
+      const goal = target.current;
+      const amount = 1 - Math.exp(-Math.max(0, now - last) / 52);
+      last = now;
+      current = {
+        zoom: current.zoom + (goal.zoom - current.zoom) * amount,
+        x: current.x + (goal.x - current.x) * amount,
+        y: current.y + (goal.y - current.y) * amount,
+      };
+      if (
+        Math.abs(current.zoom - goal.zoom) < 0.001 &&
+        Math.hypot(current.x - goal.x, current.y - goal.y) < 0.25
+      ) {
+        setView(goal);
+        frame.current = 0;
+        return;
+      }
+      setView(current);
+      frame.current = requestAnimationFrame(tick);
+    }
+    frame.current = requestAnimationFrame(tick);
+  }
   const { width, height } = bounds;
-  const nodes = layout(scope, width, height);
+  const landscape = width >= height && (width >= 700 || height <= 500);
+  const fit = Math.max(
+    0.1,
+    landscape ? Math.min(1, width / 990, height / 650) : Math.min(1, width / 365, height / 790),
+  );
+  const nodes = layout(scope, width / fit, height / fit, view.zoom).map((node) => {
+    const parent = !scope && node.members.length === 1 ? groupOf(node.name).name : null;
+    const groupOffset = parent && parent !== node.name ? offsets[parent] : undefined;
+    const offset = offsets[node.name];
+    const spread = Math.max(1, view.zoom);
+    const weight = parent && parent !== node.name ? node.visibility : 1;
+    return {
+      ...node,
+      x: node.x + spread * ((offset?.x ?? 0) * weight + (groupOffset?.x ?? 0)),
+      y: node.y + spread * ((offset?.y ?? 0) * weight + (groupOffset?.y ?? 0)),
+    };
+  });
   const links = linkNodes(nodes);
-  const small = width < 820 || height < 560;
+  const small = width < 960 || height < 560;
   const pendingClick = useRef<number | undefined>(undefined);
   useEffect(() => () => window.clearTimeout(pendingClick.current), []);
   const { zoom } = view;
+  const scale = Math.min(zoom, 1) * fit;
+  const expanded = !scope && expansion(zoom) === 1;
   const selectedGroup = selected && "node" in selected ? selected.node : null;
   const active = (node: Node) =>
     selectedGroup?.name === node.name ||
+    selectedGroup?.members.some((member) => member.name === node.name) ||
     (!scope &&
       selectedGroup?.members.length === 1 &&
       groupOf(selectedGroup.name).name === node.name);
   const mine = (node: Node) => pending(node, decisions, viewer).length > 0;
+  const involved = (node: Placed) =>
+    !filters.integration ||
+    integrations(node).some((tool) => tool.startsWith(filters.integration!));
   const relevant = (node: Placed) =>
-    !filters.kind ||
-    links.some((link) => link.event.kind === filters.kind && (link.a === node || link.b === node));
+    involved(node) &&
+    (!filters.kind ||
+      links.some(
+        (link) => link.event.kind === filters.kind && (link.a === node || link.b === node),
+      ));
 
   useLayoutEffect(() => {
     const observer = new ResizeObserver(([entry]) => {
@@ -375,28 +500,22 @@ export function FactoryMap({
   }, []);
 
   function zoomAt(factor: number, x = 0, y = 0) {
-    const next = zoom * factor;
+    const previous = target.current;
+    const next = previous.zoom * factor;
     if (next < 0.68 && scope) {
       enter(null);
       return;
     }
-    if (next >= 1.42 && !scope && factor > 1) {
-      const cluster = nodes.find(
-        (node) =>
-          node.members.length > 1 &&
-          Math.hypot(node.x * zoom + view.x - x, node.y * zoom + view.y - y) < node.size * zoom,
-      );
-      if (cluster) {
-        enter(cluster);
-        return;
-      }
-    }
     const scale = Math.max(0.56, Math.min(next, 2.4));
-    setView({
-      zoom: scale,
-      x: x - ((x - view.x) * scale) / zoom,
-      y: y - ((y - view.y) * scale) / zoom,
-    });
+    if (scale === previous.zoom) return;
+    moveCamera(
+      {
+        zoom: scale,
+        x: x - ((x - previous.x) * scale) / previous.zoom,
+        y: y - ((y - previous.y) * scale) / previous.zoom,
+      },
+      true,
+    );
   }
 
   useEffect(() => {
@@ -425,7 +544,13 @@ export function FactoryMap({
         }}
         onPointerDown={(e) => {
           if (e.button !== 0) return;
-          if (!pointers.current.size) moved.current = false;
+          if (!pointers.current.size) {
+            moved.current = false;
+            moveCamera(view);
+          }
+          dragging.current = pointers.current.size
+            ? null
+            : ((e.target as Element).closest<HTMLElement>("[data-node]")?.dataset.node ?? null);
           pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
         }}
         onPointerMove={(e) => {
@@ -434,6 +559,7 @@ export function FactoryMap({
           const dx = e.clientX - previous.x,
             dy = e.clientY - previous.y;
           if (!moved.current && Math.hypot(dx, dy) < 4) return;
+          window.clearTimeout(pendingClick.current);
           moved.current = true;
           e.currentTarget.setPointerCapture(e.pointerId);
           const other = [...pointers.current.entries()].find(([id]) => id !== e.pointerId)?.[1];
@@ -446,7 +572,12 @@ export function FactoryMap({
               (other.y + e.clientY) / 2 - rect.top - height / 2,
             );
           } else {
-            setView((old) => ({ ...old, x: old.x + dx, y: old.y + dy }));
+            if (dragging.current) {
+              const node = nodes.find((item) => item.name === dragging.current);
+              const weight = node && node.members.length === 1 ? node.visibility : 1;
+              const dragScale = zoom * fit * weight;
+              move(dragging.current, { x: dx / dragScale, y: dy / dragScale });
+            } else moveCamera({ ...view, x: target.current.x + dx, y: target.current.y + dy });
           }
           pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
         }}
@@ -462,7 +593,7 @@ export function FactoryMap({
       >
         <div
           className="absolute top-1/2 left-1/2"
-          style={{ transform: `translate(${view.x}px,${view.y}px) scale(${zoom})` }}
+          style={{ transform: `translate(${view.x}px,${view.y}px) scale(${scale})` }}
         >
           <svg className="pointer-events-none absolute overflow-visible" width="1" height="1">
             <g className="pointer-events-auto">
@@ -478,6 +609,7 @@ export function FactoryMap({
                   }
                   muted={
                     !!(
+                      (!involved(a) && !involved(b)) ||
                       (filters.mine && !mine(a) && !mine(b)) ||
                       (filters.kind && filters.kind !== event.kind)
                     )
@@ -486,7 +618,9 @@ export function FactoryMap({
                     zoom >= 0.82 &&
                     filters.labels &&
                     !small &&
-                    (width >= 1150 || scope !== null || Math.abs(a.x - b.x) > width * 0.3)
+                    (scope !== null ||
+                      Math.abs(a.y - b.y) > 215 ||
+                      Math.abs(a.x - b.x) > a.size + 115)
                   }
                   open={() => select({ event })}
                 />
@@ -517,6 +651,8 @@ export function FactoryMap({
           {filters.cursors &&
             !small &&
             !scope &&
+            height >= 650 &&
+            !expanded &&
             zoom >= 0.8 &&
             (["Julia", "Mateo"] as const)
               .filter((name) => name !== viewer)
@@ -547,7 +683,7 @@ export function FactoryMap({
         <button
           className="w-14 text-xs font-medium tabular-nums"
           aria-label="Reset zoom"
-          onClick={() => setView(initialView)}
+          onClick={() => moveCamera(initialView, true)}
         >
           {Math.round(zoom * 100)}%
         </button>
@@ -555,8 +691,15 @@ export function FactoryMap({
           <Plus />
         </button>
         <span className="mx-1 h-4 w-px bg-white/15" />
-        <button className="tool" aria-label="Fit graph" onClick={() => setView(initialView)}>
-          <Maximize />
+        <button
+          className="segment"
+          aria-label="Reset layout"
+          onClick={() => {
+            resetLayout();
+            moveCamera(initialView, true);
+          }}
+        >
+          <RotateCcw size={14} /> Reset
         </button>
       </div>
       <div className="pointer-events-none absolute bottom-8 left-1/2 hidden -translate-x-1/2 gap-5 text-xs text-[#a4adbc] md:flex">
@@ -573,7 +716,7 @@ export function FactoryMap({
           aria-label="Recenter map"
           onClick={(e) => {
             const rect = e.currentTarget.getBoundingClientRect();
-            setView({
+            moveCamera({
               zoom,
               x: zoom * width * (0.5 - (e.clientX - rect.left) / rect.width),
               y: zoom * height * (0.5 - (e.clientY - rect.top) / rect.height),
@@ -583,7 +726,9 @@ export function FactoryMap({
           <svg
             width="132"
             height="76"
-            viewBox={[-width / 2, -height / 2, width, height].join(" ")}
+            viewBox={[-width / 2, -height / 2, width, height]
+              .map((n) => (n * zoom) / scale)
+              .join(" ")}
             preserveAspectRatio="none"
           >
             {links.map(({ a, b, event }) => (
@@ -600,15 +745,16 @@ export function FactoryMap({
                 key={node.name}
                 cx={node.x}
                 cy={node.y}
-                r={node.size * 0.24}
+                opacity={node.visibility}
+                r={node.size * 0.21}
                 fill={node.color}
               />
             ))}
             <rect
-              x={(-width / 2 - view.x) / zoom}
-              y={(-height / 2 - view.y) / zoom}
-              width={width / zoom}
-              height={height / zoom}
+              x={(-width / 2 - view.x) / scale}
+              y={(-height / 2 - view.y) / scale}
+              width={width / scale}
+              height={height / scale}
               stroke="#858d9a"
               strokeWidth={10}
               fill="#a4d6ff09"

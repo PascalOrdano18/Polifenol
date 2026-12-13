@@ -20,15 +20,25 @@ import {
   factory,
   pending,
   people,
+  pullRequests,
   team,
 } from "./factory";
 import { FactoryMap, type Filters } from "./Map";
+import { IntegrationIcon } from "./Identity";
+import { PullRequestGlyph } from "../src/components/pullRequest/pullRequestIcons";
 import { Avatar, type Chats, Directory, Inspector } from "./Inspector";
 import "@fontsource-variable/inter";
 import "./theme.css";
 
+const desktop = location.protocol === "t3code-dev:" || location.protocol === "t3code:";
 const views = { Graph: Network, Agents: Bot, Events: Activity };
-const defaults: Filters = { mine: false, kind: null, cursors: true, labels: true };
+const defaults: Filters = {
+  mine: false,
+  kind: null,
+  integration: null,
+  cursors: true,
+  labels: true,
+};
 
 function Brand() {
   return (
@@ -51,24 +61,45 @@ function Brand() {
   );
 }
 
+type Page = {
+  directory: "Agents" | "Events" | "Search" | "Open PRs" | null;
+  selected: Selection | null;
+  tab: string;
+  query: string;
+  expanded: boolean;
+};
+const home: Page = { directory: null, selected: null, tab: "Chat", query: "", expanded: false };
+
 function App() {
   useEffect(() => {
     document.title = "Polifenol · Flode Labs";
   }, []);
   const [viewer, setViewer] = useState<Person>("Pascal");
-  const [directory, setDirectory] = useState<"Agents" | "Events" | "Search" | null>(null);
-  const [selected, setSelected] = useState<Selection | null>(null);
+  const [history, setHistory] = useState<Page[]>([]);
+  const page = history.at(-1) ?? home;
+  const { directory, selected, expanded } = page;
+  const [drafts, setDrafts] = useState<Record<string, string>>({});
+  const draftKey = viewer + "/" + (selected && "node" in selected ? selected.node.name : "");
   const [scope, setScope] = useState<Node | null>(null);
   const [filters, setFilters] = useState(defaults);
   const [popup, setPopup] = useState<"team" | "filters" | "scope" | null>(null);
   const [chats, setChats] = useState<Chats>({});
   const [decisions, setDecisions] = useState<Decisions>({});
   const [reset, setReset] = useState(0);
+  const [layouts, setLayouts] = useState<Record<string, Record<string, { x: number; y: number }>>>(
+    {},
+  );
+  const layoutKey = scope?.name ?? "organization";
   const count = factory.flatMap((node) => pending(node, decisions, viewer)).length;
 
+  function back() {
+    setHistory((current) => current.slice(0, -1));
+  }
+  function updatePage(change: Partial<Page>) {
+    setHistory((current) => [...current.slice(0, -1), { ...page, ...change }]);
+  }
   function select(value: Selection | null) {
-    setDirectory(null);
-    setSelected(value);
+    setHistory((current) => (value ? [...current, { ...home, selected: value }] : []));
     setPopup(null);
   }
   function enter(node: Node | null) {
@@ -77,8 +108,8 @@ function App() {
     select(null);
   }
   function show(next: typeof directory) {
-    setSelected(null);
-    setDirectory(next === directory ? null : next);
+    if (next === directory) back();
+    else setHistory((current) => [...current, { ...home, directory: next }]);
     setPopup(null);
   }
   useEffect(() => {
@@ -89,14 +120,14 @@ function App() {
       }
       if (e.key === "Escape") {
         if (popup) setPopup(null);
-        else if (selected || directory) select(null);
+        else if (selected || directory) back();
         else enter(null);
       }
     }
     window.addEventListener("keydown", keydown);
     return () => window.removeEventListener("keydown", keydown);
   });
-  const activeFilter = filters.kind || !filters.cursors || !filters.labels;
+  const activeFilter = filters.integration || filters.kind || !filters.cursors || !filters.labels;
 
   return (
     <div
@@ -105,7 +136,12 @@ function App() {
         if (!(e.target as Element).closest("[data-menu]")) setPopup(null);
       }}
     >
-      <header className="relative z-30 flex h-[62px] shrink-0 items-center justify-between border-b border-[#26292f] bg-[#101217] px-4 sm:px-6">
+      <header
+        data-platform={
+          desktop ? (navigator.platform.startsWith("Mac") ? "mac" : "desktop") : undefined
+        }
+        className="relative z-30 flex h-[62px] shrink-0 items-center justify-between border-b border-[#26292f] bg-[#101217] px-4 sm:px-6"
+      >
         <div className="flex items-center gap-4">
           <button onClick={() => enter(null)} aria-label="Polifenol home">
             <Brand />
@@ -208,13 +244,28 @@ function App() {
         </div>
       </header>
       <main className="relative flex min-h-0 flex-1">
-        <section className="relative flex min-w-0 flex-1" aria-label="Agent graph">
+        <section inert={expanded} className="relative flex min-w-0 flex-1" aria-label="Agent graph">
           <FactoryMap
             key={reset}
+            offsets={layouts[layoutKey] ?? {}}
+            move={(name, delta) =>
+              setLayouts((current) => {
+                const offsets = current[layoutKey];
+                const point = offsets?.[name] ?? { x: 0, y: 0 };
+                return {
+                  ...current,
+                  [layoutKey]: {
+                    ...current[layoutKey],
+                    [name]: { x: point.x + delta.x, y: point.y + delta.y },
+                  },
+                };
+              })
+            }
+            resetLayout={() => setLayouts((current) => ({ ...current, [layoutKey]: {} }))}
             {...{ viewer, decisions, selected, select, scope, enter, filters }}
           />
           {!scope && (
-            <div className="floating absolute top-5 left-5 flex items-center gap-0.5 p-1 text-xs font-medium">
+            <div className="floating absolute top-5 left-2 flex items-center gap-0.5 p-1 text-xs font-medium sm:left-5">
               <button
                 className="segment"
                 aria-pressed={!filters.mine}
@@ -234,7 +285,18 @@ function App() {
               </button>
             </div>
           )}
-          <div data-menu className="absolute top-5 right-5">
+          <div data-menu className="absolute top-5 right-2 flex gap-1 sm:right-5 sm:gap-2">
+            {!scope && (
+              <button
+                aria-label="Open pull requests"
+                className="floating flex h-10 items-center gap-2 px-2.5 text-xs font-medium hover:brightness-125"
+                onClick={() => show("Open PRs")}
+              >
+                <PullRequestGlyph.pullRequest size={15} className="text-[#68d7ac]" />
+                {pullRequests.length}
+                <span className="hidden sm:inline">open PRs</span>
+              </button>
+            )}
             <button
               className="floating flex h-10 items-center gap-2 px-3 text-xs font-medium"
               aria-label="Filters"
@@ -246,6 +308,18 @@ function App() {
             </button>
             {popup === "filters" && (
               <div className="menu right-0">
+                <h3>Highlight integrations</h3>
+                {([null, "Slack", "GitHub"] as const).map((integration) => (
+                  <button
+                    key={integration ?? "all"}
+                    className="row"
+                    onClick={() => setFilters({ ...filters, integration })}
+                  >
+                    {integration && <IntegrationIcon name={integration} />}
+                    {integration ?? "All integrations"}
+                    {filters.integration === integration && <Check size={14} className="ml-auto" />}
+                  </button>
+                ))}
                 <h3>Highlight events</h3>
                 {[null, ...eventKinds].map((kind) => (
                   <button
@@ -276,6 +350,9 @@ function App() {
           <Directory
             key={directory}
             mode={directory}
+            back={back}
+            query={page.query}
+            setQuery={(query) => updatePage({ query })}
             close={() => select(null)}
             {...{ viewer, decisions, select }}
           />
@@ -283,7 +360,12 @@ function App() {
         {selected && (
           <Inspector
             key={"event" in selected ? selected.event.trigger : selected.node.name}
-            {...{ selected, select, viewer, decisions, enter, chats }}
+            {...{ selected, select, viewer, decisions, enter, chats, back, expanded }}
+            tab={page.tab}
+            setTab={(tab) => updatePage({ tab })}
+            maximize={() => setHistory((current) => [...current, { ...page, expanded: true }])}
+            draft={drafts[draftKey] ?? ""}
+            setDraft={(draft) => setDrafts((current) => ({ ...current, [draftKey]: draft }))}
             send={(name, message) =>
               setChats((current) => ({ ...current, [name]: [...(current[name] ?? []), message] }))
             }

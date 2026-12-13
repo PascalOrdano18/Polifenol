@@ -1,5 +1,15 @@
-import { useState, type ReactNode } from "react";
-import { ArrowRight, ArrowUp, Check, ChevronRight, Hand, Maximize2, X } from "lucide-react";
+import { useLayoutEffect, useRef, type ReactNode } from "react";
+import {
+  ArrowLeft,
+  ArrowRight,
+  ArrowUp,
+  Check,
+  ChevronRight,
+  Hand,
+  Maximize2,
+  Minimize2,
+  X,
+} from "lucide-react";
 import {
   agents,
   connections,
@@ -8,6 +18,8 @@ import {
   nodeFor,
   nodeStatus,
   pending,
+  pullRequests,
+  openPulls,
   team,
   type Agent,
   type Decisions,
@@ -17,7 +29,7 @@ import {
   type Selection,
 } from "./factory";
 import { eventIcons, statusColors } from "./Map";
-import { Orb } from "./Orb";
+import { Identity, IntegrationIcon } from "./Identity";
 
 export function Avatar({ person }: { person: Person }) {
   const { color, photo } = team[person];
@@ -67,7 +79,7 @@ function AgentRow({
   const node = nodeFor(agent.name);
   return (
     <button className="row" onClick={open}>
-      <Orb node={node} size={35} />
+      <Identity node={node} size={35} />
       <span className="min-w-0 flex-1">
         {agent.name}
         <span className="muted mt-0.5 block text-xs">
@@ -89,33 +101,62 @@ function AgentRow({
 
 function Panel({
   title,
+  back,
   close,
   children,
+  expanded = false,
+  maximize,
 }: {
   title: string;
+  back: () => void;
   close: () => void;
   children: ReactNode;
+  expanded?: boolean;
+  maximize?: (() => void) | undefined;
 }) {
   return (
     <aside
       aria-label={title}
-      className="absolute inset-y-0 right-0 z-20 flex w-[min(100%,370px)] shrink-0 flex-col border-l border-white/10 bg-[#111419] shadow-xl xl:relative"
+      className={`absolute inset-y-0 right-0 z-20 flex shrink-0 flex-col border-l border-white/10 bg-[#111419] shadow-xl ${expanded ? "w-full" : "w-[min(100%,410px)] min-[1440px]:relative"}`}
     >
-      <div className="flex items-center justify-between border-b border-white/10 px-5 py-3">
-        <h2 className="text-sm font-semibold">{title}</h2>
+      <div className="flex items-center gap-2 border-b border-white/10 px-3 py-2.5">
+        <button className="tool" aria-label="Back" onClick={back}>
+          <ArrowLeft />
+        </button>
+        <h2 className="mr-auto font-medium text-[#cbd1db]">{title}</h2>
+        {maximize && (
+          <button
+            className="tool"
+            aria-label={expanded ? "Restore chat" : "Maximize chat"}
+            onClick={expanded ? back : maximize}
+          >
+            {expanded ? <Minimize2 /> : <Maximize2 />}
+          </button>
+        )}
         <button className="tool" aria-label="Close panel" onClick={close}>
           <X />
         </button>
       </div>
-      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto p-5">{children}</div>
+      <div
+        className={`mx-auto flex min-h-0 w-full max-w-[800px] flex-1 flex-col px-5 ${maximize ? "" : "overflow-y-auto py-5"}`}
+      >
+        {children}
+      </div>
     </aside>
   );
 }
 
-type ChatMessage = { id: number; author: Person; body: string };
+type ChatMessage = { id: number; author: Person; body: string; time: string };
 export type Chats = Record<string, ChatMessage[]>;
 type InspectorProps = {
   selected: Selection;
+  back: () => void;
+  expanded: boolean;
+  maximize: () => void;
+  tab: string;
+  setTab: (tab: string) => void;
+  draft: string;
+  setDraft: (value: string) => void;
   select: (selection: Selection | null) => void;
   enter: (node: Node) => void;
   viewer: Person;
@@ -141,7 +182,7 @@ function EventDetails({ event, select }: { event: Flow; select: InspectorProps["
       <h3>Route</h3>
       {[event.from, event.to].map((name, index) => (
         <button className="row" key={name} onClick={() => select({ node: nodeFor(name) })}>
-          <Orb node={nodeFor(name)} size={36} />
+          <Identity node={nodeFor(name)} size={36} />
           <span className="flex-1">
             <span className="muted block text-xs">{index === 0 ? "Source" : "Destination"}</span>
             {name}
@@ -197,66 +238,136 @@ function Decision({
 
 function Chat({
   agent,
-  messages,
   viewer,
+  chats,
+  draft,
+  setDraft,
   send,
-}: { agent: Agent; messages: ChatMessage[] } & Pick<InspectorProps, "viewer" | "send">) {
+  decide,
+  decisions,
+  select,
+  expanded,
+}: {
+  agent: Agent;
+} & Pick<
+  InspectorProps,
+  | "viewer"
+  | "chats"
+  | "draft"
+  | "setDraft"
+  | "send"
+  | "decide"
+  | "decisions"
+  | "select"
+  | "expanded"
+>) {
+  const messages = chats[agent.name] ?? [];
+  const thread = useRef<HTMLDivElement>(null);
+  const incoming = events.find((event) => event.to === agent.name);
+  const node = nodeFor(agent.name);
+  useLayoutEffect(() => {
+    if (thread.current && messages.length) thread.current.scrollTop = thread.current.scrollHeight;
+  }, [messages.length]);
+
   return (
     <>
-      <div className="mt-4 flex-1 space-y-4">
-        <p className="muted text-xs">
-          {agent.name} · {agent.model}
-        </p>
-        <p className="leading-relaxed">{agent.task}</p>
+      <div
+        ref={thread}
+        role="log"
+        aria-label="Conversation"
+        className={`min-h-0 flex-1 space-y-6 overflow-y-auto py-5 leading-[1.65] text-[#d6dbe4] ${expanded ? "text-[15px] sm:py-9" : "text-sm"}`}
+      >
+        {incoming && (
+          <button
+            className="flex w-full items-start gap-3 text-left hover:text-white"
+            onClick={() => select({ event: incoming })}
+          >
+            <Identity node={nodeFor(incoming.from)} size={30} />
+            <span className="flex-1">
+              <span className="mb-1 flex items-center gap-2 text-[13px] font-semibold text-white">
+                {incoming.from}
+                <span className="muted text-xs font-normal">{incoming.kind}</span>
+                <ChevronRight size={13} className="muted" />
+              </span>
+              {incoming.message}
+            </span>
+          </button>
+        )}
+        <div className="flex items-start gap-3">
+          <Identity node={node} size={30} />
+          <div className="min-w-0 flex-1">
+            <div className="mb-1 flex items-center gap-2 text-[13px] font-semibold text-white">
+              {agent.name}
+              <span className="muted text-xs font-normal">{agent.model}</span>
+            </div>
+            <p>{agent.task}</p>
+            <Decision {...{ agent, viewer, decisions, decide }} />
+          </div>
+        </div>
         {messages.map((message) => (
-          <div className="rounded-xl bg-white/5 p-3" key={message.id}>
-            <span className="mb-1 block text-xs text-emerald-200">{message.author}</span>
-            <p className="break-words whitespace-pre-wrap">{message.body}</p>
+          <div key={message.id} className="flex items-start gap-3">
+            <Avatar person={message.author} />
+            <div className="min-w-0 flex-1">
+              <div className="mb-1 flex items-center gap-2 text-[13px] font-semibold text-white">
+                {team[message.author].name}
+                <time className="muted text-xs font-normal">{message.time}</time>
+              </div>
+              <p className="break-words whitespace-pre-wrap">{message.body}</p>
+            </div>
           </div>
         ))}
       </div>
       <form
-        className="mt-5 flex items-center gap-2 rounded-xl border border-white/15 bg-[#191c23] p-2 focus-within:border-emerald-200/60"
-        onSubmit={(e) => {
-          e.preventDefault();
-          const form = e.currentTarget;
-          const body = String(new FormData(form).get("body")).trim();
+        className="my-4 shrink-0 rounded-xl border border-[#393f49] bg-[#1a1e25] p-3 shadow-sm focus-within:border-[#69988d]"
+        onSubmit={(event) => {
+          event.preventDefault();
+          const body = draft.trim();
           if (!body) return;
-          send(agent.name, { id: messages.length + 1, body, author: viewer });
-          form.reset();
-          requestAnimationFrame(() => form.scrollIntoView({ block: "nearest" }));
+          send(agent.name, {
+            id: messages.length + 1,
+            body,
+            author: viewer,
+            time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+          });
+          setDraft("");
         }}
       >
-        <input
-          className="min-w-0 flex-1 px-1.5 outline-none"
-          name="body"
-          autoComplete="off"
+        <textarea
+          className="block max-h-[20dvh] min-h-12 w-full resize-none text-sm outline-none [field-sizing:content] placeholder:text-[#939ead]"
+          rows={2}
+          value={draft}
+          onChange={(event) => setDraft(event.target.value)}
           aria-label="Message"
           placeholder={"Message " + agent.name + "…"}
+          onKeyDown={(event) => {
+            if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
+              event.preventDefault();
+              event.currentTarget.form?.requestSubmit();
+            }
+          }}
         />
-        <button className="primary" aria-label="Send message">
-          <ArrowUp size={15} />
-        </button>
+        <div className="mt-1 flex items-center gap-2">
+          <span className="muted mr-auto text-xs">Shift + Enter for a new line</span>
+          <button
+            aria-label="Send message"
+            disabled={!draft.trim()}
+            className="primary size-8 p-0 disabled:cursor-default disabled:bg-white/10 disabled:text-slate-400"
+          >
+            <ArrowUp size={17} />
+          </button>
+        </div>
       </form>
     </>
   );
 }
 
-export function Inspector({
-  selected,
-  select,
-  enter,
-  viewer,
-  decisions,
-  decide,
-  chats,
-  send,
-}: InspectorProps) {
-  const [tab, setTab] = useState("Chat");
+export function Inspector(props: InspectorProps) {
+  const { selected, select, viewer, decisions, enter, expanded, maximize, back, tab, setTab } =
+    props;
   const close = () => select(null);
   if ("event" in selected)
     return (
-      <Panel title="Event details" close={close}>
+      <Panel title="Event details" {...{ close, back }}>
         <EventDetails event={selected.event} select={select} />
       </Panel>
     );
@@ -266,25 +377,45 @@ export function Inspector({
   const parent = groupOf(agent.name);
   const status = nodeStatus(node, decisions);
   const list = connections(node);
-  const showAgent = (name: string) => select({ node: nodeFor(name) });
+  const chat = !cluster && tab === "Chat";
+  const pulls = openPulls(node);
   return (
-    <Panel title={cluster ? "Cluster details" : "Agent details"} close={close}>
-      <div className="flex items-center gap-4">
-        <Orb node={node} size={54} />
-        <div>
-          <h2 className="text-lg font-semibold tracking-tight">{node.name}</h2>
-          <p
-            className="mt-1 flex items-center gap-2 text-xs"
-            style={{ color: statusColors[status] }}
-          >
-            <span className="size-1.5 rounded-full bg-current" />
+    <Panel
+      title={cluster ? "Cluster details" : expanded ? "Chat with " + agent.name : "Agent details"}
+      {...{ close, back, expanded }}
+      maximize={chat ? maximize : undefined}
+    >
+      <div className={`flex shrink-0 items-center gap-3 ${chat ? "pt-5" : ""}`}>
+        <Identity node={node} size={40} />
+        <div className="mr-auto">
+          <h2 className="text-base font-semibold tracking-tight">{node.name}</h2>
+          <div className="muted mt-0.5 flex items-center gap-1.5 text-xs">
+            <span className="size-1.5 rounded-full" style={{ background: statusColors[status] }} />
             {status}
-          </p>
+            {!cluster && parent.members.length > 1 && (
+              <button
+                className="flex items-center gap-1 hover:text-white"
+                onClick={() => select({ node: parent })}
+              >
+                · {parent.name}
+                <ArrowRight size={12} />
+              </button>
+            )}
+          </div>
         </div>
+        {!cluster && (
+          <div className="flex items-center gap-2">
+            <Avatar person={agent.owner} />
+            <div className="text-xs">
+              <span className="muted block text-[11px]">Owner</span>
+              {agent.owner}
+            </div>
+          </div>
+        )}
       </div>
       {cluster ? (
         <>
-          <button className="primary mt-5" onClick={() => enter(node)}>
+          <button className="chip mt-5" onClick={() => enter(node)}>
             <Maximize2 size={14} /> Explore cluster
           </button>
           <h3>Agents · {node.members.length}</h3>
@@ -292,32 +423,15 @@ export function Inspector({
             <AgentRow
               key={member.name}
               agent={member}
-              open={() => showAgent(member.name)}
               viewer={viewer}
               decisions={decisions}
+              open={() => select({ node: nodeFor(member.name) })}
             />
           ))}
-          <h3>Connections · {list.length}</h3>
         </>
       ) : (
-        <>
-          <div className="mt-5 flex items-center gap-2">
-            <span className="muted mr-auto">Owner</span>
-            <Avatar person={agent.owner} />
-            {team[agent.owner].name}
-          </div>
-          {parent.members.length > 1 && (
-            <button
-              className="mt-3 flex items-center gap-2"
-              onClick={() => select({ node: parent })}
-            >
-              <span className="muted mr-auto">Cluster</span>
-              {parent.name}
-              <ArrowRight size={13} />
-            </button>
-          )}
-          <Decision agent={agent} viewer={viewer} decisions={decisions} decide={decide} />
-          <div className="mt-4 flex gap-5 border-b border-white/10">
+        !expanded && (
+          <div className="mt-3 flex shrink-0 gap-4 border-b border-white/10">
             {["Chat", "Connections", "Tools"].map((item) => (
               <button
                 key={item}
@@ -329,54 +443,115 @@ export function Inspector({
               </button>
             ))}
           </div>
-          {tab === "Chat" && (
-            <Chat agent={agent} viewer={viewer} messages={chats[agent.name] ?? []} send={send} />
-          )}
-          {tab === "Tools" && (
-            <>
-              <h3>Provider</h3>
-              {agent.model}
-              <h3>Tool permissions</h3>
-              {agent.tools.map((tool) => (
-                <div key={tool} className="flex justify-between border-b border-white/10 py-3">
-                  {tool.split(" · ")[0]}
-                  <span className="muted">{tool.split(" · ")[1]}</span>
-                </div>
-              ))}
-            </>
-          )}
+        )
+      )}
+      {expanded && <hr className="mt-5 border-white/10" />}
+      {chat && <Chat {...props} agent={agent} />}
+      {!cluster && tab === "Tools" && (
+        <>
+          <h3>Provider</h3>
+          {agent.model}
+          <h3>Tool permissions</h3>
+          {agent.tools.map((tool) => {
+            const [name, permission] = tool.split(" · ");
+            return (
+              <div key={tool} className="flex items-center gap-2 border-b border-white/10 py-3">
+                <IntegrationIcon name={name!} />
+                {name}
+                <span className="muted ml-auto">{permission}</span>
+              </div>
+            );
+          })}
         </>
       )}
-      {(cluster || tab === "Connections") &&
-        list.map((event) => (
-          <EventRow key={event.from + event.to} event={event} open={() => select({ event })} />
-        ))}
+      {(cluster || tab === "Connections") && (
+        <>
+          {pulls.length > 0 && (
+            <>
+              <h3>Open PRs · {pulls.length}</h3>
+              <PullList select={select} pulls={pulls} />
+            </>
+          )}
+          <h3>Connections · {list.length}</h3>
+          {list.map((event) => (
+            <EventRow key={event.from + event.to} event={event} open={() => select({ event })} />
+          ))}
+        </>
+      )}
     </Panel>
   );
 }
 
+function PullList({
+  select,
+  pulls,
+}: {
+  select: InspectorProps["select"];
+  pulls: typeof pullRequests;
+}) {
+  return pulls.map((pr) => (
+    <details key={pr.number} className="border-b border-white/10 py-3">
+      <summary className="cursor-pointer text-sm font-medium">
+        <span className="mr-2 font-mono text-xs text-emerald-300">#{pr.number}</span>
+        {pr.title}
+        <span className="muted mt-1.5 flex items-center gap-2 text-xs">
+          <IntegrationIcon name="GitHub" />
+          {pr.repo} · {pr.status} · {pr.agents.length} agents
+        </span>
+      </summary>
+      {pr.agents.map((name) => (
+        <button key={name} className="row" onClick={() => select({ node: nodeFor(name) })}>
+          <Identity node={nodeFor(name)} size={24} />
+          {name}
+          <ChevronRight size={14} className="ml-auto" />
+        </button>
+      ))}
+    </details>
+  ));
+}
+
 export function Directory({
   mode,
+  back,
+  query,
+  setQuery,
   viewer,
   decisions,
   select,
   close,
-}: { mode: "Agents" | "Events" | "Search"; close: () => void } & Pick<
-  InspectorProps,
-  "viewer" | "decisions" | "select"
->) {
-  const [query, setQuery] = useState("");
+}: {
+  mode: "Agents" | "Events" | "Search" | "Open PRs";
+  back: () => void;
+  query: string;
+  setQuery: (query: string) => void;
+  close: () => void;
+} & Pick<InspectorProps, "viewer" | "decisions" | "select">) {
+  if (mode === "Open PRs")
+    return (
+      <Panel title={mode} back={back} close={close}>
+        <PullList select={select} pulls={pullRequests} />
+      </Panel>
+    );
   const matches = (value: string) => value.toLowerCase().includes(query.toLowerCase().trim());
   const results =
     mode === "Events"
       ? []
       : agents.filter((agent) =>
-          matches([agent.name, agent.model, agent.owner, groupOf(agent.name).name].join(" ")),
+          matches(
+            [
+              agent.name,
+              agent.model,
+              agent.owner,
+              ...agent.tools,
+              ...openPulls(nodeFor(agent.name)).map((pr) => "#" + pr.number + " " + pr.title),
+              groupOf(agent.name).name,
+            ].join(" "),
+          ),
         );
   const flows =
     mode === "Agents" ? [] : events.filter((event) => matches(Object.values(event).join(" ")));
   return (
-    <Panel title={mode} close={close}>
+    <Panel title={mode} back={back} close={close}>
       <input
         autoFocus
         type="search"
@@ -384,7 +559,7 @@ export function Directory({
         onChange={(e) => setQuery(e.target.value)}
         className="shrink-0 rounded-lg border border-white/15 bg-white/5 px-3 py-2.5"
         aria-label="Search"
-        placeholder="Search by name, owner or event…"
+        placeholder="Search agents, tools, PRs or events…"
       />
       {results.length > 0 && <h3>Agents · {results.length}</h3>}
       {results.map((agent) => (
