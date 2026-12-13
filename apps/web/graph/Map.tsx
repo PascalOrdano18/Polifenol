@@ -499,6 +499,7 @@ function GraphNode({
   playing,
   focus,
   sessions,
+  role,
 }: {
   node: Placed;
   open: () => void;
@@ -513,6 +514,8 @@ function GraphNode({
   playing: boolean;
   focus: (agent: string) => void;
   sessions: Sessions;
+  /** Its part in the flow open in the panel. */
+  role: "When" | "Runs" | "Then" | undefined;
 }) {
   const factory = useFactory();
   const { graph, viewer } = factory;
@@ -621,6 +624,11 @@ function GraphNode({
             <span className="truncate">
               {mine ? "You" : owner ? personName(graph, owner).split(" ")[0] : "Waiting"}
             </span>
+          </span>
+        )}
+        {role && waiting.length === 0 && (
+          <span className="absolute -top-4 left-2 text-[10.5px] font-semibold tracking-[.08em] text-muted uppercase">
+            {role}
           </span>
         )}
         {(working > 0 || warning) && (
@@ -772,6 +780,21 @@ export function FactoryMap({ place, scope, enter, selected, select, filters }: M
     (selectedNode.key === node.key ||
       selectedNode.key === node.within ||
       selectedNode.within === node.key);
+  // A chosen flow keeps its agents and the steps after it in view and dims the rest.
+  const chosen =
+    selected && "flow" in selected ? graph.flows.find(({ id }) => id === selected.flow) : undefined;
+  const following = chosen
+    ? graph.flows.filter((flow) => flow.from === chosen.to && flow.id !== chosen.id)
+    : [];
+  const inSlice = new Set([chosen?.id, ...following.map(({ id }) => id)]);
+  const roleOf = (node: Node) => {
+    if (!chosen) return undefined;
+    const ids = node.members.map(({ id }) => id);
+    if (ids.includes(chosen.to)) return "Runs";
+    if (ids.includes(chosen.from)) return "When";
+    if (following.some(({ to }) => ids.includes(to))) return "Then";
+    return undefined;
+  };
   const mine = (node: Node) => waitingOn(node, viewer).length > 0;
   const involved = (node: Node) =>
     !filters.service || integrations(graph, node).includes(filters.service);
@@ -959,10 +982,11 @@ export function FactoryMap({ place, scope, enter, selected, select, filters }: M
                     hover
                       ? a.key === hover || b.key === hover
                       : !!selected &&
-                        ("flow" in selected ? selected.flow === flow.id : active(a) || active(b))
+                        ("flow" in selected ? inSlice.has(flow.id) : active(a) || active(b))
                   }
                   muted={
                     !!(
+                      (chosen && !inSlice.has(flow.id)) ||
                       (!involved(a) && !involved(b)) ||
                       (filters.mine && !mine(a) && !mine(b)) ||
                       (filters.kind && filters.kind !== flow.type)
@@ -991,8 +1015,11 @@ export function FactoryMap({ place, scope, enter, selected, select, filters }: M
                 Math.abs(view.x + node.x * scale) < width / 2 + 160 * scale &&
                 Math.abs(view.y + (node.y + 115) * scale) < height / 2 + 155 * scale
               }
-              selected={active(node)}
-              muted={(filters.mine && !mine(node)) || !relevant(node)}
+              selected={active(node) || roleOf(node) === "Runs"}
+              role={roleOf(node)}
+              muted={
+                (filters.mine && !mine(node)) || !relevant(node) || (!!chosen && !roleOf(node))
+              }
               open={() => {
                 window.clearTimeout(pendingClick.current);
                 if (node.inside.length === 0) select({ node: node.key });
