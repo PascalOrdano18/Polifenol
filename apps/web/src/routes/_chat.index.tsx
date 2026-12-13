@@ -8,7 +8,8 @@ import { useEffect, useEffectEvent, useRef, useState } from "react";
 
 import { isElectron } from "../env";
 import { openCommandPalette } from "../commandPaletteBus";
-import { fromPolifenol, graphUrl } from "../polifenolSession";
+import { PolifenolLive } from "../components/PolifenolLive";
+import { fromPolifenol, graphUrl, showLiveGraph } from "../polifenolSession";
 import { NoProjectsHero } from "../components/NoProjectsHero";
 import { sortScopedProjectsForSidebar } from "../components/Sidebar.logic";
 import { Button } from "../components/ui/button";
@@ -48,15 +49,19 @@ function ChatIndexRouteView() {
     return (
       <SidebarInset className="h-dvh min-h-0 overflow-hidden">
         {isElectron ? <WorkspacePageHeader electron /> : null}
-        <Empty className="flex-1">
-          <Button onClick={() => openCommandPalette({ open: "new-thread-in" })}>
-            {gt`New thread in...`}
-          </Button>
-          <Button variant="ghost" render={<a href={graphUrl} />}>
-            {/* oxlint-disable-next-line t3code/no-untranslated-copy -- product name */}
-            {"Polifenol"}
-          </Button>
-        </Empty>
+        {showLiveGraph ? (
+          <PolifenolLive />
+        ) : (
+          <Empty className="flex-1">
+            <Button onClick={() => openCommandPalette({ open: "new-thread-in" })}>
+              {gt`New thread in...`}
+            </Button>
+            <Button variant="ghost" render={<a href={graphUrl} />}>
+              {/* oxlint-disable-next-line t3code/no-untranslated-copy -- product name */}
+              {"Polifenol"}
+            </Button>
+          </Empty>
+        )}
       </SidebarInset>
     );
   }

@@ -110,7 +110,7 @@ Most code changes do not need an internal documentation change. Agents can read 
 ## Plans and work artifacts
 
 - Do not commit implementation plans, research notes, or agent scratch files (keep temporary material outside the worktree).
-- Track active maintainer work in its GitHub issue or project item; external proposals belong in Ideas discussions. A merged PR is the implementation record.
+- Track Polifenol work in Linear through the `linear` MCP server (`.mcp.json`, `https://mcp.linear.app/mcp`). Look up the issue before starting, reference its ID (e.g. `POL-123`) in the branch name and PR, and update its status as work moves. A merged PR is the implementation record.
 
 ## Where code lives
 
