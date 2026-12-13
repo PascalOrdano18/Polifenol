@@ -4,10 +4,18 @@ Members are the people who use a T3 Code server. Each one signs in with their ow
 
 Everyone on a server sees and uses every project and thread. Roles only decide who manages the server:
 
-- **Admin**: invites and removes members, changes roles, and manages providers and T3 Connect.
-- **Member**: everything else.
+- **Admin**: invites and removes members, changes roles, manages every provider account, and manages T3 Connect.
+- **Member**: everything else, including their own provider accounts.
 
 The person who set the server up is the **Owner**, an admin that can't be removed. The desktop app, the `t3` CLI, and devices paired before members existed all sign in as the Owner.
+
+## Each member connects their own account
+
+Models run on the account of the person who set them up. In **Settings → Providers**, choose **Add provider** and sign in: Claude and Codex keep that sign-in in a folder of its own on the server, apart from everyone else's. You see everyone's providers with their owner's name, but only you or an admin can change, sign in to, or remove yours.
+
+When you start a thread, the model picker offers only your own accounts. A thread keeps running on the account it started with, whoever writes in it: write in someone else's thread and the model control shows whose account it runs on. You can still switch it to one of your own models.
+
+Admins see and manage everyone's accounts. Accounts set up before members, including the ones the server's own sign-in uses, belong to the Owner.
 
 ## Invite someone
 

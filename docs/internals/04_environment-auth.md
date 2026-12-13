@@ -61,9 +61,24 @@ value a command carries ([`withCreationProvenance`](../../apps/server/src/orches
 - **Removing a member ends their access.** It revokes their sessions and unspent links, and a
   session whose member was removed fails verification even before it is revoked. The owner can
   be neither removed nor demoted, because unattributed sessions fall back to it.
+- **Provider instances belong to a member.** `ownerMemberId` on an instance is stamped by the
+  server from the saving session ([`ProviderInstanceOwnership`](../../apps/server/src/provider/ProviderInstanceOwnership.ts));
+  instances without one, the built-in defaults on the host's own sign-in among them, are the
+  owner's. On instance sign-in RPCs, and on a settings update whose instance mutation is all that
+  needs `providers:manage`, [`RpcAuthorization`](../../apps/server/src/auth/RpcAuthorization.ts)
+  lets `settings:write` plus owning the instance stand in for the scope; a create needs a free id,
+  so nobody takes over a default others' threads run on. Only admins choose an instance's
+  `homePath`: a member's Claude or Codex instance signs in under `members/<member>/<instance>` in
+  the state directory. Installing or updating provider binaries, ACP registry agents, the MCP
+  gateway and secret references stay admin-only. Thread intake rejects starting or switching work
+  onto another member's instance, except the one the thread already runs on, so a shared thread
+  keeps its owner's account (Claude Code keeps the conversation in its config directory).
 - **Not a boundary between people.** Members share the server's OS user, and `terminal:operate`
   can still run `t3 auth session issue`; roles keep honest people from managing access by
-  accident, as the default grant above explains.
+  accident, as the default grant above explains. The same holds for provider credentials: every
+  member's sign-in sits on the same disk under the same OS user, so a member with a terminal, or an
+  agent, can read another's. Ownership separates them in the UI and RPCs only, until agents run in
+  their own VMs.
 
 ## Non-standard principals
 
