@@ -15279,5 +15279,6 @@
   "a5c40a364c408a84": "Niektóre działają na Twoich wątkach i maszynach, więc licz się z niedoróbkami.",
   "d0a912f64f4ba86f": "Ty decydujesz",
   "3719e4ffbc0829ba": ["Działa na koncie: ", ["name"]],
-  "5496ee8e7e867ea0": ["Konto: ", ["name"]]
+  "5496ee8e7e867ea0": ["Konto: ", ["name"]],
+  "b3d14fe0d5a4e374": ["Odpowiedź: ", ["name"]]
 }

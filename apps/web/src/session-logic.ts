@@ -9,6 +9,7 @@ import {
   type OrchestrationV2ProjectedTurnItem,
   type OrchestrationV2RunAttempt,
   type OrchestrationV2TurnItem,
+  type MemberId,
   type RunId,
   type ToolActivitySurface,
   type ToolActivityIcon,
@@ -69,6 +70,8 @@ export type WorkLogToolLifecycleStatus =
 
 export interface WorkLogEntry {
   readonly questionAnswer?: import("@t3tools/contracts").UserInputAttachmentAnswerPayload;
+  /** The member who answered this question or approval. */
+  readonly respondedByMemberId?: MemberId;
   readonly id: string;
   readonly createdAt: string;
   readonly runId?: RunId | null;
@@ -549,6 +552,9 @@ function projectedWorkEntry(
         ...common,
         label: title ?? resolve(msg("Approval requested")),
         detail: item.prompt ?? item.requestKind,
+        ...(item.respondedByMemberId === undefined
+          ? {}
+          : { respondedByMemberId: item.respondedByMemberId }),
         toolData: item,
       };
     case "user_input_request":
@@ -560,6 +566,9 @@ function projectedWorkEntry(
             ? resolve(msg("Answered questions"))
             : resolve(msg("Input requested"))),
         ...(item.questionAnswer ? { questionAnswer: item.questionAnswer } : {}),
+        ...(item.respondedByMemberId === undefined
+          ? {}
+          : { respondedByMemberId: item.respondedByMemberId }),
         toolData: item,
       };
     default:

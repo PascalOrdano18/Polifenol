@@ -23330,5 +23330,17 @@
     "Loggar in med kontot för ",
     ["name"],
     ". Bara den personen eller en admin kan ändra det."
-  ]
+  ],
+  "b892c2f9cc7cc61a": [
+    [
+      "count",
+      "plural",
+      {
+        "=0": "Inga aktiva sessioner",
+        "one": [["count"], " aktiv session"],
+        "other": [["count"], " aktiva sessioner"]
+      }
+    ]
+  ],
+  "b3d14fe0d5a4e374": ["Besvarad av ", ["name"]]
 }

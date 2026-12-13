@@ -23498,5 +23498,17 @@
     "Entra com a conta de ",
     ["name"],
     ". Só essa pessoa ou um admin pode alterá-la."
-  ]
+  ],
+  "b892c2f9cc7cc61a": [
+    [
+      "count",
+      "plural",
+      {
+        "=0": "Nenhuma sessão ativa",
+        "one": [["count"], " sessão ativa"],
+        "other": [["count"], " sessões ativas"]
+      }
+    ]
+  ],
+  "b3d14fe0d5a4e374": ["Respondida por ", ["name"]]
 }

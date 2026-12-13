@@ -23489,5 +23489,17 @@
     "Inicia sesión con la cuenta de ",
     ["name"],
     ". Solo esa persona o un admin pueden cambiarla."
-  ]
+  ],
+  "b892c2f9cc7cc61a": [
+    [
+      "count",
+      "plural",
+      {
+        "=0": "Sin sesiones activas",
+        "one": [["count"], " sesión activa"],
+        "other": [["count"], " sesiones activas"]
+      }
+    ]
+  ],
+  "b3d14fe0d5a4e374": ["Respondida por ", ["name"]]
 }

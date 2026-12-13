@@ -867,6 +867,10 @@ function toWorkLogEntry(
     ...(item.type === "user_input_request" && item.questionAnswer
       ? { questionAnswer: item.questionAnswer }
       : {}),
+    ...((item.type === "user_input_request" || item.type === "approval_request") &&
+    item.respondedByMemberId !== undefined
+      ? { respondedByMemberId: item.respondedByMemberId }
+      : {}),
   } as const;
 
   switch (item.type) {

@@ -78,6 +78,7 @@ import {
   type TimelineWorkEntry,
 } from "./timelineRowContext";
 import { MESSAGE_HEADING_LEVEL, TimelineRowTimestamp } from "./TimelineRowParts";
+import { useOtherMemberAuthor } from "./MemberMessageAuthor";
 import {
   failedToolIconClassName,
   toolIconAcceptsTint,
@@ -438,6 +439,10 @@ function WorkEntryLogRow(props: WorkEntryRowProps) {
     syncLayout();
   };
   const isReasoning = workEntry.itemType === "reasoning";
+  const responder = useOtherMemberAuthor(
+    ctx.activeThreadEnvironmentId,
+    workEntry.respondedByMemberId,
+  );
   const questionHeading = workEntry.questionAnswer
     ? getQuestionTextPreview(workEntry.questionAnswer)
     : "";
@@ -786,6 +791,11 @@ function WorkEntryLogRow(props: WorkEntryRowProps) {
                 {answerPreview}
               </span>
             ) : null}
+            {responder === undefined ? null : (
+              <span className="shrink-0 text-xs text-muted-foreground">
+                {gt`Answered by ${{ name: responder.displayName }}`}
+              </span>
+            )}
             {mcpSignIn}
           </p>
         </div>

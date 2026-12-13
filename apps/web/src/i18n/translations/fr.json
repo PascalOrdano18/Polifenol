@@ -23597,5 +23597,17 @@
     "Se connecte avec le compte de ",
     ["name"],
     ". Seule cette personne ou un admin peut le modifier."
-  ]
+  ],
+  "b892c2f9cc7cc61a": [
+    [
+      "count",
+      "plural",
+      {
+        "=0": "Aucune session active",
+        "one": [["count"], " session active"],
+        "other": [["count"], " sessions actives"]
+      }
+    ]
+  ],
+  "b3d14fe0d5a4e374": ["Répondu par ", ["name"]]
 }

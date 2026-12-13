@@ -41,6 +41,7 @@ export class MemberService extends Context.Service<
       input: MembersInviteInput,
       callerScopes: ReadonlyArray<AuthEnvironmentScope>,
     ) => Effect.Effect<MembersInviteResult, MemberError>;
+    /** A role change also closes the member's open sockets, which reconnect with the new role. */
     readonly update: (input: MembersUpdateInput) => Effect.Effect<Member, MemberError>;
     /** Marks the member removed and ends their sessions and unspent links. */
     readonly remove: (memberId: MemberId) => Effect.Effect<Member, MemberError>;
@@ -175,6 +176,9 @@ const make = Effect.gen(function* () {
         })
         .pipe(Effect.mapError(storageError));
       if (Option.isNone(updated)) return yield* notFound(input.memberId);
+      if (input.role !== undefined) {
+        yield* sessions.memberRoleChanged(input.memberId).pipe(Effect.mapError(storageError));
+      }
       yield* announce;
       return toMember(updated.value);
     },

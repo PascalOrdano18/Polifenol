@@ -516,6 +516,13 @@ export class SessionStore extends Context.Service<
     readonly revokeByProofKey: (
       proofKeyThumbprint: string,
     ) => Effect.Effect<number, SessionCredentialInternalError>;
+    /**
+     * Publishes this member's live sessions again after their role changed: listings show the new
+     * scopes, and their open sockets close so each reconnects with them.
+     */
+    readonly memberRoleChanged: (
+      memberId: MemberId,
+    ) => Effect.Effect<void, SessionCredentialInternalError>;
     /** Revokes every session that acts for this member. */
     readonly revokeByMember: (
       memberId: MemberId,
@@ -681,6 +688,7 @@ const make = Effect.gen(function* () {
       toAuthClientSession({
         sessionId: row.value.sessionId,
         subject: row.value.subject,
+        memberId: row.value.member.id,
         scopes: memberScopes(row.value),
         method: row.value.method,
         client: toClientMetadata(row.value.client),
@@ -863,6 +871,7 @@ const make = Effect.gen(function* () {
         toAuthClientSession({
           sessionId,
           subject: claims.sub,
+          memberId,
           scopes,
           method: claims.method,
           client,
@@ -1236,6 +1245,7 @@ const make = Effect.gen(function* () {
         toAuthClientSession({
           sessionId: row.sessionId,
           subject: row.subject,
+          memberId: row.member.id,
           scopes: memberScopes(row),
           method: row.method,
           client: toClientMetadata(row.client),
@@ -1289,6 +1299,17 @@ const make = Effect.gen(function* () {
     });
     yield* Effect.forEach(revokedSessionIds, emitRemoved, { discard: true });
     return revokedSessionIds.length;
+  });
+
+  const memberRoleChanged: SessionStore["Service"]["memberRoleChanged"] = Effect.fn(
+    "SessionStore.memberRoleChanged",
+  )(function* (memberId) {
+    const sessions = yield* listActive();
+    yield* Effect.forEach(
+      sessions.filter((session) => session.memberId === memberId),
+      emitUpsert,
+      { discard: true },
+    );
   });
 
   const revokeByMember: SessionStore["Service"]["revokeByMember"] = Effect.fn(
@@ -1371,27 +1392,39 @@ const make = Effect.gen(function* () {
                 ),
               ),
           );
-        // Revoking any session the socket has used closes it. Events only wake this loop
-        // and the rows decide: revocations are written before they are published, and
+        // Revoking any session the socket has used closes it, and so does a change of its
+        // member's role, since the socket keeps the scopes it opened with. Events only wake this
+        // loop and the rows decide: revocations are written before they are published, and
         // clientRemoved also reports an expired session losing its last socket.
         const chain = [sessionId];
-        const nextRemoval = Effect.gen(function* () {
+        const nextChange = Effect.gen(function* () {
           while (true) {
             const change = yield* PubSub.take(subscription);
-            if (change.type === "clientRemoved" && chain.includes(change.sessionId)) return;
+            const changedId =
+              change.type === "clientRemoved" ? change.sessionId : change.clientSession.sessionId;
+            if (chain.includes(changedId)) return;
           }
         });
         let current = original.value;
         while (true) {
           const rows = yield* Effect.forEach(chain, readRow);
-          if (rows.some((row) => Option.isNone(row) || row.value.revokedAt !== null)) return;
+          if (
+            rows.some(
+              (row) =>
+                Option.isNone(row) ||
+                sessionRevokedAt(row.value) !== null ||
+                row.value.member.role !== original.value.member.role,
+            )
+          ) {
+            return;
+          }
           // Renewal moves a session's expiry in place, so the snapshot can be stale.
           const currentRow = rows.at(-1);
           if (currentRow !== undefined && Option.isSome(currentRow)) current = currentRow.value;
           const now = yield* DateTime.now;
           const remaining = current.expiresAt.epochMilliseconds - now.epochMilliseconds;
           if (remaining > 0) {
-            yield* Effect.raceFirst(nextRemoval, Effect.sleep(Duration.millis(remaining)));
+            yield* Effect.raceFirst(nextChange, Effect.sleep(Duration.millis(remaining)));
             continue;
           }
           // A renewal can land between the read above and the clock sample.
@@ -1440,6 +1473,7 @@ const make = Effect.gen(function* () {
     revokeAllExcept,
     proofKeyThumbprintOf,
     revokeByProofKey,
+    memberRoleChanged,
     revokeByMember,
     markConnected,
     markDisconnected,

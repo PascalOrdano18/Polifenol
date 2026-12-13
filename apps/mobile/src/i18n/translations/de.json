@@ -14214,5 +14214,6 @@
   "a5c40a364c408a84": "Manche wirken sich auf deine Threads und Rechner aus, also rechne mit Ecken und Kanten.",
   "d0a912f64f4ba86f": "Du behältst die Kontrolle",
   "3719e4ffbc0829ba": ["Läuft über das Konto von ", ["name"]],
-  "5496ee8e7e867ea0": ["Konto von ", ["name"]]
+  "5496ee8e7e867ea0": ["Konto von ", ["name"]],
+  "b3d14fe0d5a4e374": ["Beantwortet von ", ["name"]]
 }

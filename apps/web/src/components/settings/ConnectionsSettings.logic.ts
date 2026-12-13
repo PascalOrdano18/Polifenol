@@ -1,5 +1,6 @@
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import * as DateTime from "effect/DateTime";
+import type { MemberId } from "@t3tools/contracts";
 import type { TimestampFormat } from "@t3tools/contracts/settings";
 import { msg, plural, part as gtPart } from "gt-react";
 
@@ -343,6 +344,17 @@ export function summarizeAuthorizedClients(
       : null,
   ];
   return parts.filter((part): part is string => part !== null).join(" · ");
+}
+
+/** How many listed sessions act for each member; sessions from older servers name none. */
+export function countSessionsByMember(
+  sessions: ReadonlyArray<ServerClientSessionRecord>,
+): ReadonlyMap<MemberId, number> {
+  const counts = new Map<MemberId, number>();
+  for (const { memberId } of sessions) {
+    if (memberId !== undefined) counts.set(memberId, (counts.get(memberId) ?? 0) + 1);
+  }
+  return counts;
 }
 
 export function sortDesktopClientSessions(sessions: ReadonlyArray<ServerClientSessionRecord>) {

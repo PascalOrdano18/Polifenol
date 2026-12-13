@@ -23559,5 +23559,17 @@
     "Meldet sich mit dem Konto von ",
     ["name"],
     " an. Nur diese Person oder ein Admin kann es ändern."
-  ]
+  ],
+  "b892c2f9cc7cc61a": [
+    [
+      "count",
+      "plural",
+      {
+        "=0": "Keine aktiven Sitzungen",
+        "one": [["count"], " aktive Sitzung"],
+        "other": [["count"], " aktive Sitzungen"]
+      }
+    ]
+  ],
+  "b3d14fe0d5a4e374": ["Beantwortet von ", ["name"]]
 }

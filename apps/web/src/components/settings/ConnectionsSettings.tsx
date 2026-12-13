@@ -22,6 +22,7 @@ import {
   type DesktopServerExposureState,
   type DesktopWslState,
   EnvironmentId,
+  type MemberId,
   resolveEnvironmentMachineKind,
 } from "@t3tools/contracts";
 import { orderPinnedEnvironmentsFirst } from "@t3tools/client-runtime/state/presentation";
@@ -53,6 +54,7 @@ import { EnvironmentIconMenu } from "./EnvironmentIconPicker";
 import { RenameEnvironmentDialog } from "./RenameEnvironmentDialog";
 import { FoldedSettingsSection } from "./FoldedSettingsSection";
 import { MembersSettings } from "./MembersSettings";
+import { memberEnvironment } from "~/state/members";
 import { EnvironmentsMap } from "./EnvironmentsMap";
 import { LinkedEnvironmentsSettings } from "./LinkedEnvironmentsSettings";
 import { type AddEnvironmentPrefill, addEnvironmentPrefillAtom } from "~/state/linkedThreadView";
@@ -136,6 +138,7 @@ import {
 import {
   sortDesktopPairingLinks,
   summarizeAuthorizedClients,
+  countSessionsByMember,
   sortDesktopClientSessions,
   toDesktopPairingLinkRecord,
   toDesktopClientSessionRecord,
@@ -493,6 +496,15 @@ function ConnectionsSettingsContent({
       ),
     );
   })();
+  const members = useEnvironmentQuery(
+    showsAccess && accessEnvironmentId !== null
+      ? memberEnvironment.snapshot({ environmentId: accessEnvironmentId, input: {} })
+      : null,
+    m,
+  ).data?.members;
+  const memberNames = new Map<MemberId, string>(
+    (members ?? []).map((member) => [member.id, member.displayName]),
+  );
   const desktopClientSessions = (() => {
     const event = authAccessChanges.data;
     if (event?.type !== "snapshot") return [];
@@ -1202,6 +1214,7 @@ This forgets its pairing, credentials, and cached threads here. Switch it off in
       onRevokePairingLink={handleRevokeDesktopPairingLink}
       onRevokeClientSession={requestRevokeClientSession}
       canRevoke={canWriteAccess}
+      memberNames={memberNames}
     />
   );
   const renderAuthorizedClients = () => (
@@ -1490,6 +1503,11 @@ This forgets its pairing, credentials, and cached threads here. Switch it off in
             <MembersSettings
               environmentId={accessEnvironmentId}
               servedByEnvironment={isPrimaryAccess}
+              sessionCounts={
+                canReadAccess && authAccessChanges.data?.type === "snapshot"
+                  ? countSessionsByMember(desktopClientSessions)
+                  : null
+              }
             />
           ) : null}
           {canReadAccess || canWriteAccess ? (
