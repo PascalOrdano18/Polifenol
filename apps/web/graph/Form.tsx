@@ -1,4 +1,10 @@
-import type { FactoryKind, FactoryReference, RuntimeMode } from "@t3tools/contracts";
+import type {
+  FactoryDefinitions,
+  FactoryKind,
+  FactoryPlaceType,
+  FactoryReference,
+  RuntimeMode,
+} from "@t3tools/contracts";
 import * as Equal from "effect/Equal";
 import { Plus, Trash2, TriangleAlert, X } from "lucide-react";
 import { useMessages } from "gt-react";
@@ -6,8 +12,17 @@ import { useState, type ReactNode } from "react";
 
 import { runtimeModeConfig } from "../src/components/chat/runtimeModeConfig";
 import { useFactory } from "./context";
-import { type Change, colorNames, colorOf, entryAt, newId, placeName, removal } from "./factory";
-import { entryFields, type Field, tidy } from "./fields";
+import {
+  type Change,
+  colorNames,
+  colorOf,
+  entryAt,
+  isVercel,
+  newId,
+  placeName,
+  removal,
+} from "./factory";
+import { type Field, fieldsFor, tidy } from "./fields";
 import { IntegrationIcon } from "./Identity";
 import { flowKinds } from "./Map";
 
@@ -15,16 +30,21 @@ type Draft = Record<string, unknown>;
 export type EntryKind = Exclude<FactoryKind, "layout">;
 export type FormTarget = { kind: EntryKind; id: string | null; preset?: Draft };
 
-export const nouns: Record<EntryKind, string> = {
+const nouns: Record<EntryKind, string> = {
   agents: "agent",
   teams: "team",
   flows: "flow",
   services: "service",
   people: "person",
-  environments: "place",
+  environments: "computer",
 };
-const placeTypes: Record<string, string> = { t3: "T3 server", vercel: "Vercel Workflows" };
-const control =
+const placeTypeOf = ({ environments }: FactoryDefinitions, id: unknown): FactoryPlaceType =>
+  environments[String(id)]?.type ?? "t3";
+export const nounOf = (definitions: FactoryDefinitions, { kind, id, preset }: FormTarget) =>
+  kind === "environments" && (id === null ? preset?.type === "vercel" : isVercel(definitions, id))
+    ? "Vercel project"
+    : nouns[kind];
+export const control =
   "w-full min-w-0 rounded-lg border border-line bg-canvas px-3 py-2 text-ink outline-none placeholder:text-muted focus:border-accent disabled:opacity-60";
 
 export function Note({ children }: { children: ReactNode }) {
@@ -65,7 +85,7 @@ function useOptions(to: FactoryReference): { value: string; label: string }[] {
   return Object.entries(definitions[to]).map(([value, { name }]) => ({ value, label: name }));
 }
 
-function Reference({
+export function Reference({
   to,
   value,
   optional,
@@ -262,7 +282,7 @@ function firstModel(providers: Providers, instanceId?: string): Draft {
   };
 }
 
-function Labeled({
+export function Labeled({
   label,
   hint,
   optional = false,
@@ -424,8 +444,7 @@ function FieldControl({
   if (field.type === "choice") {
     const name = (option: string) => {
       if (kind === "flows") return flowKinds[option as keyof typeof flowKinds].label;
-      if (kind === "agents") return m(runtimeModeConfig[option as RuntimeMode].label);
-      return placeTypes[option] ?? option;
+      return kind === "agents" ? m(runtimeModeConfig[option as RuntimeMode].label) : option;
     };
     const meaning =
       kind === "flows" && value
@@ -476,11 +495,11 @@ const notes: Partial<Record<EntryKind, string>> = {
   people:
     "Members of your organization are here already. Invite them in Settings → Organization, and add here only people who don't use this server.",
   environments:
-    "A computer adds itself once T3 Code on it shares what runs there, in Settings → Environments. Vercel is saved, not connected yet.",
+    "A computer adds itself once T3 Code on it shares what runs there, in Settings → Environments.",
 };
 
 export function EntryForm({
-  target: { kind, id, preset = {} },
+  target,
   done,
   removed,
 }: {
@@ -488,6 +507,7 @@ export function EntryForm({
   done: (id: string) => void;
   removed: () => void;
 }) {
+  const { kind, id, preset = {} } = target;
   const factory = useFactory();
   const { graph, save, canEdit, members, viewer, server, providers, accountOf } = factory;
   const { definitions } = graph;
@@ -510,17 +530,28 @@ export function EntryForm({
   const [confirming, setConfirming] = useState(false);
   const set = (change: Draft) => setDraft((now) => ({ ...now, ...change }));
 
-  const noun = nouns[kind];
+  const noun = nounOf(definitions, target);
+  const note = noun === "Vercel project" ? null : notes[kind];
   const name = String(draft.name ?? "") || id || "";
   const moved = id !== null && !busy && !Equal.equals(current, before);
-  const fields = entryFields[kind]
+  const available = fieldsFor(
+    kind,
+    kind === "environments"
+      ? (draft.type as FactoryPlaceType)
+      : placeTypeOf(definitions, draft.runs_on),
+  );
+  const fields = available
     .filter(
       ({ key }) =>
         // Tools have their own editor, and the team's color wins over the agent's.
         !(kind === "agents" && (key === "tools" || (key === "color" && draft.team))) &&
         // Written without asking.
         key !== "t3_environment" &&
-        key !== "member",
+        key !== "workflows" &&
+        key !== "member" &&
+        // A place doesn't turn into one of another type.
+        !(kind === "environments" && key === "type") &&
+        !(key === "main" && draft.type === "vercel"),
     )
     // A new entry takes its id from its name.
     .map((field) => (field.key === "name" && id === null ? { ...field, optional: false } : field));
@@ -537,7 +568,7 @@ export function EntryForm({
   function submit() {
     // In the order the schema lists them, which is how a new entry reads in its file.
     const after = Object.fromEntries(
-      entryFields[kind].flatMap(({ key }) => {
+      available.flatMap(({ key }) => {
         const entered =
           kind === "services" && key === "permissions" ? withIds(draft[key]) : draft[key];
         // Tools have their own editor, where none allowed is not the same as none listed.
@@ -579,7 +610,7 @@ export function EntryForm({
         submit();
       }}
     >
-      {notes[kind] && <Note>{notes[kind]}</Note>}
+      {note && <Note>{note}</Note>}
       {moved && (
         <div className="rounded-lg border border-warning/40 bg-notice px-3 py-2 text-xs leading-5 text-warning">
           {current === null
@@ -638,7 +669,9 @@ export function EntryForm({
               Delete {name}?
               {flows > 0 && ` Its ${flows === 1 ? "flow goes" : flows + " flows go"} too.`}
               {agents > 0 &&
-                ` Its ${agents === 1 ? "agent stays" : agents + " agents stay"}, without a team.`}
+                (kind === "teams"
+                  ? ` Its ${agents === 1 ? "agent stays" : agents + " agents stay"}, without a team.`
+                  : ` Its ${agents === 1 ? "agent goes" : agents + " agents go"} too. Nothing changes on Vercel.`)}
             </p>
             <div className="mt-3 flex gap-2">
               <button

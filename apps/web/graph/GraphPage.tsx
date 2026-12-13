@@ -28,14 +28,24 @@ import { useEnvironmentQuery } from "../src/state/query";
 import { Connections } from "./Connections";
 import { FactoryProvider, useFactory } from "./context";
 import { agentNode, type Node, nodeAt, personName, type Selection, waitingOn } from "./factory";
-import { EntryForm, type EntryKind, type FormTarget, nouns } from "./Form";
+import { ConnectVercel } from "./ConnectVercel";
+import { EntryForm, type FormTarget, nounOf } from "./Form";
 import { Avatar, IntegrationIcon } from "./Identity";
 import { Directory, type DirectoryMode, Inspector, Panel } from "./Inspector";
 import { FactoryMap, type Filters, flowKinds } from "./Map";
 
 const views = { Graph: Network, Agents: Bot, Flows: Activity };
 const defaults: Filters = { mine: false, kind: null, service: null, labels: true };
-const addable: EntryKind[] = ["agents", "teams", "flows", "services", "people", "environments"];
+const addable: FormTarget[] = [
+  { kind: "agents", id: null },
+  { kind: "teams", id: null },
+  { kind: "flows", id: null },
+  { kind: "services", id: null },
+  { kind: "people", id: null },
+  { kind: "environments", id: null, preset: { type: "t3" } },
+  { kind: "environments", id: null, preset: { type: "vercel" } },
+];
+const connectsVercel = ({ id, preset }: FormTarget) => id === null && preset?.type === "vercel";
 
 function Brand() {
   return (
@@ -123,7 +133,8 @@ function Graph({
     else push({ directory: next });
   }
   const openForm = (target: FormTarget) => push({ form: target });
-  function saved({ kind, id }: FormTarget, entry: string) {
+  function saved(target: FormTarget, entry: string) {
+    const { kind, id } = target;
     const selection: Selection | null =
       kind === "agents"
         ? { node: "agent." + entry }
@@ -131,7 +142,9 @@ function Graph({
           ? { node: "team." + entry }
           : kind === "flows"
             ? { flow: entry }
-            : null;
+            : connectsVercel(target)
+              ? { node: "environment." + entry }
+              : null;
     setHistory((current) => {
       const before = current.slice(0, -1);
       if (id !== null) return before;
@@ -411,24 +424,25 @@ function Graph({
                 </button>
                 {popup === "add" && (
                   <div className="menu right-0 w-44">
-                    {addable.map((kind) => (
-                      <button
-                        className="row capitalize disabled:opacity-50"
-                        key={kind}
-                        disabled={kind === "flows" && graph.agents.size < 2}
-                        onClick={() =>
-                          openForm({
-                            kind,
-                            id: null,
-                            ...(kind === "agents" && scope?.kind === "team"
-                              ? { preset: { team: scope.id } }
-                              : {}),
-                          })
-                        }
-                      >
-                        {nouns[kind]}
-                      </button>
-                    ))}
+                    {addable.map((target) => {
+                      const noun = nounOf(graph.definitions, target);
+                      return (
+                        <button
+                          className="row disabled:opacity-50"
+                          key={noun}
+                          disabled={target.kind === "flows" && graph.agents.size < 2}
+                          onClick={() =>
+                            openForm(
+                              target.kind === "agents" && scope?.kind === "team"
+                                ? { ...target, preset: { team: scope.id } }
+                                : target,
+                            )
+                          }
+                        >
+                          {noun[0]!.toUpperCase() + noun.slice(1)}
+                        </button>
+                      );
+                    })}
                   </div>
                 )}
               </div>
@@ -443,12 +457,22 @@ function Graph({
                   up on this graph.
                 </p>
                 {canEdit && (
-                  <button
-                    className="primary mx-auto mt-4"
-                    onClick={() => openForm({ kind: "agents", id: null })}
-                  >
-                    <Plus size={14} /> Add agent
-                  </button>
+                  <div className="mt-4 flex flex-wrap justify-center gap-2">
+                    <button
+                      className="primary"
+                      onClick={() => openForm({ kind: "agents", id: null })}
+                    >
+                      <Plus size={14} /> Add agent
+                    </button>
+                    <button
+                      className="chip"
+                      onClick={() =>
+                        openForm({ kind: "environments", id: null, preset: { type: "vercel" } })
+                      }
+                    >
+                      Connect Vercel project
+                    </button>
+                  </div>
                 )}
               </div>
             </div>
@@ -492,11 +516,18 @@ function Graph({
         {form && (
           <Panel
             key={form.kind + (form.id ?? "")}
-            title={(form.id === null ? "Add " : "Edit ") + nouns[form.kind]}
+            title={
+              (connectsVercel(form) ? "Connect " : form.id === null ? "Add " : "Edit ") +
+              nounOf(graph.definitions, form)
+            }
             back={back}
             close={() => select(null)}
           >
-            <EntryForm target={form} done={(id) => saved(form, id)} removed={removed} />
+            {connectsVercel(form) ? (
+              <ConnectVercel done={(id) => saved(form, id)} />
+            ) : (
+              <EntryForm target={form} done={(id) => saved(form, id)} removed={removed} />
+            )}
           </Panel>
         )}
         {selected && (

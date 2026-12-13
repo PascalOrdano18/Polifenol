@@ -6,11 +6,16 @@ import { RuntimeMode } from "./providerPolicy.ts";
 /** The files an entry can point into. `permissions` are the ones listed under each service. */
 export type FactoryReference = "people" | "teams" | "environments" | "agents" | "permissions";
 
+const FactoryPlaceType = Schema.Literals(["t3", "vercel"]);
+export type FactoryPlaceType = typeof FactoryPlaceType.Type;
+
 declare module "effect/Schema" {
   namespace Annotations {
     interface Annotations {
       /** What the value names. The server checks that it exists, and forms offer those that do. */
       readonly factoryReference?: FactoryReference;
+      /** The type of place the field is for. There it is needed, and elsewhere it has no meaning. */
+      readonly factoryPlaceType?: FactoryPlaceType;
     }
   }
 }
@@ -63,8 +68,16 @@ export const FactoryTeam = Schema.Struct({
 });
 export type FactoryTeam = typeof FactoryTeam.Type;
 
+// They go into the headers of requests and into links.
+const vercelName = (description: string) =>
+  Schema.String.check(
+    Schema.isPattern(/^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/u, {
+      expected: "a name as in the address, such as my-project",
+    }),
+  ).annotate({ description, factoryPlaceType: "vercel" });
+
 export const FactoryEnvironment = Schema.Struct({
-  type: Schema.Literals(["t3", "vercel"]).annotate({
+  type: FactoryPlaceType.annotate({
     description: "t3 for a computer running the T3 server, vercel for Vercel Workflows.",
   }),
   name: Schema.optionalKey(text("Name shown on the graph.")),
@@ -73,6 +86,25 @@ export const FactoryEnvironment = Schema.Struct({
   ),
   t3_environment: Schema.optionalKey(
     text("Which computer it is. Filled in when the computer first says what runs on it."),
+  ),
+  vercel_team: Schema.optionalKey(
+    vercelName("The team on Vercel, as in the address: vercel.com/<team>/<project>."),
+  ),
+  vercel_project: Schema.optionalKey(
+    vercelName("The project on Vercel, as in the address: vercel.com/<team>/<project>."),
+  ),
+  owner: Schema.optionalKey(
+    reference("people", "Person responsible for the agents that come from its workflows.").annotate(
+      {
+        factoryPlaceType: "vercel",
+      },
+    ),
+  ),
+  workflows: Schema.optionalKey(
+    Schema.Array(Schema.String).annotate({
+      description:
+        "The workflows of the project that were added as agents. Filled in as each is first seen; take one out to have it added again.",
+    }),
   ),
 });
 export type FactoryEnvironment = typeof FactoryEnvironment.Type;
@@ -106,9 +138,23 @@ export const FactoryAgent = Schema.Struct({
   color: Schema.optionalKey(text("Color on the graph when it has no team.")),
   owner: reference("people", "Person responsible for it."),
   runs_on: reference("environments", "Where it runs."),
-  provider: text("Provider on that machine, such as codex or claudeAgent."),
-  model: text("Model it starts with."),
-  permissions: RuntimeMode.annotate({ description: "How much it may do without asking." }),
+  provider: Schema.optionalKey(
+    text("Provider on that machine, such as codex or claudeAgent.").annotate({
+      factoryPlaceType: "t3",
+    }),
+  ),
+  model: Schema.optionalKey(text("Model it starts with.").annotate({ factoryPlaceType: "t3" })),
+  permissions: Schema.optionalKey(
+    RuntimeMode.annotate({
+      description: "How much it may do without asking.",
+      factoryPlaceType: "t3",
+    }),
+  ),
+  workflow: Schema.optionalKey(
+    text(
+      "The workflow it is in the Vercel project: the name of its function, such as release, or its whole name there.",
+    ).annotate({ factoryPlaceType: "vercel" }),
+  ),
   tasks: Schema.optionalKey(Schema.Array(FactoryTask)),
   tools: Schema.optionalKey(
     Schema.Array(FactoryPermissionId).annotate({
@@ -216,7 +262,7 @@ export type FactoryRunState = typeof FactoryRunState.Type;
 
 /** Something at work in one of the factory's places: one of its agents, or a person's own chat. */
 export const FactoryRun = Schema.Struct({
-  /** Its name within its place: a chat's thread id, or the session id of an agent in a terminal. */
+  /** Its name within its place: that of a chat, of a session in a terminal, or of a workflow run. */
   id: Schema.String,
   environment: FactoryId,
   /** Absent for work that is not one of the factory's agents. */
@@ -233,9 +279,19 @@ export const FactoryRun = Schema.Struct({
 });
 export type FactoryRun = typeof FactoryRun.Type;
 
+/** Why a Vercel project cannot be read: no account is connected, or what Vercel said to it. */
+export const FactoryPlaceProblem = Schema.Literals([
+  "not_connected",
+  "token_refused",
+  "not_found",
+  "unreachable",
+]);
+export type FactoryPlaceProblem = typeof FactoryPlaceProblem.Type;
+
 /** Whether what a place is doing is known. While it is offline, it is not, so it has no runs. */
 export const FactoryPlaceStatus = Schema.Struct({
   online: Schema.Boolean,
+  problem: Schema.optionalKey(FactoryPlaceProblem),
   /** When an offline place was last heard from. */
   last_seen: Schema.optionalKey(Schema.String),
 });

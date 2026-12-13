@@ -138,6 +138,24 @@ If the other machine has one of these subagent branches checked out at a differe
 
 Over a link with less than full access, the thread arrives limited the way that link's delegated work is: it runs at most in the link's mode, and its agent cannot change your other threads there or use that machine's links. Moving it from an app that is also connected to the other machine lifts this. Otherwise open the thread there and choose **Make it a normal thread**.
 
+## Show a Vercel project on the agent graph
+
+Agents that run as [Vercel Workflows](https://vercel.com/docs/workflows) can be on the graph too. On the graph, choose **Add → Vercel project**. The first time, it asks for a Vercel token scoped to your team, the same one that **Settings → Integrations** uses. Then pick the project and who owns its agents. Nothing changes in the project itself.
+
+Each workflow becomes an agent once it has run. Rename it, put it in a team or change its owner like any other agent. If you delete one, it stays away, even when it runs again: to get it back, take its name out of `workflows` in that project's entry in `environments.yaml`. A server connects to one Vercel team at a time.
+
+The graph shows the runs in production, about 10 seconds behind. A workflow can say what it is working on, and who it needs:
+
+```ts
+import { setAttributes } from "workflow";
+
+await setAttributes({ title: "Release 2.4", needs: "julia" });
+```
+
+`title` names the run. While the run waits for an answer, `needs` marks it as needing somebody instead of only waiting.
+
+Vercel workflows cannot be started from the graph. Vercel also limits how far back runs can be looked up, one day on its Hobby plan. A workflow that last ran before that is added the next time it runs, and a run that has been open for longer can be missing after the server restarts.
+
 ## Manage or revoke access
 
 Manage pairing links and active client sessions in **Settings → Sharing & access** or via `t3 auth --help`.

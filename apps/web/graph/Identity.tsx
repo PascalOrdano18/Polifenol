@@ -49,7 +49,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { useFactory } from "./context";
-import { colorOf, type Node, personName } from "./factory";
+import { colorOf, isVercel, type Node, personName } from "./factory";
 import github from "../polifenol/github.svg";
 import slack from "../polifenol/slack.svg";
 import linear from "../polifenol/linear.svg";
@@ -169,15 +169,18 @@ export function Identity({
   size = 32,
   tile = false,
 }: {
-  node: Pick<Node, "kind" | "name" | "color">;
+  node: Pick<Node, "kind" | "id" | "name" | "color">;
   size?: number;
   tile?: boolean;
 }) {
   // Chats and computers are named by people, so their names say nothing about what they are.
+  const { graph } = useFactory();
   const named = node.kind === "team" || node.kind === "agent";
   const Icon = named ? (icons[node.name] ?? Bot) : node.kind === "chat" ? MessageSquare : Monitor;
   const provider = !named
-    ? null
+    ? node.kind === "place" && isVercel(graph.definitions, node.id)
+      ? "Vercel"
+      : null
     : node.name === "Slack Intake"
       ? "Slack"
       : node.name === "GitHub Sync"

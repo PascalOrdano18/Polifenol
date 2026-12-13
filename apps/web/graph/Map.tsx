@@ -23,6 +23,7 @@ import {
   type Flow,
   type Graph,
   integrations,
+  isVercel,
   type Node,
   nodeAt,
   nodeStatus,
@@ -461,6 +462,7 @@ function GraphNode({
   const { size, members } = node;
   const cluster = node.kind === "team" || node.kind === "place";
   const offline = node.kind === "place" && graph.places.get(node.id)?.status?.online === false;
+  const vercel = node.kind === "place" && isVercel(graph.definitions, node.id);
   const project = useProjectTitle();
   const waiting = waitingIn(node);
   const mine = waitingOn(node, viewer).length > 0;
@@ -531,12 +533,16 @@ function GraphNode({
           <span
             className={`flex h-4 items-center gap-1.5 ${node.kind === "chat" ? "mt-0.5" : "mt-1"}`}
           >
-            {cluster && (
+            {vercel ? (
+              <span className="truncate text-[11px] font-medium text-muted">
+                {offline ? "Offline" : "Vercel project"}
+              </span>
+            ) : cluster ? (
               <span className="mr-0.5 flex items-center gap-1 border-r border-line pr-1.5 text-[11px] font-medium text-muted last:border-0">
                 {node.kind === "place" ? <MessagesSquare size={12} /> : <Layers size={12} />}
                 {offline ? "Offline" : node.inside.length}
               </span>
-            )}
+            ) : null}
             {node.kind === "chat" && (
               <span className="truncate text-[11px] text-muted">{project(node.runs[0]!)}</span>
             )}

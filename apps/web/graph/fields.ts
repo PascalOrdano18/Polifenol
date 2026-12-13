@@ -1,8 +1,20 @@
 // Reads the form of an entry off its schema, so a field added there shows up here.
-import { FACTORY_ENTRIES, type FactoryKind, type FactoryReference } from "@t3tools/contracts";
+import {
+  FACTORY_ENTRIES,
+  type FactoryKind,
+  type FactoryPlaceType,
+  type FactoryReference,
+} from "@t3tools/contracts";
 import * as SchemaAST from "effect/SchemaAST";
 
-export type Field = { key: string; label: string; hint: string; optional: boolean } & (
+export type Field = {
+  key: string;
+  label: string;
+  hint: string;
+  optional: boolean;
+  /** The type of place it is for. There it is needed, and elsewhere it can't be set. */
+  placeType?: FactoryPlaceType | undefined;
+} & (
   | { type: "text" | "boolean" }
   | { type: "choice"; options: string[] }
   | { type: "reference" | "references"; to: FactoryReference }
@@ -39,13 +51,24 @@ function fieldsIn(ast: SchemaAST.AST): Field[] {
     label: sentence(String(name)),
     hint: String(SchemaAST.resolve(type)?.description ?? ""),
     optional: SchemaAST.isOptional(type),
+    placeType: SchemaAST.resolve(type)?.factoryPlaceType,
     ...typeOf(type),
   }));
 }
 
-export const entryFields = Object.fromEntries(
+const entryFields = Object.fromEntries(
   Object.entries(FACTORY_ENTRIES).map(([kind, schema]) => [kind, fieldsIn(schema.ast)]),
 ) as Record<FactoryKind, Field[]>;
+
+/** The fields an entry has on, or as, a place of this type. */
+export const fieldsFor = (kind: FactoryKind, place: FactoryPlaceType) =>
+  entryFields[kind].flatMap((field) =>
+    field.placeType === undefined
+      ? [field]
+      : field.placeType === place
+        ? [{ ...field, optional: false }]
+        : [],
+  );
 
 /** What a person typed, without the fields they left empty. */
 export function tidy(value: unknown): unknown {
