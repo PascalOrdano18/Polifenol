@@ -123,6 +123,7 @@ import * as McpSessionRegistry from "./mcp/McpSessionRegistry.ts";
 import * as McpClientOAuth from "./mcp/McpClientOAuth.ts";
 import * as McpGateway from "./mcp/McpGateway.ts";
 import * as AgentDefinitions from "./agents/AgentDefinitions.ts";
+import * as AgentFeed from "./agents/AgentFeed.ts";
 import * as EgressProxy from "./integrations/EgressProxy.ts";
 import * as GitHubApps from "./integrations/GitHubApps.ts";
 import * as IntegrationsHttp from "./integrations/http.ts";
@@ -1445,6 +1446,7 @@ const layerMakeServer = Layer.unwrap(
       layerCloudDesiredLinkReconcile,
       HeapSnapshot.layer,
       SlackMentions.layer,
+      AgentFeed.layerTellAgents,
     );
 
     return layerServerApplication.pipe(
@@ -1465,6 +1467,7 @@ const layerMakeServer = Layer.unwrap(
           VercelApp.layer,
           EmailApp.layer,
           AgentDefinitions.layer,
+          AgentFeed.layer,
         ).pipe(Layer.provide(ServerSecretStore.layer)),
       ),
       Layer.provideMerge(AgentMcpServers.layer),

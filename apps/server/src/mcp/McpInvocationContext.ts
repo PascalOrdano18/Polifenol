@@ -175,6 +175,8 @@ export interface McpInvocationScope {
   readonly otherComputers?: boolean;
   /** True while an email account is saved here; `/mcp` reads it per request. Unset is off. */
   readonly email?: boolean;
+  /** True while an agent here is granted the feed; `/mcp` reads it per request. Unset is off. */
+  readonly feed?: boolean;
   /** True while Labs → Workflows is on here; `/mcp` reads it per request. Unset is off. */
   readonly workflows?: boolean;
   /** True while Labs → Thread groups is on here; `/mcp` reads it per request. Unset is off. */
@@ -314,6 +316,13 @@ export const hiddenWhileEmailOff = (): boolean => {
   const fiber = Fiber.getCurrent();
   const scope = fiber && Context.getOrUndefined(fiber.context, McpInvocationContext);
   return scope?.email === true;
+};
+
+/** `McpSchema.EnabledWhen` for the feed tools: listed only while some agent is granted the feed. */
+export const hiddenWhileFeedOff = (): boolean => {
+  const fiber = Fiber.getCurrent();
+  const scope = fiber && Context.getOrUndefined(fiber.context, McpInvocationContext);
+  return scope?.feed === true;
 };
 
 /** `McpSchema.EnabledWhen` for workflow event types: outside clients only, while Workflows is on. */

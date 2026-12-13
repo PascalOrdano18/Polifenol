@@ -162,8 +162,9 @@ export function FactoryProvider({
     members,
     viewer,
     providers,
+    // Empty until one is chosen in a form, and an id can't be.
     accountOf: (provider) =>
-      provider === undefined
+      !provider
         ? undefined
         : otherProviderInstanceOwner(
             members?.members,

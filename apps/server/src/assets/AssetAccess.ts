@@ -18,6 +18,7 @@ import {
   NativeAppIconReference,
   TurnItemId,
   EnvironmentThemeId,
+  FeedMediaName,
   OrganizationLogoAssetId,
 } from "@t3tools/contracts";
 import {
@@ -55,6 +56,7 @@ import { makeIsServerInternalPath } from "../auth/serverInternalPaths.ts";
 import { parseAttachmentFileExtension, resolveAttachmentPathById } from "../attachmentStore.ts";
 import * as ServerConfig from "../config.ts";
 import { findThemeBackground } from "../environmentTheme.ts";
+import { feedMediaPath } from "../agents/AgentFeed.ts";
 import { organizationLogoPath } from "./OrganizationLogo.ts";
 import * as Orchestrator from "../orchestration-v2/Orchestrator.ts";
 import { expandHomePath } from "@t3tools/provider-core/server/pathExpansion";
@@ -199,6 +201,12 @@ const AssetClaimsSchema = Schema.Union([
     version: Schema.Literal(1),
     kind: Schema.Literal("organization-logo"),
     logoAssetId: OrganizationLogoAssetId,
+    expiresAt: Schema.Number,
+  }),
+  Schema.Struct({
+    version: Schema.Literal(1),
+    kind: Schema.Literal("feed-media"),
+    name: FeedMediaName,
     expiresAt: Schema.Number,
   }),
   Schema.Struct({
@@ -974,6 +982,12 @@ export const issueAssetUrl = Effect.fn("AssetAccess.issueAssetUrl")(function* (i
       fileName = input.resource.logoAssetId;
       break;
     }
+    case "feed-media": {
+      // Everyone who can read the feed sees its posts, so any client may read their files.
+      claims = { version: 1, kind: "feed-media", name: input.resource.name, expiresAt };
+      fileName = input.resource.name;
+      break;
+    }
     case "native-app-icon": {
       claims = {
         version: 1,
@@ -1171,6 +1185,19 @@ export const resolveAsset = Effect.fn("AssetAccess.resolveAsset")(function* (
     const logoPath = organizationLogoPath(stateDir, claims.logoAssetId);
     const file = yield* openMediaFile(logoPath).pipe(Effect.orElseSucceed(() => null));
     return file ? ({ kind: "file", path: logoPath, file } satisfies ResolvedAsset) : null;
+  }
+
+  if (claims.kind === "feed-media") {
+    const config = yield* ServerConfig.ServerConfig;
+    const fileSystem = yield* FileSystem.FileSystem;
+    // The state directory may sit behind a symlink; openMediaFile refuses a path that is not canonical.
+    const stateDir = yield* fileSystem
+      .realPath(config.stateDir)
+      .pipe(Effect.orElseSucceed(() => null));
+    if (stateDir === null) return null;
+    const mediaPath = feedMediaPath(stateDir, claims.name);
+    const file = yield* openMediaFile(mediaPath).pipe(Effect.orElseSucceed(() => null));
+    return file ? ({ kind: "file", path: mediaPath, file } satisfies ResolvedAsset) : null;
   }
 
   if (claims.kind === "native-app-icon") {
