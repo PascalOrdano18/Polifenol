@@ -2,6 +2,7 @@ import { AgentScope } from "@t3tools/shared/AgentScope";
 import * as KeyedLock from "@t3tools/shared/KeyedLock";
 import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
 import {
+  AGENT_ACCESS_ALL,
   CommandId,
   isOrchestrationV2WorkActive,
   ModelSelection,
@@ -65,6 +66,8 @@ import {
   type McpProviderSessionTools,
 } from "@t3tools/provider-core/server/mcpSession";
 import * as HostProcess from "@t3tools/shared/HostProcess";
+import * as AgentDefinitions from "../agents/AgentDefinitions.ts";
+import * as EgressProxy from "../integrations/EgressProxy.ts";
 import * as McpGateway from "../mcp/McpGateway.ts";
 import { agentTools, resolveAgentTools } from "../mcp/resolveAgentTools.ts";
 import {
@@ -744,6 +747,32 @@ export const layerWithOptions = (
       const isMcpCredentialReserved = (threadId: ThreadId, mcpCredentialId: string) =>
         (mcpCredentialReservations.get(mcpReservationKey(threadId, mcpCredentialId)) ?? 0) > 0;
       const mcpGateway = yield* Effect.serviceOption(McpGateway.McpGateway);
+      const egressProxy = yield* Effect.serviceOption(EgressProxy.EgressProxy);
+      const agentDefinitions = yield* Effect.serviceOption(AgentDefinitions.AgentDefinitions);
+      /** Re-read on every prepare, so a service connected since is picked up by the next process. */
+      const egressEnvironmentFor = Effect.fnUntraced(function* (
+        threadId: ThreadId,
+        authorizationHeader: string,
+      ) {
+        if (Option.isNone(egressProxy)) return {};
+        // A thread that is no agent's keeps the writer app, as before agents existed.
+        const agent = Option.isNone(agentDefinitions)
+          ? Option.none()
+          : yield* agentDefinitions.value.forThread(threadId);
+        const grant = Option.match(agent, {
+          onNone: () => ({ role: "writer" as const }),
+          onSome: ({ github }) =>
+            github.repositories.includes(AGENT_ACCESS_ALL)
+              ? { role: github.role, ci: github.ci ?? true }
+              : { role: github.role, repositories: github.repositories, ci: github.ci ?? true },
+        });
+        if (grant.role === "none") return { egressEnvironment: undefined };
+        const environment = yield* egressProxy.value.environmentFor(
+          authorizationHeader.replace(/^Bearer\s+/, ""),
+          { ...grant, role: grant.role },
+        );
+        return { egressEnvironment: Option.getOrUndefined(environment) };
+      });
       const mcpGatewayEnabled = Option.isNone(serverSettings)
         ? Effect.succeed(false)
         : serverSettings.value.getSettings.pipe(
@@ -803,6 +832,13 @@ export const layerWithOptions = (
               "pull-requests",
               "issues",
             ]);
+            // An agent reaches GitHub as its own app, through git and gh. The built-in pull
+            // request tools act with this server's personal sign-in, so an agent is not given them.
+            if (
+              Option.isSome(agentDefinitions) &&
+              Option.isSome(yield* agentDefinitions.value.forThread(threadId))
+            )
+              capabilities.delete("pull-requests");
             if (browserToolsAvailable) capabilities.add("preview");
             if (deviceToolsAvailable) capabilities.add("device");
             const backgroundWait = yield* registry.get(providerInstanceId).pipe(
@@ -853,6 +889,7 @@ export const layerWithOptions = (
                     ...existing,
                     mcpProject,
                     ...gatewaySignInRequiredFor(threadId),
+                    ...(yield* egressEnvironmentFor(threadId, existing.authorizationHeader)),
                     tools: yield* routeThroughGateway(
                       threadId,
                       providerInstanceId,
@@ -892,6 +929,7 @@ export const layerWithOptions = (
               ...credential.config,
               mcpProject,
               ...gatewaySignInRequiredFor(threadId),
+              ...(yield* egressEnvironmentFor(threadId, credential.config.authorizationHeader)),
               tools: yield* routeThroughGateway(
                 threadId,
                 providerInstanceId,

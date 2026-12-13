@@ -33,6 +33,7 @@ export type SettingsPath =
   | "/settings/browser"
   | "/settings/devices"
   | "/settings/scheduled-tasks"
+  | "/settings/agent-integrations"
   | "/settings/source-control"
   | "/settings/worktrees"
   | "/settings/connections"
@@ -114,6 +115,7 @@ export const SETTINGS_SECTION_LABELS: Readonly<Record<SettingsPath, string>> = {
   "/settings/browser": msg("Browser"),
   "/settings/devices": msg("Devices"),
   "/settings/scheduled-tasks": msg("Scheduled tasks"),
+  "/settings/agent-integrations": msg("Integrations"),
   "/settings/tools": msg("Tools"),
   "/settings/source-control": msg("Source control & issues"),
   "/settings/worktrees": msg("Worktrees"),
@@ -164,6 +166,7 @@ const ALL_SETTINGS_NAV_GROUPS: ReadonlyArray<SettingsNavGroup> = [
       "/settings/browser",
       "/settings/devices",
       "/settings/scheduled-tasks",
+      "/settings/agent-integrations",
     ],
   },
   {
@@ -1265,6 +1268,36 @@ const SETTINGS_SEARCH_ITEMS = [
     to: "/settings/scheduled-tasks",
   },
   {
+    id: "agent-integrations-github",
+    title: msg("GitHub apps for agents"),
+    to: "/settings/agent-integrations",
+    searchTerms: [msg("integrations bot account app reviewer pull request proxy credentials")],
+  },
+  {
+    id: "agent-integrations-linear",
+    title: msg("Linear for agents"),
+    to: "/settings/agent-integrations",
+    searchTerms: [msg("integrations linear application client credentials issues")],
+  },
+  {
+    id: "agent-integrations-vercel",
+    title: msg("Vercel for agents"),
+    to: "/settings/agent-integrations",
+    searchTerms: [msg("integrations vercel deployments preview build logs production token")],
+  },
+  {
+    id: "agent-integrations-email",
+    title: msg("Email for agents"),
+    to: "/settings/agent-integrations",
+    searchTerms: [msg("integrations email mail mailbox send receive resend domain")],
+  },
+  {
+    id: "agent-integrations-slack",
+    title: msg("Slack for agents"),
+    to: "/settings/agent-integrations",
+    searchTerms: [msg("integrations slack bot token channel messages")],
+  },
+  {
     id: "mcp-servers",
     title: msg("MCP servers"),
     to: "/settings/tools",
@@ -1720,6 +1753,7 @@ const SETTINGS_CATEGORY_SCOPES: Readonly<Record<SettingsPath, SettingsSearchScop
   "/settings/access": "connections",
   "/settings/secrets": null,
   "/settings/scheduled-tasks": null,
+  "/settings/agent-integrations": null,
   "/settings/tools": null,
   "/settings/maintenance": null,
   "/settings/labs": null,

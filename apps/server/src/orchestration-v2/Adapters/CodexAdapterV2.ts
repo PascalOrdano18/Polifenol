@@ -1928,6 +1928,13 @@ function codexThreadRuntimeParams(input: {
         ? {}
         : {
             [`shell_environment_policy.set.${PortScanner.AGENT_THREAD_ENV}`]: input.threadId,
+            // Only the commands Codex runs are routed; its own model traffic shares one process.
+            ...Object.fromEntries(
+              Object.entries(mcpSession?.egressEnvironment ?? {}).map(([name, value]) => [
+                `shell_environment_policy.set.${name}`,
+                value,
+              ]),
+            ),
             // Codex starts the user's stdio MCP servers per thread, outside the shell policy.
             ...Object.fromEntries(
               (input.mcpServerNames?.stdio ?? [])

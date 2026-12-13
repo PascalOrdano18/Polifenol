@@ -17299,7 +17299,12 @@
     [
       "count",
       "plural",
-      { "few": "sekundy", "many": "sekund", "one": "sekunda", "other": "sekundy" }
+      {
+        "few": "sekundy",
+        "many": "sekund",
+        "one": "sekunda",
+        "other": "sekundy"
+      }
     ]
   ],
   "ec045fc4902f8611": "Interwał sprawdzania stanu dostawcy",
@@ -25097,5 +25102,99 @@
   "66825eec862c9c1c": "Włącz tylko to, co chcesz wypróbować. Każdą z nich możesz później wyłączyć tutaj.",
   "454bb336dd9f898e": "Wróć",
   "0cba1f5dd57f69fe": "Rozumiem",
-  "7fb7ec3e37bcad13": "Nie udało się zapisać. Spróbuj ponownie."
+  "7fb7ec3e37bcad13": "Nie udało się zapisać. Spróbuj ponownie.",
+  "818783347f8d06d4": "Pozostaw puste, aby utworzyć aplikacje na własnym koncie GitHub.",
+  "fc7295f7175a0595": "Przeglądarka zablokowała nową kartę. Zezwól na wyskakujące okna i spróbuj ponownie.",
+  "df339049e4edb9ba": "Wypycha gałęzie, otwiera pull requesty i komentuje zgłoszenia.",
+  "910372597a11c36d": "Recenzuje i zatwierdza pull requesty. Nie może wypychać kodu.",
+  "c29568256c011a6d": "Aplikacja agentów",
+  "0fda919970e2bf9a": "Aplikacja recenzenta",
+  "93db39f5b0eca083": "Połącz środowisko, aby skonfigurować konta, przez które działają jego agenci.",
+  "d565de9e03c2776e": "Agenci działają na GitHubie jako dwie własne aplikacje, a nie jako Ty. Są dwie, ponieważ GitHub nie pozwala kontu zatwierdzić własnego pull requesta. Skonfiguruj je raz dla każdego środowiska.",
+  "6c28590ddd5fb25f": "Sesje Claude i Codex uruchamiane od teraz używają tych aplikacji do GitHuba. Sesja, która już działa, zachowuje własne logowanie do czasu ponownego uruchomienia.",
+  "e465716a5c8dcf7b": "Aplikacje są połączone, ale na tym komputerze sesji nie można przez nie kierować. Sprawdź, czy openssl jest zainstalowany, a następnie uruchom serwer ponownie.",
+  "a9a80d7e4fb398b9": "Nie zainstalowano",
+  "7b3d7c9e88d0ac48": [
+    "Zainstalowano na koncie ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "."
+  ],
+  "335be487b52a851a": "Zainstaluj ją w repozytoriach, w których mają pracować agenci.",
+  "857b6b750fdfdf9c": "Utwórz na GitHubie",
+  "b848773fd942cc02": "Zainstaluj",
+  "4e15e440ba9dc3f5": "Repozytoria",
+  "d35254d57d471af6": "Integracje",
+  "29f758cc8a9886a7": "Aplikacje GitHub dla agentów",
+  "55e78e68dad6a041": "integracje bot konto aplikacja recenzent pull request proxy poświadczenia",
+  "40b5fb6a607a500a": "1. Utwórz aplikację",
+  "82487225ecae88f4": "Agenci piszą i czytają w Slacku jako jeden bot należący do Twojego obszaru roboczego. Administrator Slacka tworzy go raz; agenci nigdy nie widzą jego tokenu.",
+  "10bab492b34a1db0": [
+    "Publikuje jako ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ". Zaproś go do każdego kanału, z którego mają korzystać agenci."
+  ],
+  "f2c3933007218c22": "Utwórz w Slacku",
+  "50eaa97782aa72dc": "Slack dla agentów",
+  "41f966abbc2171b0": "integracje slack bot token kanał wiadomości",
+  "289fd2bb172a77ad": "Nasłuchuje",
+  "c5e19e2d69c5207f": "Łączenie",
+  "11a5d895e547ad50": "Obszar roboczy Linear",
+  "1fe853bedf3ecd27": "1. Utwórz aplikację",
+  "35e8c441b12edd34": "W Linear nadaj jej nazwę, włącz „Client credentials” i zapisz.",
+  "1b03e6b87bf39c8d": "2. Wklej identyfikator klienta i sekret",
+  "355420556bea2dd8": "Identyfikator klienta",
+  "2751d02415c11c11": "Sekret klienta",
+  "317ddfbde1c95955": "Agenci odczytują i aktualizują zgłoszenia Linear jako aplikacja należąca do Twojego obszaru roboczego, a nie jako osoba. Administrator Linear tworzy ją raz.",
+  "73bb0291a16eccbf": "Utwórz w Linear",
+  "afd1f6909c931b72": "Oba są widoczne na stronie aplikacji. Są przechowywane na serwerze. Zastępuje to osobisty klucz Linear zapisany w sekcji Kontrola źródła i zgłoszenia.",
+  "45a5a3173e0a1edb": "Linear dla agentów",
+  "81b93ed934ff4ac8": "integracje linear aplikacja client credentials zgłoszenia",
+  "31ce23fc8192aa5f": "Slack otworzy się z już wypełnioną aplikacją. Wybierz swój obszar roboczy i utwórz ją.",
+  "c5a0ae2050985d12": "2. Zainstaluj ją i wklej token bota",
+  "52fe38ab84ef880c": "W menu po lewej stronie strony aplikacji Slack otwórz „Install App” i zainstaluj ją w swoim obszarze roboczym. Slack pokaże wtedy „Bot User OAuth Token” zaczynający się od xoxb-. Wklej go tutaj.",
+  "d7988571a2222e28": "Kanały, w których jest bot",
+  "a13d0a4ae651fca2": "Jeszcze żadnych. Zaproś bota do kanału w Slacku. Następnie każdy agent otrzyma poniżej własne kanały.",
+  "04e292741f10e915": [["channels"], ". Każdy agent otrzymuje poniżej własne kanały."],
+  "42405703a034f6b1": "Uruchamiaj agentów, wspominając o bocie",
+  "fab1d5aa804cee2b": "Opcjonalne. Pozwala uruchomić agenta, wspominając o bocie w Slacku. Aby to włączyć, wygeneruj „App-Level Token” z zakresem connections:write w sekcji „Basic Information” aplikacji Slack.",
+  "a4c1bbf861fe4940": "Można uruchomić agenta, wspominając o bocie w Slacku. Każdy agent poniżej wybiera kanały, w których odpowiada.",
+  "a780192787ba0339": "Wyłącz",
+  "254f74ef8562f941": "Agenci korzystają teraz z Linear jako ta aplikacja. Połącz poniżej każdy projekt z jego zespołem.",
+  "5742a70c13f900ba": "Token nie ma jeszcze dostępu do żadnych projektów.",
+  "563b3b6415848e45": ["Projekty: ", ["projects"], ". Każdy agent otrzymuje poniżej własne."],
+  "d117574c6eeb0873": "1. Utwórz token",
+  "6d612394506959f7": "W Vercel utwórz token dostępu ograniczony do zespołu, w którym są Twoje projekty.",
+  "f400eb8f3c3f48b8": "2. Wklej token",
+  "6a574f3ced6382c5": "1. Utwórz klucz API",
+  "1dcfe9a758a8ea61": "W Resend zweryfikuj domenę, a następnie utwórz klucz API z pełnym dostępem, aby agenci mogli też odbierać pocztę.",
+  "2faee2ca34ad9f62": "2. Wklej klucz",
+  "64ad280361a632cb": "Domena",
+  "894c1ec6b3999213": "Domena (opcjonalnie)",
+  "42b3af0eef2a26f4": "Agenci śledzą swoje wdrożenia w Vercel: linki podglądu, logi budowania oraz, tam gdzie na to pozwolisz, to, co serwuje produkcja. Nigdy nie widzą tokenu.",
+  "97ea45a8eae3827c": "Utwórz w Vercel",
+  "41a3c8b9715098bd": "Jest przechowywany na serwerze.",
+  "6bf92df3c1d757bb": "Każdy agent otrzymuje własny adres w Twojej domenie do wysyłania i odbierania. Nie jest używana niczyja prywatna skrzynka.",
+  "bf426917f02c9c66": [
+    "Agenci wysyłają i odbierają pocztę pod adresami kończącymi się na @",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ". Adres i odbiorców każdego agenta ustawia się poniżej przy nim."
+  ],
+  "c7a5717ca742be85": "Utwórz w Resend",
+  "8714c614fa1637ff": "Podaj domenę tylko wtedy, gdy klucz obejmuje kilka domen albo został utworzony wyłącznie do wysyłania.",
+  "9f35282fa6728d8b": "Agenci mogą czytać wyniki CI.",
+  "90f6f6f5e85da5bf": "Nie może jeszcze czytać wyników CI: w GitHubie nadaj jej dostęp do odczytu Checks, Actions i Commit statuses, a następnie sprawdź ponownie.",
+  "07af71053f72d932": "Przyznaj dostęp do CI",
+  "1ae0f92e571ab494": "Vercel dla agentów",
+  "b1c103a2e713bca6": "integracje vercel wdrożenia podgląd logi budowania produkcja token",
+  "a781cb1bcf1c8e23": "E-mail dla agentów",
+  "dd4dd4b08c812564": "integracje e-mail poczta skrzynka wysyłanie odbieranie resend domena"
 }
