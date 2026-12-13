@@ -7,6 +7,10 @@ import {
   type MembersInviteInput,
   type MembersInviteResult,
   type MembersUpdateInput,
+  type Organization,
+  type OrganizationCreateInput,
+  OrganizationError,
+  type OrganizationUpdateInput,
   OWNER_MEMBER_ID,
 } from "@t3tools/contracts";
 import * as Context from "effect/Context";
@@ -14,12 +18,16 @@ import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as DateTime from "effect/DateTime";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
+import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as PubSub from "effect/PubSub";
 import * as Stream from "effect/Stream";
 
+import * as OrganizationLogo from "../assets/OrganizationLogo.ts";
+import * as ServerConfig from "../config.ts";
 import * as Members from "../persistence/Members.ts";
+import * as OrganizationStore from "../persistence/Organization.ts";
 import * as EnvironmentAuth from "./EnvironmentAuth.ts";
 import * as PairingGrantStore from "./PairingGrantStore.ts";
 import * as SessionStore from "./SessionStore.ts";
@@ -45,8 +53,29 @@ export class MemberService extends Context.Service<
     readonly update: (input: MembersUpdateInput) => Effect.Effect<Member, MemberError>;
     /** Marks the member removed and ends their sessions and unspent links. */
     readonly remove: (memberId: MemberId) => Effect.Effect<Member, MemberError>;
-    /** The member list now, then again after every change. */
-    readonly snapshots: Stream.Stream<ReadonlyArray<Member>, MemberError>;
+    /** Renames the caller and marks them joined, the first time they confirm their name. */
+    readonly updateMe: (
+      memberId: MemberId,
+      displayName: string,
+    ) => Effect.Effect<Member, MemberError>;
+    /** None until the first admin sets up the server. */
+    readonly organization: Effect.Effect<Organization | null, OrganizationError>;
+    /**
+     * Sets up the server's only organization and names the caller, its first member. A server
+     * that has one refuses another.
+     */
+    readonly createOrganization: (
+      input: OrganizationCreateInput,
+      callerMemberId: MemberId,
+    ) => Effect.Effect<Organization, OrganizationError>;
+    readonly updateOrganization: (
+      input: OrganizationUpdateInput,
+    ) => Effect.Effect<Organization, OrganizationError>;
+    /** The organization and member list now, then again after every change to either. */
+    readonly snapshots: Stream.Stream<
+      { readonly organization: Organization | null; readonly members: ReadonlyArray<Member> },
+      MemberError | OrganizationError
+    >;
   }
 >()("t3/auth/MemberService") {}
 
@@ -56,7 +85,14 @@ const toMember = (record: Members.MemberRecord): Member => ({
   ...(record.email === null ? {} : { email: record.email }),
   role: record.role,
   createdAt: record.createdAt,
+  ...(record.joinedAt === null ? {} : { joinedAt: record.joinedAt }),
   ...(record.removedAt === null ? {} : { removedAt: record.removedAt }),
+});
+
+const toOrganization = (record: OrganizationStore.OrganizationRecord): Organization => ({
+  name: record.name,
+  ...(record.logoAssetId === null ? {} : { logoAssetId: record.logoAssetId }),
+  createdAt: record.createdAt,
 });
 
 const storageError = (cause: unknown) =>
@@ -69,6 +105,18 @@ const storageError = (cause: unknown) =>
 const notFound = (memberId: MemberId) =>
   new MemberError({ reason: "not_found", message: `Member '${memberId}' does not exist.` });
 
+const organizationStorageError = (cause: unknown) =>
+  new OrganizationError({
+    reason: "storage",
+    message: "Failed to read or write the organization.",
+    cause,
+  });
+
+const notConfigured = new OrganizationError({
+  reason: "not_configured",
+  message: "This server has no organization yet.",
+});
+
 const ownerRefused = new MemberError({
   reason: "owner",
   message: "The owner cannot be removed or lose the admin role.",
@@ -76,6 +124,9 @@ const ownerRefused = new MemberError({
 
 const make = Effect.gen(function* () {
   const repository = yield* Members.MemberRepository;
+  const organizations = yield* OrganizationStore.OrganizationRepository;
+  const fileSystem = yield* FileSystem.FileSystem;
+  const { stateDir } = yield* ServerConfig.ServerConfig;
   const auth = yield* EnvironmentAuth.EnvironmentAuth;
   const sessions = yield* SessionStore.SessionStore;
   const pairingLinks = yield* PairingGrantStore.PairingGrantStore;
@@ -122,6 +173,7 @@ const make = Effect.gen(function* () {
           email: input.email ?? null,
           role: input.role,
           createdAt,
+          joinedAt: null,
           removedAt: null,
         };
         yield* repository
@@ -131,6 +183,7 @@ const make = Effect.gen(function* () {
             email: record.email,
             role: record.role,
             createdAt,
+            joinedAt: null,
           })
           .pipe(Effect.mapError(storageError));
         yield* announce;
@@ -199,18 +252,130 @@ const make = Effect.gen(function* () {
     },
   );
 
+  const renameMe = Effect.fn("MemberService.renameMe")(function* (
+    memberId: MemberId,
+    displayName: string,
+  ) {
+    const updated = yield* repository
+      .update({ id: memberId, displayName, joinedAt: yield* DateTime.now })
+      .pipe(Effect.mapError(storageError));
+    if (Option.isNone(updated)) return yield* notFound(memberId);
+    return toMember(updated.value);
+  });
+
+  const updateMe: MemberService["Service"]["updateMe"] = Effect.fn("MemberService.updateMe")(
+    function* (memberId, displayName) {
+      const member = yield* renameMe(memberId, displayName);
+      yield* announce;
+      return member;
+    },
+  );
+
+  const organization: MemberService["Service"]["organization"] = organizations
+    .get()
+    .pipe(
+      Effect.map(Option.match({ onNone: () => null, onSome: toOrganization })),
+      Effect.mapError(organizationStorageError),
+      Effect.withSpan("MemberService.organization"),
+    );
+
+  const createOrganization: MemberService["Service"]["createOrganization"] = Effect.fn(
+    "MemberService.createOrganization",
+  )(function* (input, callerMemberId) {
+    const created = yield* organizations
+      .create({ name: input.name, createdAt: yield* DateTime.now })
+      .pipe(Effect.mapError(organizationStorageError));
+    if (Option.isNone(created)) {
+      return yield* new OrganizationError({
+        reason: "exists",
+        message: "This server already has an organization.",
+      });
+    }
+    // The first admin is usually the owner every session without a member acts for, so they are
+    // renamed rather than joined by a second admin.
+    yield* renameMe(callerMemberId, input.displayName).pipe(
+      Effect.mapError(organizationStorageError),
+    );
+    yield* announce;
+    return toOrganization(created.value);
+  });
+
+  const writeLogo = Effect.fnUntraced(function* (upload: OrganizationUpdateInput["logo"]) {
+    if (upload === undefined || upload === null) return upload;
+    const bytes = OrganizationLogo.decodeOrganizationLogo(upload);
+    if (bytes === null) {
+      return yield* new OrganizationError({
+        reason: "invalid_logo",
+        message: "The logo is not a PNG, JPEG, WebP or GIF image.",
+      });
+    }
+    const assetId = OrganizationLogo.organizationLogoFileName(
+      yield* random.uuidV4().pipe(Effect.mapError(organizationStorageError)),
+      upload.mimeType,
+    );
+    yield* fileSystem
+      .makeDirectory(OrganizationLogo.organizationLogoDirectory(stateDir), { recursive: true })
+      .pipe(
+        Effect.andThen(
+          fileSystem.writeFile(OrganizationLogo.organizationLogoPath(stateDir, assetId), bytes),
+        ),
+        Effect.mapError(organizationStorageError),
+      );
+    return assetId;
+  });
+
+  const updateOrganization: MemberService["Service"]["updateOrganization"] = Effect.fn(
+    "MemberService.updateOrganization",
+  )(function* (input) {
+    const previous = yield* organizations.get().pipe(Effect.mapError(organizationStorageError));
+    if (Option.isNone(previous)) return yield* notConfigured;
+    const logoAssetId = yield* writeLogo(input.logo);
+    const updated = yield* organizations
+      .update({
+        ...(input.name === undefined ? {} : { name: input.name }),
+        ...(logoAssetId === undefined ? {} : { logoAssetId }),
+      })
+      .pipe(Effect.mapError(organizationStorageError));
+    if (Option.isNone(updated)) return yield* notConfigured;
+    const replaced = previous.value.logoAssetId;
+    if (logoAssetId !== undefined && replaced !== null && replaced !== logoAssetId) {
+      yield* fileSystem
+        .remove(OrganizationLogo.organizationLogoPath(stateDir, replaced), { force: true })
+        .pipe(
+          Effect.catchCause((cause) =>
+            Effect.logWarning("Failed to delete a replaced organization logo", { cause }),
+          ),
+        );
+    }
+    yield* announce;
+    return toOrganization(updated.value);
+  });
+
   // Subscribe before the first read so a change between the two is not lost.
   const snapshots: MemberService["Service"]["snapshots"] = Stream.unwrap(
     PubSub.subscribe(changesPubSub).pipe(
       Effect.map((subscription) =>
         Stream.concat(Stream.succeed(undefined), Stream.fromSubscription(subscription)).pipe(
-          Stream.mapEffect(() => list),
+          Stream.mapEffect(() =>
+            Effect.all({ organization, members: list }, { concurrency: "unbounded" }),
+          ),
         ),
       ),
     ),
   );
 
-  return MemberService.of({ list, get, invite, update, remove, snapshots });
+  return MemberService.of({
+    list,
+    get,
+    invite,
+    update,
+    remove,
+    updateMe,
+    organization,
+    createOrganization,
+    updateOrganization,
+    snapshots,
+  });
 });
 
-export const layer = Layer.effect(MemberService, make);
+export const layer = Layer.effect(MemberService, make).pipe(Layer.provide(OrganizationStore.layer));

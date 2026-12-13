@@ -22,6 +22,7 @@ export const MemberRecord = Schema.Struct({
   email: Schema.NullOr(Schema.String),
   role: MemberRole,
   createdAt: Schema.DateTimeUtcFromString,
+  joinedAt: Schema.NullOr(Schema.DateTimeUtcFromString),
   removedAt: Schema.NullOr(Schema.DateTimeUtcFromString),
 });
 export type MemberRecord = typeof MemberRecord.Type;
@@ -32,17 +33,22 @@ export const CreateMemberInput = Schema.Struct({
   email: Schema.NullOr(Schema.String),
   role: MemberRole,
   createdAt: Schema.DateTimeUtcFromString,
+  joinedAt: Schema.NullOr(Schema.DateTimeUtcFromString),
 });
 export type CreateMemberInput = typeof CreateMemberInput.Type;
 
 export const GetMemberByIdInput = Schema.Struct({ id: MemberId });
 export type GetMemberByIdInput = typeof GetMemberByIdInput.Type;
 
-/** Changes a member who has not been removed; absent fields keep their value. */
+/**
+ * Changes a member who has not been removed; absent fields keep their value. `joinedAt` is kept
+ * once set, so it records the first time they confirmed their name.
+ */
 export const UpdateMemberInput = Schema.Struct({
   id: MemberId,
   displayName: Schema.optionalKey(Schema.String),
   role: Schema.optionalKey(MemberRole),
+  joinedAt: Schema.optionalKey(Schema.DateTimeUtcFromString),
 });
 export type UpdateMemberInput = typeof UpdateMemberInput.Type;
 
@@ -96,6 +102,7 @@ export const make = Effect.gen(function* () {
     email AS "email",
     role AS "role",
     created_at AS "createdAt",
+    joined_at AS "joinedAt",
     removed_at AS "removedAt"
   `;
 
@@ -115,13 +122,14 @@ export const make = Effect.gen(function* () {
     Request: CreateMemberInput,
     execute: (input) =>
       sql`
-        INSERT INTO members (id, display_name, email, role, created_at, removed_at)
+        INSERT INTO members (id, display_name, email, role, created_at, joined_at, removed_at)
         VALUES (
           ${input.id},
           ${input.displayName},
           ${input.email},
           ${input.role},
           ${input.createdAt},
+          ${input.joinedAt},
           NULL
         )
       `,
@@ -130,11 +138,12 @@ export const make = Effect.gen(function* () {
   const updateRow = SqlSchema.findOneOption({
     Request: UpdateMemberInput,
     Result: MemberRecord,
-    execute: ({ id, displayName, role }) =>
+    execute: ({ id, displayName, role, joinedAt }) =>
       sql`
         UPDATE members
         SET display_name = COALESCE(${displayName ?? null}, display_name),
-          role = COALESCE(${role ?? null}, role)
+          role = COALESCE(${role ?? null}, role),
+          joined_at = COALESCE(joined_at, ${joinedAt ?? null})
         WHERE id = ${id}
           AND removed_at IS NULL
         RETURNING ${columns}

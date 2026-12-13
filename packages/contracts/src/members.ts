@@ -8,6 +8,7 @@ import {
   type AuthEnvironmentScope,
 } from "./auth.ts";
 import { MemberId, TrimmedNonEmptyString } from "./baseSchemas.ts";
+import { Organization } from "./organization.ts";
 
 /**
  * A person in the organization this server belongs to. Sessions name the member they act for,
@@ -23,6 +24,8 @@ export const Member = Schema.Struct({
   email: Schema.optionalKey(TrimmedNonEmptyString),
   role: MemberRole,
   createdAt: Schema.DateTimeUtc,
+  /** When they first confirmed their name; an invited member who has not yet is absent. */
+  joinedAt: Schema.optionalKey(Schema.DateTimeUtc),
   /** Removed members stay listed so their past messages keep a name. */
   removedAt: Schema.optionalKey(Schema.DateTimeUtc),
 });
@@ -49,6 +52,8 @@ export const scopesForMemberRole = (
   role === "admin" ? scopes : scopes.filter((scope) => !MEMBER_ADMIN_ONLY_SCOPES.includes(scope));
 
 export const MembersSnapshot = Schema.Struct({
+  /** Null until someone sets up this server's organization. */
+  organization: Schema.NullOr(Organization),
   members: Schema.Array(Member),
   /** The member this client's session acts for. */
   me: MemberId,
@@ -80,6 +85,10 @@ export const MembersUpdateInput = Schema.Struct({
   role: Schema.optionalKey(MemberRole),
 });
 export type MembersUpdateInput = typeof MembersUpdateInput.Type;
+
+/** Changes the caller's own name, and confirms it the first time they sign in. */
+export const MembersUpdateMeInput = Schema.Struct({ displayName: TrimmedNonEmptyString });
+export type MembersUpdateMeInput = typeof MembersUpdateMeInput.Type;
 
 export const MembersRemoveInput = Schema.Struct({ memberId: MemberId });
 export type MembersRemoveInput = typeof MembersRemoveInput.Type;

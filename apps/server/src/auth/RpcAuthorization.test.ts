@@ -89,6 +89,20 @@ describe("RPC authorization scopes", () => {
     }
   });
 
+  it("lets every member name themselves but leaves the organization to admins", () => {
+    const member = scopesForMemberRole("member", AuthStandardClientScopes);
+    const admin = scopesForMemberRole("admin", AuthStandardClientScopes);
+    expect(member).toContain(requiredScopeForRpcMethod(WS_METHODS.membersUpdateMe));
+    for (const method of [
+      WS_METHODS.organizationCreate,
+      WS_METHODS.organizationUpdate,
+      WS_METHODS.membersUpdate,
+    ]) {
+      expect(member).not.toContain(requiredScopeForRpcMethod(method));
+      expect(admin).toContain(requiredScopeForRpcMethod(method));
+    }
+  });
+
   it("still lets readers load settings the way installed Swift clients ask", () => {
     expect(requiredScopeForRpcMethod("server.getSettings")).toBe(AuthOrchestrationReadScope);
   });

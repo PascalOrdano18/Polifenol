@@ -49,7 +49,14 @@ import {
   MembersRemoveInput,
   MembersSnapshot,
   MembersUpdateInput,
+  MembersUpdateMeInput,
 } from "./members.ts";
+import {
+  Organization,
+  OrganizationCreateInput,
+  OrganizationError,
+  OrganizationUpdateInput,
+} from "./organization.ts";
 import {
   ChatGptReconnectProfileInput,
   ChatGptReconnectProfile,
@@ -656,6 +663,9 @@ export const WS_METHODS = {
   membersInvite: "members.invite",
   membersUpdate: "members.update",
   membersRemove: "members.remove",
+  membersUpdateMe: "members.updateMe",
+  organizationCreate: "organization.create",
+  organizationUpdate: "organization.update",
   peerLinksNames: "peerLinks.names",
   threadHandoffOptions: "threadHandoff.options",
   threadHandoffStart: "threadHandoff.start",
@@ -1110,7 +1120,7 @@ const WsServerReclaimDatabaseSpaceRpc = Rpc.make(WS_METHODS.serverReclaimDatabas
 const WsMembersListRpc = Rpc.make(WS_METHODS.membersList, {
   payload: Schema.Struct({}),
   success: MembersSnapshot,
-  error: Schema.Union([MemberError, EnvironmentAuthorizationError]),
+  error: Schema.Union([MemberError, OrganizationError, EnvironmentAuthorizationError]),
 });
 
 const WsMembersMeRpc = Rpc.make(WS_METHODS.membersMe, {
@@ -1137,11 +1147,29 @@ const WsMembersRemoveRpc = Rpc.make(WS_METHODS.membersRemove, {
   error: Schema.Union([MemberError, EnvironmentAuthorizationError]),
 });
 
-/** Every member, removed ones included, again whenever one changes. */
+const WsMembersUpdateMeRpc = Rpc.make(WS_METHODS.membersUpdateMe, {
+  payload: MembersUpdateMeInput,
+  success: Member,
+  error: Schema.Union([MemberError, EnvironmentAuthorizationError]),
+});
+
+const WsOrganizationCreateRpc = Rpc.make(WS_METHODS.organizationCreate, {
+  payload: OrganizationCreateInput,
+  success: Organization,
+  error: Schema.Union([OrganizationError, EnvironmentAuthorizationError]),
+});
+
+const WsOrganizationUpdateRpc = Rpc.make(WS_METHODS.organizationUpdate, {
+  payload: OrganizationUpdateInput,
+  success: Organization,
+  error: Schema.Union([OrganizationError, EnvironmentAuthorizationError]),
+});
+
+/** The organization and every member, removed ones included, again whenever one changes. */
 const WsSubscribeMembersRpc = Rpc.make(WS_METHODS.subscribeMembers, {
   payload: Schema.Struct({}),
   success: MembersSnapshot,
-  error: Schema.Union([MemberError, EnvironmentAuthorizationError]),
+  error: Schema.Union([MemberError, OrganizationError, EnvironmentAuthorizationError]),
   stream: true,
 });
 
@@ -2814,6 +2842,9 @@ export const WsRpcGroup = RpcGroup.make(
   WsMembersInviteRpc,
   WsMembersUpdateRpc,
   WsMembersRemoveRpc,
+  WsMembersUpdateMeRpc,
+  WsOrganizationCreateRpc,
+  WsOrganizationUpdateRpc,
   WsPeerLinksNamesRpc,
   WsThreadHandoffOptionsRpc,
   WsThreadHandoffStartRpc,

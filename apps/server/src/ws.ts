@@ -3682,14 +3682,21 @@ export const layerWsRpc = (
         [WS_METHODS.peerLinksList]: (_input) =>
           peerLinks.list.pipe(Effect.map((links) => ({ links }))),
         [WS_METHODS.membersList]: (_input) =>
-          members.list.pipe(Effect.map((list) => ({ members: list, me: currentSession.memberId }))),
+          Effect.all({ organization: members.organization, members: members.list }).pipe(
+            Effect.map((snapshot) => ({ ...snapshot, me: currentSession.memberId })),
+          ),
         [WS_METHODS.membersMe]: (_input) => members.get(currentSession.memberId),
         [WS_METHODS.membersInvite]: (input) => members.invite(input, currentSession.scopes),
         [WS_METHODS.membersUpdate]: (input) => members.update(input),
         [WS_METHODS.membersRemove]: ({ memberId }) => members.remove(memberId),
+        [WS_METHODS.membersUpdateMe]: ({ displayName }) =>
+          members.updateMe(currentSession.memberId, displayName),
+        [WS_METHODS.organizationCreate]: (input) =>
+          members.createOrganization(input, currentSession.memberId),
+        [WS_METHODS.organizationUpdate]: (input) => members.updateOrganization(input),
         [WS_METHODS.subscribeMembers]: (_input) =>
           members.snapshots.pipe(
-            Stream.map((list) => ({ members: list, me: currentSession.memberId })),
+            Stream.map((snapshot) => ({ ...snapshot, me: currentSession.memberId })),
           ),
         [WS_METHODS.peerLinksNames]: (_input) =>
           peerLinks.names.pipe(Effect.map((links) => ({ links }))),
@@ -4169,6 +4176,7 @@ export const layerWsRpc = (
               input.resource._tag === "attachment" ||
               input.resource._tag === "native-app-icon" ||
               input.resource._tag === "environment-theme-background" ||
+              input.resource._tag === "organization-logo" ||
               input.resource._tag === "tool-output-image" ||
               input.resource._tag === SOURCE_CONTROL_MEDIA_ASSET ||
               // A network path is served only from the thread's project, looked up below.
