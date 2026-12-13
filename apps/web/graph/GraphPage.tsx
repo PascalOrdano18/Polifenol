@@ -1,4 +1,6 @@
 import { EnvironmentId, resolveEnvironmentMachineKind } from "@t3tools/contracts";
+import { useNavigate } from "@tanstack/react-router";
+import { useGT } from "gt-react";
 import {
   Activity,
   Bot,
@@ -6,12 +8,11 @@ import {
   ChevronDown,
   Cloud,
   Hand,
-  Layers,
   MessagesSquare,
-  Monitor,
   Network,
   Plus,
   Search,
+  Settings,
   SlidersHorizontal,
   TriangleAlert,
   Unplug,
@@ -21,7 +22,12 @@ import { useEffect, useState, type ReactNode } from "react";
 
 import { openCommandPalette } from "../src/commandPaletteBus";
 import { useNavigateToMainApp } from "../src/components/sidebar/mainAppLocation";
+import { Button } from "../src/components/ui/button";
+import { SharedTooltipTrigger } from "../src/components/ui/shared-tooltip";
 import { isElectron } from "../src/env";
+import { useMediaQuery } from "../src/hooks/useMediaQuery";
+import { isMacPlatform } from "../src/lib/utils";
+import { liveUrl } from "../src/polifenolSession";
 import { useServerConfigs } from "../src/state/entities";
 import { useEnvironmentSettings } from "../src/hooks/useSettings";
 import { useEnvironments, usePrimaryEnvironmentId } from "../src/state/environments";
@@ -33,9 +39,10 @@ import { agentNode, type Node, nodeAt, personName, type Selection, waitingOn } f
 import { ConnectCloud } from "./ConnectCloud";
 import { ConnectVercel } from "./ConnectVercel";
 import { EntryForm, type FormTarget, nounOf } from "./Form";
-import { Avatar, IntegrationIcon } from "./Identity";
+import { Avatar, Identity, IntegrationIcon } from "./Identity";
 import { Directory, type DirectoryMode, Inspector, Panel } from "./Inspector";
 import { FactoryMap, type Filters, flowKinds } from "./Map";
+import { OrchestratorChat } from "./OrchestratorChat";
 
 const views = { Graph: Network, Agents: Bot, Flows: Activity };
 const defaults: Filters = { mine: false, kind: null, service: null, labels: true };
@@ -70,6 +77,26 @@ function Brand() {
       <span className="hidden sm:block">Polifenol</span>
     </span>
   );
+}
+
+function SettingsButton({ showLabel = false }: { showLabel?: boolean }) {
+  const navigate = useNavigate();
+  const gt = useGT();
+  const label = gt`Settings`;
+  const button = (
+    <Button
+      type="button"
+      variant="ghost-muted"
+      size={showLabel ? "sm" : "icon-sm"}
+      className="text-muted hover:bg-hover hover:text-ink"
+      aria-label={label}
+      onClick={() => void navigate({ to: "/settings" })}
+    >
+      <Settings size={16} />
+      {showLabel && label}
+    </Button>
+  );
+  return showLabel ? button : <SharedTooltipTrigger render={button} label={label} side="bottom" />;
 }
 
 type Page = {
@@ -111,9 +138,13 @@ function Graph({
 }) {
   const { graph, problems, directory: folder, canEdit, members, viewer, quickSave } = useFactory();
   const openChats = useNavigateToMainApp();
+  const gt = useGT();
   const [history, setHistory] = useState<Page[]>([]);
   const page = history.at(-1) ?? home;
   const { directory, selected, expanded, form } = page;
+  const docked = useMediaQuery("lg");
+  const [chatOpen, setChatOpen] = useState<boolean | null>(null);
+  const showingChat = history.length === 0 && (chatOpen ?? docked);
   const [scopeKey, setScope] = useState<string | null>(null);
   const opened = nodeAt(graph, scopeKey);
   const scope = opened !== null && opened.inside.length > 0 ? opened : null;
@@ -173,6 +204,7 @@ function Graph({
       if ((event.target as Element).closest?.("[role=dialog]")) return;
       if (popup) setPopup(null);
       else if (history.length) back();
+      else if (showingChat && !docked) setChatOpen(false);
       else if (scope) enter(null);
     }
     window.addEventListener("keydown", keydown);
@@ -192,18 +224,18 @@ function Graph({
     >
       <header
         data-platform={
-          isElectron ? (navigator.platform.startsWith("Mac") ? "mac" : "desktop") : undefined
+          isElectron ? (isMacPlatform(navigator.platform) ? "mac" : "desktop") : undefined
         }
-        className="relative z-30 flex h-[56px] shrink-0 items-center justify-between border-b border-line bg-panel px-4 sm:px-6"
+        className="@container relative z-30 flex h-[56px] shrink-0 items-center justify-between border-b border-line bg-panel px-4 sm:px-6 data-platform:h-(--workspace-topbar-height) data-[platform=mac]:pl-(--workspace-controls-left) wco:pr-(--workspace-native-controls-inset)"
       >
-        <div className="flex items-center gap-4">
+        <div className="flex min-w-0 items-center gap-4">
           <button onClick={() => enter(null)} aria-label="Polifenol home">
             <Brand />
           </button>
           <span className="hidden text-lg text-muted/40 lg:block">/</span>
-          <div data-menu className="relative hidden lg:block">
+          <div data-menu className="relative hidden min-w-0 lg:block">
             <button
-              className="flex max-w-52 items-center gap-2 font-medium text-ink"
+              className="flex w-full max-w-52 items-center gap-2 font-medium text-ink"
               aria-expanded={popup === "scope"}
               onClick={() => setPopup(popup === "scope" ? null : "scope")}
             >
@@ -220,17 +252,16 @@ function Graph({
                   .filter((node) => node.inside.length > 0)
                   .map((node) => (
                     <button className="row" key={node.key} onClick={() => enter(node)}>
-                      {node.kind === "place" ? (
-                        <Monitor size={15} className="shrink-0" />
-                      ) : (
-                        <Layers size={15} className="shrink-0" />
-                      )}
+                      <Identity node={node} size={26} tile />
                       <span className="truncate">{node.name}</span>
                     </button>
                   ))}
                 <button className="row" onClick={() => show("People and places")}>
                   <Users size={15} /> People and places
                 </button>
+                <a className="row" href={liveUrl}>
+                  <Activity size={15} /> {gt`T3 Live`}
+                </a>
                 {servers.length > 1 && (
                   <>
                     <h3>Server</h3>
@@ -246,7 +277,7 @@ function Graph({
             )}
           </div>
         </div>
-        <nav className="flex h-full gap-0.5 sm:gap-2 xl:gap-5">
+        <nav className="flex h-full shrink-0 gap-0.5 sm:gap-2 xl:gap-5 @max-[280px]:[&_button]:px-0.5">
           {Object.entries(views).map(([name, Icon]) => (
             <button
               key={name}
@@ -258,7 +289,7 @@ function Graph({
               }
             >
               <Icon size={16} />
-              <span className="hidden min-[720px]:block">{name}</span>
+              <span className="hidden @[672px]:block">{name}</span>
             </button>
           ))}
           <button
@@ -268,10 +299,10 @@ function Graph({
             onClick={() => (onConnections ? back() : push({ service: "" }))}
           >
             <Unplug size={16} />
-            <span className="hidden min-[720px]:block">Connections</span>
+            <span className="hidden @[672px]:block">Connections</span>
           </button>
         </nav>
-        <div className="flex items-center gap-2 md:gap-4">
+        <div className="flex shrink-0 items-center gap-2 md:gap-4 @max-[280px]:gap-0">
           <button
             className="tool text-muted hover:text-ink"
             aria-label="Search agents and flows"
@@ -287,6 +318,7 @@ function Graph({
             <MessagesSquare size={16} />
             <span className="hidden xl:block">Chats</span>
           </button>
+          <SettingsButton />
           {viewer && (
             <button
               aria-label={"You are " + personName(graph, viewer)}
@@ -319,7 +351,7 @@ function Graph({
       )}
       <main className="relative flex min-h-0 flex-1">
         <section
-          inert={expanded || onConnections}
+          inert={expanded || onConnections || (showingChat && !docked)}
           className="@container relative flex min-w-0 flex-1 flex-col"
           aria-label="Agent graph"
         >
@@ -509,6 +541,12 @@ function Graph({
             />
           )}
         </section>
+        <OrchestratorChat
+          visible={showingChat}
+          launcher={history.length === 0 && !showingChat}
+          setOpen={setChatOpen}
+          add={() => openForm({ kind: "agents", id: null, preset: { name: "Orchestrator" } })}
+        />
         {connectionsPage?.service !== undefined && (
           <div hidden={!onConnections} className="absolute inset-0 z-10">
             <Connections
@@ -586,9 +624,12 @@ function Message({ children }: { children: ReactNode }) {
     <div className="factory-graph grid h-dvh w-full place-items-center bg-canvas p-6 text-ink">
       <div className="max-w-sm text-center leading-6">
         {children}
-        <button className="chip mx-auto mt-4" onClick={() => void openChats()}>
-          <MessagesSquare size={14} /> Open chats
-        </button>
+        <div className="mt-4 flex flex-wrap justify-center gap-2">
+          <button className="chip" onClick={() => void openChats()}>
+            <MessagesSquare size={14} /> Open chats
+          </button>
+          <SettingsButton showLabel />
+        </div>
       </div>
     </div>
   );

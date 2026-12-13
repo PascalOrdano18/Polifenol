@@ -195,7 +195,7 @@ export function PolifenolLive() {
       <div className="sticky top-0 z-10 flex flex-wrap items-center gap-3 bg-background px-4 py-3">
         <Button variant="ghost" size="sm" render={<a href={graphUrl} />}>
           <ArrowLeft size={14} />
-          {gt`Demo`}
+          {gt`Agent graph`}
         </Button>
         <h2 className="mr-auto text-sm font-semibold">
           {gt`T3 Live`} · {sessions.length}
