@@ -190,6 +190,7 @@ import * as SlackApp from "./integrations/SlackApp.ts";
 import * as VercelApp from "./integrations/VercelApp.ts";
 import * as ScheduledTasks from "./scheduledTasks/ScheduledTaskService.ts";
 import * as Workflows from "./workflows/Workflows.ts";
+import * as AgentFeed from "./agents/AgentFeed.ts";
 import * as Factory from "./factory/Factory.ts";
 import * as WorkflowRuntime from "./workflows/WorkflowRuntime.ts";
 import * as SecretRequests from "./secrets/SecretRequests.ts";
@@ -1697,6 +1698,7 @@ const layerUnusedConfigRpcServices = Layer.mergeAll(
   Workflows.layerDisabled,
   Layer.mock(WorkflowRuntime.WorkflowDefinitions)({}),
   Layer.mock(Factory.Factory)({}),
+  Layer.mock(AgentFeed.AgentFeed)({}),
   Layer.mock(SecretRequests.SecretRequests)({}),
   Layer.mock(FeedbackStore.FeedbackStore)({}),
   Layer.mock(SecretResolver.SecretResolver)({}),

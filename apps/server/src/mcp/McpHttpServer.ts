@@ -87,7 +87,10 @@ import * as EnvironmentHandlers from "./toolkits/environment/handlers.ts";
 import * as EmailApp from "../integrations/EmailApp.ts";
 import * as SlackApp from "../integrations/SlackApp.ts";
 import * as VercelApp from "../integrations/VercelApp.ts";
+import * as AgentDefinitions from "../agents/AgentDefinitions.ts";
 import { EmailToolkit } from "./toolkits/email/tools.ts";
+import { FeedToolkit } from "./toolkits/feed/tools.ts";
+import * as FeedHandlers from "./toolkits/feed/handlers.ts";
 import * as EmailHandlers from "./toolkits/email/handlers.ts";
 import { VercelToolkit } from "./toolkits/vercel/tools.ts";
 import * as VercelHandlers from "./toolkits/vercel/handlers.ts";
@@ -355,6 +358,7 @@ const makeMcpAuthMiddleware = Effect.gen(function* () {
   const slackApp = yield* Effect.serviceOption(SlackApp.SlackApp);
   const vercelApp = yield* Effect.serviceOption(VercelApp.VercelApp);
   const emailApp = yield* Effect.serviceOption(EmailApp.EmailApp);
+  const agentDefinitions = yield* Effect.serviceOption(AgentDefinitions.AgentDefinitions);
   const projections = yield* Effect.serviceOption(ProjectionStore.ProjectionStoreV2);
   const sessions = yield* Effect.serviceOption(SessionStore.SessionStore);
   // Auth runs once per request, so a response that streams on ends when the outside client's
@@ -456,6 +460,11 @@ const makeMcpAuthMiddleware = Effect.gen(function* () {
       slack: Option.isSome(slackApp) && (yield* slackApp.value.connected),
       vercel: Option.isSome(vercelApp) && (yield* vercelApp.value.connected),
       email: Option.isSome(emailApp) && (yield* emailApp.value.connected),
+      feed:
+        Option.isSome(agentDefinitions) &&
+        (yield* agentDefinitions.value.list).agents.some(
+          (agent) => agent.feed?.post === true || agent.feed?.ask === true,
+        ),
       origin,
       ...(forge === undefined ? {} : { forge }),
       ...(toolExposure === undefined ? {} : { toolExposure }),
@@ -1614,6 +1623,7 @@ const layerThemeToolkit = toolkitRegistration(ThemeToolkit, ThemeHandlers.layer)
 const layerSlackToolkit = toolkitRegistration(SlackToolkit, SlackHandlers.layer);
 const layerVercelToolkit = toolkitRegistration(VercelToolkit, VercelHandlers.layer);
 const layerEmailToolkit = toolkitRegistration(EmailToolkit, EmailHandlers.layer);
+const layerFeedToolkit = toolkitRegistration(FeedToolkit, FeedHandlers.layer);
 
 export const layerProjectRegistration = toolkitRegistration(ProjectToolkit, ProjectHandlers.layer);
 
@@ -1705,6 +1715,7 @@ export const layerTools = Layer.mergeAll(
   layerSlackToolkit,
   layerVercelToolkit,
   layerEmailToolkit,
+  layerFeedToolkit,
 );
 
 const enabledWhenFallbackClient = {

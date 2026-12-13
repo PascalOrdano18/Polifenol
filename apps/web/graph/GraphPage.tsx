@@ -10,6 +10,7 @@ import {
   Hand,
   MessagesSquare,
   Network,
+  Newspaper,
   Plus,
   Search,
   Settings,
@@ -38,13 +39,14 @@ import { FactoryProvider, useFactory } from "./context";
 import { agentNode, type Node, nodeAt, personName, type Selection, waitingOn } from "./factory";
 import { ConnectCloud } from "./ConnectCloud";
 import { ConnectVercel } from "./ConnectVercel";
+import { Feed, useFeed } from "./Feed";
 import { EntryForm, type FormTarget, nounOf } from "./Form";
 import { Avatar, Identity, IntegrationIcon } from "./Identity";
 import { Directory, type DirectoryMode, Inspector, Panel } from "./Inspector";
 import { FactoryMap, type Filters, flowKinds } from "./Map";
 import { OrchestratorChat } from "./OrchestratorChat";
 
-const views = { Graph: Network, Agents: Bot, Flows: Activity };
+const views = { Graph: Network, Feed: Newspaper, Agents: Bot, Flows: Activity };
 const defaults: Filters = { mine: false, kind: null, service: null, labels: true };
 const addable: FormTarget[] = [
   { kind: "agents", id: null },
@@ -107,6 +109,8 @@ type Page = {
   form: FormTarget | null;
   /** Whether the panel that connects this computer to a server is open. */
   cloud: boolean;
+  /** The feed, in place of the map. */
+  feed: boolean;
   tab: string;
   query: string;
   expanded: boolean;
@@ -116,6 +120,7 @@ const home: Page = {
   selected: null,
   form: null,
   cloud: false,
+  feed: false,
   tab: "Chats",
   query: "",
   expanded: false,
@@ -152,6 +157,7 @@ function Graph({
   const [popup, setPopup] = useState<"filters" | "scope" | "add" | null>(null);
   const [reset, setReset] = useState(0);
   const count = graph.nodes.flatMap((node) => waitingOn(node, viewer)).length;
+  const feed = useFeed();
 
   const push = (change: Partial<Page>) => {
     setHistory((current) => [...current, { ...home, ...change }]);
@@ -283,13 +289,24 @@ function Graph({
               key={name}
               className="tab"
               aria-label={name}
-              aria-pressed={!onConnections && (directory ?? "Graph") === name}
-              onClick={() =>
-                name === "Graph" ? enter(null) : show(name === "Agents" ? "Agents" : "Flows")
+              aria-pressed={
+                !onConnections &&
+                (name === "Feed" ? page.feed : !page.feed && (directory ?? "Graph") === name)
               }
+              onClick={() => {
+                if (name === "Graph") enter(null);
+                else if (name !== "Feed") show(name === "Agents" ? "Agents" : "Flows");
+                else if (page.feed) back();
+                else push({ feed: true });
+              }}
             >
               <Icon size={16} />
               <span className="hidden @[672px]:block">{name}</span>
+              {name === "Feed" && feed.needsReader > 0 && (
+                <span className="rounded-full bg-notice px-1.5 text-[11px] leading-[18px] font-semibold tabular-nums text-warning">
+                  {feed.needsReader}
+                </span>
+              )}
             </button>
           ))}
           <button
@@ -351,7 +368,7 @@ function Graph({
       )}
       <main className="relative flex min-h-0 flex-1">
         <section
-          inert={expanded || onConnections || (showingChat && !docked)}
+          inert={expanded || onConnections || page.feed || (showingChat && !docked)}
           className="@container relative flex min-w-0 flex-1 flex-col"
           aria-label="Agent graph"
         >
@@ -547,6 +564,7 @@ function Graph({
           setOpen={setChatOpen}
           add={() => openForm({ kind: "agents", id: null, preset: { name: "Orchestrator" } })}
         />
+        {page.feed && <Feed feed={feed} />}
         {connectionsPage?.service !== undefined && (
           <div hidden={!onConnections} className="absolute inset-0 z-10">
             <Connections

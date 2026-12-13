@@ -76,6 +76,10 @@ export const AgentEmailAccess = Schema.Struct({
 });
 export type AgentEmailAccess = typeof AgentEmailAccess.Type;
 
+/** Posting updates and asking people for decisions are granted separately. */
+export const AgentFeedAccess = Schema.Struct({ post: Schema.Boolean, ask: Schema.Boolean });
+export type AgentFeedAccess = typeof AgentFeedAccess.Type;
+
 /**
  * One agent: the tasks that start it, and what it may do in each connected service. A thread
  * started by one of its tasks runs with exactly this access; any other thread is nobody's agent.
@@ -105,6 +109,8 @@ export const AgentDefinition = Schema.Struct({
   vercel: Schema.optionalKey(Schema.Array(AgentVercelProject).check(Schema.isMaxLength(100))),
   /** Its mailbox. Absent or null reads as no email. */
   email: Schema.optionalKey(Schema.NullOr(AgentEmailAccess)),
+  /** What it may put in the team's feed. Absent reads as nothing. */
+  feed: Schema.optionalKey(AgentFeedAccess),
 });
 export type AgentDefinition = typeof AgentDefinition.Type;
 
