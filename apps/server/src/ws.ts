@@ -48,6 +48,12 @@ import {
   AuthOrchestrationOperateScope,
   AuthTerminalOperateScope,
   AuthProvidersManageScope,
+  type MemberId,
+  OWNER_MEMBER_ID,
+  type ProviderInstanceId,
+  type ProviderInstanceMutation,
+  providerInstanceOwner,
+  type ServerSettingsPatch,
   type AuthEnvironmentScope,
   ProviderDriverKind,
   type ScheduledTaskListResult,
@@ -229,6 +235,7 @@ import * as ProviderRegistry from "./provider/ProviderRegistry.ts";
 import * as SecretCheck from "./secrets/SecretCheck.ts";
 import * as AcpRegistrySessions from "./provider/AcpRegistrySessions.ts";
 import * as ProviderInstanceRegistry from "./provider/ProviderInstanceRegistry.ts";
+import * as ProviderInstanceOwnership from "./provider/ProviderInstanceOwnership.ts";
 import * as AcpRegistrySupport from "@t3tools/provider-acp-registry/server/AcpRegistrySupport";
 import * as AcpRegistryRuntimeCoordinator from "@t3tools/provider-acp-registry/server/AcpRegistryRuntimeCoordinator";
 import * as ProviderMaintenanceRunner from "./provider/providerMaintenanceRunner.ts";
@@ -2165,6 +2172,38 @@ export const layerWsRpc = (
       const databaseStorage = yield* DatabaseStorage.DatabaseStorage;
       const serverSettings = yield* ServerSettings.ServerSettingsService;
       const hostEnvironment = yield* HostProcess.Environment;
+      const hostPath = yield* Path.Path;
+      const hostFileSystem = yield* FileSystem.FileSystem;
+      const providerInstanceActor: ProviderInstanceOwnership.ProviderInstanceActor = {
+        memberId: currentSession.memberId,
+        managesProviders: canManageProviders,
+        signInHome: (owner, instanceId) =>
+          hostPath.join(config.stateDir, "members", owner, instanceId),
+      };
+      // The owner and sign-in directory come from this session; Codex needs the directory to exist.
+      const updateProviderInstance = Effect.fnUntraced(function* (
+        mutation: ProviderInstanceMutation,
+        patch: ServerSettingsPatch,
+      ) {
+        const home = ProviderInstanceOwnership.ownSignInHome(
+          ProviderInstanceOwnership.withProviderInstanceOwner(
+            yield* serverSettings.getSettings,
+            mutation,
+            providerInstanceActor,
+          ),
+          providerInstanceActor,
+        );
+        if (home !== undefined) {
+          yield* hostFileSystem.makeDirectory(home, { recursive: true, mode: 0o700 }).pipe(
+            Effect.catchCause((cause) =>
+              Effect.logWarning("Failed to create a member's provider sign-in directory", {
+                cause,
+              }),
+            ),
+          );
+        }
+        return yield* serverSettings.updateProviderInstance(mutation, patch, providerInstanceActor);
+      });
       const secretResolver = yield* SecretResolver.SecretResolver;
       const peerLinks = yield* PeerLinks.PeerLinks;
       const peerLinkRequests = yield* PeerLinkRequests.PeerLinkRequests;
@@ -2748,6 +2787,7 @@ export const layerWsRpc = (
                         {
                           managesProviders:
                             currentSession.scopes.includes(AuthProvidersManageScope),
+                          memberId: currentSession.memberId,
                         },
                       )
                   ).pipe(Effect.provide(intakeContext)),
@@ -3760,7 +3800,7 @@ export const layerWsRpc = (
             const nextPatch = { ...patch, ...(deviceHosts ? { deviceHosts } : {}) };
             const settings = yield* providerInstanceMutation === undefined
               ? serverSettings.updateSettings(nextPatch)
-              : serverSettings.updateProviderInstance(providerInstanceMutation, nextPatch);
+              : updateProviderInstance(providerInstanceMutation, nextPatch);
             const redacted = ServerSettings.redactServerSettingsForClient(settings, settingsClient);
             return sparseResult === true &&
               settingsDefaultsDigest === SERVER_SETTINGS_DEFAULTS_DIGEST
@@ -4800,6 +4840,21 @@ export const layer = Layer.unwrap(
     const peerClientPairing = yield* PeerClientPairing.PeerClientPairing;
     const threadHandoff = yield* ThreadHandoff.ThreadHandoff;
     const sql = yield* SqlClient.SqlClient;
+    const serverSettings = yield* ServerSettings.ServerSettingsService;
+    const providerInstances = yield* ProviderInstanceRegistry.ProviderInstanceRegistry;
+    // A built-in default not saved in settings still runs on the owner's sign-in.
+    const ownerOfProviderInstance = (instanceId: ProviderInstanceId) =>
+      serverSettings.getSettings.pipe(
+        Effect.flatMap((settings) => {
+          const saved = settings.providerInstances[instanceId];
+          return saved !== undefined
+            ? Effect.succeed<MemberId | undefined>(providerInstanceOwner(saved))
+            : Effect.map(providerInstances.getInstance(instanceId), (live) =>
+                live === undefined ? undefined : OWNER_MEMBER_ID,
+              );
+        }),
+        Effect.orElseSucceed(() => OWNER_MEMBER_ID),
+      );
     return HttpRouter.add(
       "GET",
       "/ws",
@@ -4849,21 +4904,25 @@ export const layer = Layer.unwrap(
             Effect.provideService(RpcServer.Protocol, withOutputWindow(protocol, { ackWindow })),
             Effect.provide(
               Layer.merge(
-                RpcAuthorization.layer(session.scopes, (method, payload) => {
-                  // Anonymous product signal: the feature and its enum variant,
-                  // credited to the connecting client's surface only.
-                  const usage = featureUsage(method, payload);
-                  return usage === undefined
-                    ? Effect.void
-                    : analytics
-                        .record("feature.used", {
-                          ...usage,
-                          ...(clientAnalyticsProps.surface === undefined
-                            ? {}
-                            : { surface: clientAnalyticsProps.surface }),
-                        })
-                        .pipe(Effect.ignore);
-                }),
+                RpcAuthorization.layer(
+                  session.scopes,
+                  (method, payload) => {
+                    // Anonymous product signal: the feature and its enum variant,
+                    // credited to the connecting client's surface only.
+                    const usage = featureUsage(method, payload);
+                    return usage === undefined
+                      ? Effect.void
+                      : analytics
+                          .record("feature.used", {
+                            ...usage,
+                            ...(clientAnalyticsProps.surface === undefined
+                              ? {}
+                              : { surface: clientAnalyticsProps.surface }),
+                          })
+                          .pipe(Effect.ignore);
+                  },
+                  { memberId: session.memberId, ownerOf: ownerOfProviderInstance },
+                ),
                 rpcInstrumentationLayer,
               ),
             ),

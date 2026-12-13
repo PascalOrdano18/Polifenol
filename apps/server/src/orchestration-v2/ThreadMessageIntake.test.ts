@@ -8,7 +8,12 @@ import {
   ChatAttachmentId,
   CommandId,
   GuestMessageId,
+  MemberId,
   MessageId,
+  OWNER_MEMBER_ID,
+  ProjectId,
+  ProviderDriverKind,
+  ProviderInstanceId,
   RunId,
   RuntimeRequestId,
   ThreadId,
@@ -30,8 +35,10 @@ import { OrchestratorDispatchError } from "./Orchestrator.ts";
 import * as ThreadManagementService from "./ThreadManagementService.ts";
 import * as ThreadMessageIntake from "./ThreadMessageIntake.ts";
 
-const dispatchCommand = (command: OrchestrationV2Command, sender = { managesProviders: true }) =>
-  ThreadMessageIntake.dispatchCommand(command, sender);
+const dispatchCommand = (
+  command: OrchestrationV2Command,
+  sender = { managesProviders: true, memberId: OWNER_MEMBER_ID },
+) => ThreadMessageIntake.dispatchCommand(command, sender);
 
 const layerIntakeTest = ServerConfig.layerTest(process.cwd(), {
   prefix: "t3-question-intake-",
@@ -215,7 +222,7 @@ it.effect("a queued /logout edit without provider management must keep an attach
           runId: RunId.make(run),
           text: " /LOGOUT ",
         },
-        { managesProviders },
+        { managesProviders, memberId: OWNER_MEMBER_ID },
       ).pipe(
         Effect.provide(
           Layer.mock(ThreadManagementService.ThreadManagementService)({
@@ -255,3 +262,90 @@ it.effect("a queued /logout edit without provider management must keep an attach
     expect(captured[2]).not.toHaveProperty("attachments");
   }).pipe(Effect.provide(layerIntakeTest)),
 );
+
+it.effect("runs new work only on the sender's own instances, and a thread on its own", () => {
+  const ana = MemberId.make("ana");
+  const beto = MemberId.make("beto");
+  const anaClaude = ProviderInstanceId.make("claude_ana");
+  const betoClaude = ProviderInstanceId.make("claude_beto");
+  const anaThread = ThreadId.make("thread-ana");
+  const selection = (instanceId: ProviderInstanceId) => ({ instanceId, model: "claude-sonnet" });
+  const captured: OrchestrationV2ServerCommand[] = [];
+  const asBeto = (command: OrchestrationV2Command) =>
+    dispatchCommand(command, { managesProviders: true, memberId: beto }).pipe(
+      Effect.provide(
+        Layer.mock(ThreadManagementService.ThreadManagementService)({
+          dispatch: layerFailingDispatchHandler(captured),
+          hasReceipt: () => Effect.succeed(false),
+          getThreadRecords: () =>
+            Effect.succeed({ thread: { modelSelection: selection(anaClaude) } } as never),
+        }),
+      ),
+      Effect.flip,
+    );
+  const message = (id: string, instanceId?: ProviderInstanceId) =>
+    ({
+      type: "message.dispatch",
+      commandId: CommandId.make(id),
+      threadId: anaThread,
+      messageId: MessageId.make(id),
+      text: "hola",
+      attachments: [],
+      dispatchMode: { type: "queue_after_active" },
+      createdBy: "user",
+      creationSource: "web",
+      ...(instanceId === undefined ? {} : { modelSelection: selection(instanceId) }),
+    }) as const;
+  return Effect.gen(function* () {
+    // Even an admin may not start a thread on another member's account.
+    expect(
+      yield* asBeto({
+        type: "thread.create",
+        commandId: CommandId.make("create-on-ana"),
+        threadId: ThreadId.make("thread-beto"),
+        projectId: ProjectId.make("project"),
+        title: "Beto",
+        modelSelection: selection(anaClaude),
+        runtimeMode: "full-access",
+        interactionMode: "default",
+        branch: null,
+        worktreePath: null,
+        createdBy: "user",
+        creationSource: "web",
+      }),
+    ).toMatchObject({ _tag: "EnvironmentAuthorizationError" });
+    expect(
+      yield* asBeto({
+        type: "thread.model-selection.set",
+        commandId: CommandId.make("switch-to-default"),
+        threadId: anaThread,
+        modelSelection: selection(ProviderInstanceId.make("claudeAgent")),
+      }),
+    ).toMatchObject({ _tag: "EnvironmentAuthorizationError" });
+    expect(captured).toEqual([]);
+
+    // Writing in Ana's thread keeps running on Ana's instance, named or not.
+    yield* asBeto(message("on-thread-instance", anaClaude));
+    yield* asBeto(message("no-selection"));
+    yield* asBeto(message("on-own-instance", betoClaude));
+    expect(
+      captured.map((command) =>
+        command.type === "message.dispatch" ? command.modelSelection?.instanceId : command.type,
+      ),
+    ).toEqual([anaClaude, undefined, betoClaude]);
+  }).pipe(
+    Effect.provide(
+      ServerConfig.layerTest(process.cwd(), { prefix: "t3-intake-owner-" }).pipe(
+        Layer.provideMerge(DocumentText.layer.pipe(Layer.provideMerge(NodeServices.layer))),
+        Layer.provideMerge(
+          ServerSettings.layerTest({
+            providerInstances: {
+              [anaClaude]: { driver: ProviderDriverKind.make("claudeAgent"), ownerMemberId: ana },
+              [betoClaude]: { driver: ProviderDriverKind.make("claudeAgent"), ownerMemberId: beto },
+            },
+          }),
+        ),
+      ),
+    ),
+  );
+});

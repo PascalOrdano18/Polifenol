@@ -5,7 +5,12 @@ import {
   AuthProvidersManageScope,
   AuthSettingsWriteScope,
   AuthAccessWriteScope,
+  AuthStandardClientScopes,
   DEFAULT_SERVER_SETTINGS,
+  MemberId,
+  OWNER_MEMBER_ID,
+  type ProviderInstanceMutation,
+  scopesForMemberRole,
   EnvironmentId,
   ProviderDriverKind,
   ProviderInstanceId,
@@ -924,3 +929,138 @@ it.effect("requires provider management to send /logout through chat", () =>
     ]);
   }).pipe(Effect.scoped),
 );
+
+describe("provider instances on a member's own account", () => {
+  const tested = [WS_METHODS.serverUpdateSettings, WS_METHODS.providerAuthStart] as const;
+  const group = WsRpcGroup.omit(
+    ...[...WsRpcGroup.requests.keys()].filter(
+      (tag): tag is Exclude<keyof typeof RPC_REQUIRED_SCOPES, (typeof tested)[number]> =>
+        !(tested as ReadonlyArray<string>).includes(tag),
+    ),
+  );
+  const ana = MemberId.make("ana");
+  const owners = new Map([
+    [ProviderInstanceId.make("claude_ana"), ana],
+    [ProviderInstanceId.make("claude_beto"), MemberId.make("beto")],
+    // A built-in default runs even when settings do not save it.
+    [ProviderInstanceId.make("claudeAgent"), OWNER_MEMBER_ID],
+  ]);
+  const claude = { driver: ProviderDriverKind.make("claudeAgent") };
+  const makeClient = (scopes: Parameters<typeof RpcAuthorization.layer>[0]) => {
+    const handled: Array<string> = [];
+    return RpcTest.makeClient(group).pipe(
+      Effect.provide(
+        Layer.mergeAll(
+          group.toLayerHandler(WS_METHODS.serverUpdateSettings, ({ providerInstanceMutation }) =>
+            Effect.sync(() => {
+              handled.push(
+                `${providerInstanceMutation?.operation}:${providerInstanceMutation?.instanceId}`,
+              );
+              return DEFAULT_SERVER_SETTINGS;
+            }),
+          ),
+          group.toLayerHandler(WS_METHODS.providerAuthStart, ({ instanceId }) =>
+            Effect.sync(() => {
+              handled.push(`sign-in:${instanceId}`);
+              return {
+                instanceId,
+                phase: "starting" as const,
+                flowId: null,
+                authorizationUrl: null,
+                expiresAt: null,
+                message: null,
+              };
+            }),
+          ),
+          RpcAuthorization.layer(scopes, undefined, {
+            memberId: ana,
+            ownerOf: (instanceId) => Effect.succeed(owners.get(instanceId)),
+          }),
+        ),
+      ),
+      Effect.map((client) => ({ client, handled })),
+    );
+  };
+  const mutate = (
+    client: Effect.Success<ReturnType<typeof makeClient>>["client"],
+    providerInstanceMutation: ProviderInstanceMutation,
+  ) => client[WS_METHODS.serverUpdateSettings]({ patch: {}, providerInstanceMutation });
+
+  it.effect("lets a member create and sign in their own instance but not touch anyone else's", () =>
+    Effect.gen(function* () {
+      const { client, handled } = yield* makeClient(
+        scopesForMemberRole("member", AuthStandardClientScopes),
+      );
+      const id = ProviderInstanceId.make;
+      yield* mutate(client, {
+        operation: "create",
+        instanceId: id("claude_new"),
+        instance: claude,
+      });
+      yield* mutate(client, {
+        operation: "upsert",
+        instanceId: id("claude_ana"),
+        instance: claude,
+      });
+      yield* client[WS_METHODS.providerAuthStart]({ instanceId: id("claude_ana") });
+      yield* mutate(client, { operation: "remove", instanceId: id("claude_ana") });
+      const errors = yield* Effect.all([
+        Effect.flip(
+          mutate(client, { operation: "upsert", instanceId: id("claude_beto"), instance: claude }),
+        ),
+        Effect.flip(mutate(client, { operation: "remove", instanceId: id("claude_beto") })),
+        // Taking a free-looking default's id would move the owner's threads onto this account.
+        Effect.flip(
+          mutate(client, { operation: "create", instanceId: id("claudeAgent"), instance: claude }),
+        ),
+        Effect.flip(
+          mutate(client, { operation: "upsert", instanceId: id("claude_ghost"), instance: claude }),
+        ),
+        Effect.flip(client[WS_METHODS.providerAuthStart]({ instanceId: id("claude_beto") })),
+        Effect.flip(client[WS_METHODS.providerAuthStart]({ instanceId: id("claudeAgent") })),
+        // A reference reads a secret from the server's store, which stays with admins.
+        Effect.flip(
+          mutate(client, {
+            operation: "upsert",
+            instanceId: id("claude_ana"),
+            instance: {
+              ...claude,
+              environment: [
+                {
+                  name: "ANTHROPIC_API_KEY",
+                  sensitive: true,
+                  value: { provider: SecretProviderId.make("personal"), reference: "op://x/y/z" },
+                },
+              ],
+            },
+          }),
+        ),
+      ]);
+      for (const error of errors) {
+        expect(error).toMatchObject({
+          requiredPermission: AuthProvidersManageScope,
+        });
+      }
+      expect(handled).toEqual([
+        "create:claude_new",
+        "upsert:claude_ana",
+        "sign-in:claude_ana",
+        "remove:claude_ana",
+      ]);
+    }),
+  );
+
+  it.effect("lets an admin manage every member's instances", () =>
+    Effect.gen(function* () {
+      const { client, handled } = yield* makeClient(AuthStandardClientScopes);
+      yield* mutate(client, {
+        operation: "remove",
+        instanceId: ProviderInstanceId.make("claude_beto"),
+      });
+      yield* client[WS_METHODS.providerAuthStart]({
+        instanceId: ProviderInstanceId.make("claude_beto"),
+      });
+      expect(handled).toEqual(["remove:claude_beto", "sign-in:claude_beto"]);
+    }),
+  );
+});
