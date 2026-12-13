@@ -8,6 +8,7 @@ import {
   Hand,
   Layers,
   Network,
+  Unplug,
   Sun,
   Moon,
   Search,
@@ -21,12 +22,14 @@ import {
   type Selection,
   eventKinds,
   factory,
+  nodeFor,
   pending,
   people,
   pullRequests,
   team,
 } from "./factory";
-import type { Access } from "./permissions";
+import { providerNames, type Access, type Provider, type PermissionId } from "./permissions";
+import { Connections } from "./Connections";
 import { FactoryMap, type Filters } from "./Map";
 import { IntegrationIcon } from "./Identity";
 import { PullRequestGlyph } from "../src/components/pullRequest/pullRequestIcons";
@@ -66,6 +69,7 @@ function Brand() {
 }
 
 type Page = {
+  service?: Provider;
   pull?: PullRequest;
   directory: "Agents" | "Events" | "Search" | "Open PRs" | null;
   selected: Selection | null;
@@ -104,6 +108,7 @@ function App() {
   const [history, setHistory] = useState<Page[]>([]);
   const page = history.at(-1) ?? home;
   const { directory, selected, expanded } = page;
+  const connectionsPage = history.findLast((entry) => entry.service);
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   const draftKey = viewer + "/" + (selected && "node" in selected ? selected.node.name : "");
   const [scope, setScope] = useState<Node | null>(null);
@@ -119,6 +124,13 @@ function App() {
   const layoutKey = scope?.name ?? "organization";
   const count = factory.flatMap((node) => pending(node, decisions, viewer)).length;
 
+  function changeAccess(agent: string, ids: PermissionId[]) {
+    setAccess((current) => ({ ...current, [agent]: ids }));
+  }
+  function openService(service: Provider) {
+    setHistory((current) => [...current, { ...home, service }]);
+    setPopup(null);
+  }
   function back() {
     setHistory((current) => current.slice(0, -1));
   }
@@ -156,7 +168,7 @@ function App() {
       }
       if (e.key === "Escape") {
         if (popup) setPopup(null);
-        else if (selected || directory) back();
+        else if (selected || directory || page.service) back();
         else enter(null);
       }
     }
@@ -209,19 +221,19 @@ function App() {
             )}
           </div>
         </div>
-        <nav className="flex h-full gap-1 xl:absolute xl:left-1/2 xl:-translate-x-1/2 sm:gap-3 lg:gap-6">
+        <nav className="flex h-full gap-0.5 sm:gap-2 xl:gap-5">
           {Object.entries(views).map(([name, Icon]) => (
             <button
               key={name}
               className="tab"
               aria-label={name}
-              aria-pressed={(directory ?? "Graph") === name}
+              aria-pressed={!page.service && (directory ?? "Graph") === name}
               onClick={() =>
                 name === "Graph" ? enter(null) : show(name === "Agents" ? "Agents" : "Events")
               }
             >
               <Icon size={16} />
-              <span className="hidden min-[560px]:block">{name}</span>
+              <span className="hidden min-[720px]:block">{name}</span>
             </button>
           ))}
           <button
@@ -235,6 +247,15 @@ function App() {
             <span className="hidden rounded-full bg-hover px-1.5 text-[11px] leading-[18px] min-[360px]:inline">
               {pullRequests.length}
             </span>
+          </button>
+          <button
+            className="tab"
+            aria-label="Connections"
+            aria-pressed={!!page.service}
+            onClick={() => (page.service ? back() : openService("GitHub"))}
+          >
+            <Unplug size={16} />
+            <span className="hidden min-[720px]:block">Connections</span>
           </button>
         </nav>
         <div className="flex items-center gap-2 md:gap-4">
@@ -302,7 +323,7 @@ function App() {
       </header>
       <main className="relative flex min-h-0 flex-1">
         <section
-          inert={expanded}
+          inert={expanded || !!page.service}
           className="@container relative flex min-w-0 flex-1 flex-col"
           aria-label="Agent graph"
         >
@@ -331,7 +352,17 @@ function App() {
                 </button>
               </div>
             )}
-            <div data-menu className="relative ml-auto">
+            {filters.integration && (
+              <button
+                className="chip ml-auto gap-2 py-1.5"
+                aria-label="Clear service filter"
+                onClick={() => setFilters({ ...filters, integration: null })}
+              >
+                <IntegrationIcon name={filters.integration} />
+                {filters.integration} <span aria-hidden>×</span>
+              </button>
+            )}
+            <div data-menu className={filters.integration ? "relative" : "relative ml-auto"}>
               <button
                 className="segment px-2"
                 aria-label="Filters"
@@ -344,19 +375,21 @@ function App() {
               {popup === "filters" && (
                 <div className="menu right-0">
                   <h3>Highlight integrations</h3>
-                  {([null, "Slack", "GitHub"] as const).map((integration) => (
-                    <button
-                      key={integration ?? "all"}
-                      className="row"
-                      onClick={() => setFilters({ ...filters, integration })}
-                    >
-                      {integration && <IntegrationIcon name={integration} />}
-                      {integration ?? "All integrations"}
-                      {filters.integration === integration && (
-                        <Check size={14} className="ml-auto" />
-                      )}
-                    </button>
-                  ))}
+                  <div className="max-h-52 overflow-y-auto">
+                    {[null, ...providerNames].map((integration) => (
+                      <button
+                        key={integration ?? "all"}
+                        className="row"
+                        onClick={() => setFilters({ ...filters, integration })}
+                      >
+                        {integration && <IntegrationIcon name={integration} />}
+                        {integration ?? "All integrations"}
+                        {filters.integration === integration && (
+                          <Check size={14} className="ml-auto" />
+                        )}
+                      </button>
+                    ))}
+                  </div>
                   <h3>Highlight events</h3>
                   {[null, ...eventKinds].map((kind) => (
                     <button
@@ -405,6 +438,20 @@ function App() {
             {...{ viewer, decisions, selected, select, scope, enter, filters, access }}
           />
         </section>
+        {connectionsPage?.service && (
+          <div hidden={!page.service} className="absolute inset-0 z-10">
+            <Connections
+              key={history.indexOf(connectionsPage)}
+              initialService={connectionsPage.service}
+              {...{ access, changeAccess, back }}
+              highlight={(service) => {
+                setFilters({ ...defaults, integration: service });
+                enter(null);
+              }}
+              inspect={(agent) => select({ node: nodeFor(agent.name) })}
+            />
+          </div>
+        )}
         {directory && (
           <Directory
             key={page.pull?.number ?? directory}
@@ -432,7 +479,8 @@ function App() {
               expanded,
               access,
             }}
-            changeAccess={(agent, ids) => setAccess((current) => ({ ...current, [agent]: ids }))}
+            changeAccess={changeAccess}
+            openService={openService}
             tab={page.tab}
             setTab={(tab) => updatePage({ tab })}
             maximize={() => setHistory((current) => [...current, { ...page, expanded: true }])}

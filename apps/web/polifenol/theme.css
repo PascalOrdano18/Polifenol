@@ -16,6 +16,19 @@
   --color-grid: #dde3eb;
   --font-sans: "Inter Variable", sans-serif;
 }
+@media (max-height: 560px) {
+  .connections-page {
+    overflow-y: auto;
+  }
+  .connections-page > div:nth-child(2) {
+    min-height: 540px;
+  }
+}
+@media (max-width: 1100px) {
+  header[data-platform] nav button span {
+    display: none;
+  }
+}
 
 @media (max-height: 540px) {
   .access-panel {
@@ -90,17 +103,31 @@
     cursor: grab;
   }
   .node-tile {
-    background: color-mix(in srgb, currentColor 18%, var(--color-panel));
-    border: 1.5px solid color-mix(in srgb, currentColor 78%, var(--color-panel));
+    background: var(--color-panel);
+    border: 1px solid color-mix(in srgb, currentColor 38%, var(--color-line));
+    border-radius: 16px;
+    box-shadow: 0 3px 8px #1118270b;
+  }
+  .node-mark {
     border-radius: 50%;
   }
-  .node-tile.cluster {
-    border-radius: 26%;
-    box-shadow:
-      0 3px 0 -1px var(--color-panel),
-      0 3px 0 currentColor,
-      0 6px 0 -1px var(--color-panel),
-      0 6px 0 currentColor;
+  .node-mark img {
+    background: #fff;
+    padding: 2px;
+    border-radius: 5px;
+    filter: none !important;
+  }
+  .cluster .node-mark {
+    border-radius: 11px;
+  }
+  .cluster::before {
+    content: "";
+    position: absolute;
+    inset: 3px 4px -5px;
+    background: color-mix(in srgb, currentColor 24%, var(--color-panel));
+    border: 1px solid color-mix(in srgb, currentColor 48%, var(--color-panel));
+    z-index: -1;
+    border-radius: 14px;
   }
   .node-tile:is(:hover, :focus-visible, [aria-pressed="true"]) {
     outline: 2px solid var(--color-accent);

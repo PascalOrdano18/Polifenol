@@ -35,12 +35,12 @@ const sonnet = "Claude Sonnet 4.6";
 const opus = "Claude Opus 4.6";
 const codex = "GPT-5.3 Codex";
 
-export const factory: Node[] = [
+const organization: Node[] = [
   {
     name: "Slack Intake",
     color: "light-dark(#0c859a, #70d4ee)",
-    x: 0.095,
-    y: 0.29,
+    x: 0.098,
+    y: 0.49,
     members: [
       {
         name: "Slack Intake",
@@ -57,8 +57,8 @@ export const factory: Node[] = [
   {
     name: "Product",
     color: "light-dark(#7239d0, #bb95ff)",
-    x: 0.287,
-    y: 0.17,
+    x: 0.298,
+    y: 0.535,
     members: [
       {
         name: "Planner",
@@ -96,8 +96,8 @@ export const factory: Node[] = [
   {
     name: "GitHub Sync",
     color: "light-dark(#48587b, #afc1ef)",
-    x: 0.095,
-    y: 0.66,
+    x: 0.098,
+    y: 0.78,
     members: [
       {
         name: "GitHub Sync",
@@ -115,8 +115,8 @@ export const factory: Node[] = [
   {
     name: "Engineering",
     color: "light-dark(#235fd4, #72aaff)",
-    x: 0.294,
-    y: 0.754,
+    x: 0.298,
+    y: 0.825,
     members: [
       {
         name: "Frontend",
@@ -155,7 +155,7 @@ export const factory: Node[] = [
     name: "Orchestrator",
     color: "light-dark(#00785a, #57e0b1)",
     x: 0.5,
-    y: 0.448,
+    y: 0.465,
     members: [
       {
         name: "Orchestrator",
@@ -174,7 +174,7 @@ export const factory: Node[] = [
     name: "Cyber Security",
     color: "light-dark(#c45120, #ff955e)",
     x: 0.702,
-    y: 0.17,
+    y: 0.535,
     members: [
       {
         name: "Policy Agent",
@@ -207,8 +207,8 @@ export const factory: Node[] = [
   {
     name: "QA Agent",
     color: "light-dark(#b7296a, #ff83bb)",
-    x: 0.905,
-    y: 0.29,
+    x: 0.902,
+    y: 0.46,
     members: [
       {
         name: "QA Agent",
@@ -225,8 +225,8 @@ export const factory: Node[] = [
   {
     name: "Infrastructure",
     color: "light-dark(#007b82, #48d5dc)",
-    x: 0.706,
-    y: 0.754,
+    x: 0.5,
+    y: 0.78,
     members: [
       {
         name: "Build Agent",
@@ -255,8 +255,8 @@ export const factory: Node[] = [
   {
     name: "Release Manager",
     color: "light-dark(#996009, #ffcc53)",
-    x: 0.905,
-    y: 0.66,
+    x: 0.902,
+    y: 0.78,
     members: [
       {
         name: "Release Manager",
@@ -272,7 +272,224 @@ export const factory: Node[] = [
       },
     ],
   },
+  {
+    name: "Support",
+    x: 0.098,
+    y: 0.155,
+    color: "light-dark(#c44359, #ff7d94)",
+    members: [
+      {
+        name: "Inbox Triage",
+        owner: "Sofia",
+        model: sonnet,
+        task: "I grouped 14 reports of duplicate payment attempts and filed PAY-91.",
+        assignments: [
+          assignment("Triage checkout reports", "readTickets", "tagTickets"),
+          assignment("Escalate checkout issues", "billingCase"),
+        ],
+      },
+      {
+        name: "Support Writer",
+        owner: "Julia",
+        model: codex,
+        task: "The updated guide in #844 explains why a declined payment may show a pending hold.",
+        assignments: [assignment("Update payment help", "helpPage", "supportDocs")],
+      },
+      {
+        name: "Customer Reply",
+        owner: "Sofia",
+        model: sonnet,
+        task: "I drafted replies to the 14 affected buyers. Can we send the new explanation?",
+        assignments: [assignment("Prepare customer replies", "readTickets", "replyTickets")],
+        request: { person: "Sofia", text: "Check the payment retry reply before sending." },
+      },
+    ],
+  },
+  {
+    name: "Commerce",
+    x: 0.298,
+    y: 0.21,
+    color: "light-dark(#b54a16, #ff9856)",
+    members: [
+      {
+        name: "Checkout Dev",
+        owner: "Julia",
+        model: codex,
+        task: "I added a retry hint for recoverable declines in #848. The preview is ready.",
+        assignments: [
+          assignment("Build retry interaction", "checkout", "storefront"),
+          assignment("Publish the preview", "publish"),
+        ],
+      },
+      {
+        name: "Order Watch",
+        owner: "Mateo",
+        model: sonnet,
+        task: "Seven paid orders still need confirmation. I tagged them for manual review.",
+        assignments: [assignment("Flag unresolved orders", "orders", "writeOrder")],
+      },
+      {
+        name: "Payments",
+        owner: "Mateo",
+        model: opus,
+        task: "I matched 12 checkout failures to temporary card declines. Two need a second look.",
+        assignments: [assignment("Diagnose card declines", "payments", "checkoutEvents")],
+      },
+    ],
+  },
+  {
+    name: "Finance",
+    x: 0.5,
+    y: 0.145,
+    color: "light-dark(#158158, #5cdaa1)",
+    members: [
+      {
+        name: "Reconciliation",
+        owner: "Pascal",
+        model: codex,
+        task: "I matched 316 invoices in #847. Two credits still need a manual decision.",
+        assignments: [
+          assignment("Match orders to invoices", "invoices", "warehouse"),
+          assignment("Correct the matching job", "reconcile"),
+        ],
+        request: {
+          person: "Pascal",
+          text: "Confirm the two unmatched EU credits for the daily report.",
+        },
+      },
+      {
+        name: "Credit Monitor",
+        owner: "Mateo",
+        model: sonnet,
+        task: "I matched 42 credit notes against their original invoices.",
+        assignments: [assignment("Check credit notes", "credits", "invoices")],
+      },
+      {
+        name: "Revenue Ops",
+        owner: "Sofia",
+        model: sonnet,
+        task: "I posted the daily totals in #finance and updated 8 upcoming renewals.",
+        assignments: [
+          assignment("Share the daily close", "dashboard", "billingSlack"),
+          assignment("Update renewal notes", "deals", "addNote"),
+        ],
+      },
+    ],
+  },
+  {
+    name: "Data",
+    x: 0.702,
+    y: 0.21,
+    color: "light-dark(#186dba, #6dbbff)",
+    members: [
+      {
+        name: "Analytics Engineer",
+        owner: "Mateo",
+        model: codex,
+        task: "I removed cancelled orders from the rollup in #846 and ran a backfill for seven days.",
+        assignments: [assignment("Fix daily order totals", "sql", "transform")],
+      },
+      {
+        name: "Data Quality",
+        owner: "Pascal",
+        model: opus,
+        task: "Daily order counts now match across the EU store and BigQuery.",
+        assignments: [assignment("Compare EU order counts", "warehouse", "orders")],
+      },
+      {
+        name: "BI Publisher",
+        owner: "Julia",
+        model: sonnet,
+        task: "Looker has the latest revenue totals and activation numbers.",
+        assignments: [
+          assignment("Refresh the revenue board", "dashboard"),
+          assignment("Compare activation rates", "funnel"),
+        ],
+      },
+    ],
+  },
+  {
+    name: "Growth",
+    x: 0.902,
+    y: 0.155,
+    color: "light-dark(#9741ba, #e698ff)",
+    members: [
+      {
+        name: "Lifecycle",
+        owner: "Sofia",
+        model: codex,
+        task: "I added a setup checklist to the trial email in #845. The campaign is ready for review.",
+        assignments: [assignment("Update trial sequence", "onboarding", "draftCampaign")],
+        request: { person: "Julia", text: "Approve the trial email before the next send." },
+      },
+      {
+        name: "Experiment Lead",
+        owner: "Julia",
+        model: opus,
+        task: "Activation rose by 4.2 points in the new onboarding cohort. I kept rollout at 20%.",
+        assignments: [assignment("Manage onboarding rollout", "funnel", "experiment")],
+      },
+      {
+        name: "Audience Sync",
+        owner: "Sofia",
+        model: sonnet,
+        task: "I matched 960 trials to the onboarding list and checked yesterday’s opens.",
+        assignments: [assignment("Compare campaign reach", "segments", "campaignStats")],
+      },
+    ],
+  },
+  {
+    name: "Reliability",
+    x: 0.702,
+    y: 0.825,
+    color: "light-dark(#5650c8, #afa0ff)",
+    members: [
+      {
+        name: "Incident Lead",
+        owner: "Mateo",
+        model: opus,
+        task: "I opened a checkout incident after three elevated error windows in Europe.",
+        assignments: [assignment("Escalate checkout spikes", "errors", "escalate")],
+        request: {
+          person: "Mateo",
+          text: "Review the checkout incident before closing the alert.",
+        },
+      },
+      {
+        name: "Edge Ops",
+        owner: "Pascal",
+        model: codex,
+        task: "I shortened the checkout cache window in #849. Traffic is back to its normal range.",
+        assignments: [
+          assignment("Review regional delivery", "traffic"),
+          assignment("Refresh checkout assets", "edge", "cache"),
+        ],
+      },
+      {
+        name: "Regression Watch",
+        owner: "Mateo",
+        model: sonnet,
+        task: "The checkout fix passed staging. I marked the regression as resolved in Sentry.",
+        assignments: [
+          assignment("Check the latest preview", "buildLogs", "incidents"),
+          assignment("Close staging regressions", "resolve"),
+        ],
+      },
+    ],
+  },
 ];
+
+// Every task also needs access to the agent's configured inference model.
+export const factory: Node[] = organization.map((group) => ({
+  ...group,
+  members: group.members.map((agent) => {
+    const model = agent.model === opus ? "opus" : agent.model === sonnet ? "sonnet" : "codex";
+    return {
+      ...agent,
+      assignments: agent.assignments.map(({ task, needs }) => assignment(task, ...needs, model)),
+    };
+  }),
+}));
 
 export const agents = factory.flatMap((node) => node.members);
 
@@ -291,6 +508,167 @@ function flow(from: string, to: string, kind: EventKind, trigger: string, messag
 }
 
 export const events = [
+  flow(
+    "Inbox Triage",
+    "Support Writer",
+    "Handoff",
+    "PAY-91 documented",
+    "Clarify pending holds in the payment guide.",
+  ),
+  flow(
+    "Support Writer",
+    "Customer Reply",
+    "Message",
+    "Help article ready · #844",
+    "Use the new explanation in the reply draft.",
+  ),
+  flow(
+    "Inbox Triage",
+    "Payments",
+    "Trigger",
+    "Intercom · 14 new reports",
+    "Check whether the duplicate holds correspond to actual charges.",
+  ),
+  flow(
+    "Slack Intake",
+    "Inbox Triage",
+    "Message",
+    "Support escalation",
+    "Customers report two attempts after a retry.",
+  ),
+  flow(
+    "Payments",
+    "Checkout Dev",
+    "Handoff",
+    "Temporary decline identified",
+    "Show a retry hint only on recoverable declines.",
+  ),
+  flow(
+    "Payments",
+    "Order Watch",
+    "Trigger",
+    "Order reconciliation requested",
+    "Tag any paid orders still pending confirmation.",
+  ),
+  flow(
+    "Order Watch",
+    "Reconciliation",
+    "Message",
+    "Shopify · orders updated",
+    "Seven orders require matching against Stripe.",
+  ),
+  flow(
+    "Checkout Dev",
+    "Designer",
+    "Handoff",
+    "Checkout preview ready",
+    "Review the copy and spacing in the new hint.",
+  ),
+  flow(
+    "Credit Monitor",
+    "Reconciliation",
+    "Webhook",
+    "Stripe · credit_note.created",
+    "Include 42 credit notes in the next reconciliation.",
+  ),
+  flow(
+    "Reconciliation",
+    "Revenue Ops",
+    "Handoff",
+    "Daily close ready",
+    "Publish the matched totals for today.",
+  ),
+  flow(
+    "Reconciliation",
+    "Orchestrator",
+    "Message",
+    "Close awaiting approval",
+    "Hold the final report until both credits have been checked.",
+  ),
+  flow(
+    "Data Quality",
+    "Reconciliation",
+    "Handoff",
+    "EU orders verified",
+    "Use the reconciled order totals for the daily close.",
+  ),
+  flow(
+    "Analytics Engineer",
+    "Data Quality",
+    "Trigger",
+    "BigQuery · refresh completed",
+    "Compare the new order rollup to the store.",
+  ),
+  flow(
+    "Data Quality",
+    "BI Publisher",
+    "Handoff",
+    "Warehouse checks passed",
+    "Refresh the Looker revenue dashboard.",
+  ),
+  flow(
+    "BI Publisher",
+    "Experiment Lead",
+    "Message",
+    "Activation report updated",
+    "The onboarding changes improved activation by 4.2 points.",
+  ),
+  flow(
+    "Audience Sync",
+    "Lifecycle",
+    "Webhook",
+    "HubSpot · list refreshed",
+    "960 active trials are eligible for the next send.",
+  ),
+  flow(
+    "Experiment Lead",
+    "Lifecycle",
+    "Trigger",
+    "Cohort updated",
+    "Use the approved checklist for the day three email.",
+  ),
+  flow(
+    "Lifecycle",
+    "QA Agent",
+    "Summon",
+    "Email draft ready",
+    "Check the link to the report preview.",
+  ),
+  flow(
+    "Incident Lead",
+    "Edge Ops",
+    "Summon",
+    "PagerDuty · checkout incident",
+    "Compare regional delivery times before and after the release.",
+  ),
+  flow(
+    "Edge Ops",
+    "Regression Watch",
+    "Handoff",
+    "Edge preview updated",
+    "Verify the checkout regression in staging.",
+  ),
+  flow(
+    "Observability",
+    "Incident Lead",
+    "Trigger",
+    "Datadog · checkout alert",
+    "Investigate elevated checkout errors in Europe.",
+  ),
+  flow(
+    "Regression Watch",
+    "Release Manager",
+    "Message",
+    "Preview verified",
+    "Checkout is ready for the next release window.",
+  ),
+  flow(
+    "Regression Watch",
+    "Incident Lead",
+    "Handoff",
+    "Vercel · preview verified",
+    "Preview logs are clean. Check the incident timeline before closing.",
+  ),
   flow(
     "Policy Agent",
     "Release Manager",
@@ -510,6 +888,119 @@ export const pullRequests = [
       { path: "docs/releases/v2.8.0.md", additions: 32, deletions: 0 },
     ],
     agents: ["GitHub Sync", "Release Manager", "Code Review"],
+  },
+  {
+    number: 844,
+    color: "light-dark(#c44359, #ff7d94)",
+    title: "Explain payment holds after a retry",
+    repo: "flode/help",
+    status: "In review",
+    author: "Support Writer",
+    opened: "24m ago",
+    branch: "docs/payment-holds",
+    base: "main",
+    summary:
+      "Explains the difference between a temporary hold and a settled payment. Links to the bank timeline.",
+    activeAgent: "Support Writer",
+    files: [
+      { path: "billing/retries.md", additions: 34, deletions: 5 },
+      { path: "billing/faq.md", additions: 12, deletions: 4 },
+    ],
+    agents: ["Support Writer", "Customer Reply", "Inbox Triage"],
+  },
+  {
+    number: 845,
+    color: "light-dark(#9741ba, #e698ff)",
+    title: "Add a setup checklist to the day three email",
+    repo: "flode/growth",
+    status: "Draft",
+    author: "Lifecycle",
+    opened: "16m ago",
+    branch: "feat/trial-checklist",
+    base: "main",
+    summary:
+      "Adds a three-step activation checklist to the trial email and updates its plain text fallback.",
+    activeAgent: "Lifecycle",
+    files: [
+      { path: "emails/day-3.tsx", additions: 61, deletions: 19 },
+      { path: "emails/day-3.txt", additions: 9, deletions: 2 },
+    ],
+    agents: ["Lifecycle", "Audience Sync", "Experiment Lead"],
+  },
+  {
+    number: 846,
+    color: "light-dark(#186dba, #6dbbff)",
+    title: "Exclude cancelled orders from daily totals",
+    repo: "flode/data",
+    status: "Approved",
+    author: "Analytics Engineer",
+    opened: "12m ago",
+    branch: "fix/cancelled-orders",
+    base: "main",
+    summary: "Rebuilds seven days of order data and validates the totals against the EU store.",
+    activeAgent: "Analytics Engineer",
+    files: [
+      { path: "models/orders_daily.sql", additions: 17, deletions: 4 },
+      { path: "models/orders_daily.yml", additions: 8, deletions: 1 },
+    ],
+    agents: ["Analytics Engineer", "Data Quality", "BI Publisher"],
+  },
+  {
+    number: 847,
+    color: "light-dark(#158158, #5cdaa1)",
+    title: "Match credits against the original invoice",
+    repo: "flode/finance",
+    status: "In review",
+    author: "Reconciliation",
+    opened: "9m ago",
+    branch: "fix/credit-matching",
+    base: "main",
+    summary:
+      "Reconciles partial credits before the daily close and reports any unmatched rows for review.",
+    activeAgent: "Reconciliation",
+    files: [
+      { path: "jobs/reconcile.ts", additions: 53, deletions: 11 },
+      { path: "jobs/reconcile.test.ts", additions: 41, deletions: 0 },
+    ],
+    agents: ["Reconciliation", "Credit Monitor", "Data Quality"],
+  },
+  {
+    number: 848,
+    color: "light-dark(#b54a16, #ff9856)",
+    title: "Show retry hints for temporary card declines",
+    repo: "flode/storefront",
+    status: "Draft",
+    author: "Checkout Dev",
+    opened: "6m ago",
+    branch: "fix/decline-hints",
+    base: "main",
+    summary:
+      "Offers a retry for recoverable payment errors and preserves the current shopping cart.",
+    activeAgent: "Checkout Dev",
+    files: [
+      { path: "checkout/Payment.tsx", additions: 63, deletions: 14 },
+      { path: "checkout/messages.ts", additions: 12, deletions: 1 },
+    ],
+    agents: ["Checkout Dev", "Payments", "Designer", "Regression Watch"],
+  },
+  {
+    number: 849,
+    color: "light-dark(#5650c8, #afa0ff)",
+    title: "Shorten the checkout cache window",
+    repo: "flode/edge",
+    status: "Approved",
+    author: "Edge Ops",
+    opened: "3m ago",
+    branch: "fix/checkout-cache",
+    base: "main",
+    summary:
+      "Sets a shorter lifetime for checkout assets during rollouts and retains the existing defaults elsewhere.",
+    activeAgent: "Edge Ops",
+    files: [
+      { path: "rules/checkout.ts", additions: 18, deletions: 6 },
+      { path: "rules/checkout.test.ts", additions: 21, deletions: 0 },
+    ],
+    agents: ["Edge Ops", "Incident Lead", "Observability"],
   },
 ];
 

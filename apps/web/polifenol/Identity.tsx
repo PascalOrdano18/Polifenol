@@ -1,9 +1,31 @@
 import type { CSSProperties } from "react";
 import {
-  Activity,
   Bot,
   Boxes,
-  Cloud,
+  BrainCircuit,
+  Headphones,
+  ListFilter,
+  BookOpen,
+  MessagesSquare,
+  ShoppingBag,
+  ShoppingCart,
+  PackageSearch,
+  CreditCard,
+  Landmark,
+  ReceiptText,
+  BadgeDollarSign,
+  Banknote,
+  ChartSpline,
+  TableProperties,
+  ChartPie,
+  TrendingUp,
+  Mail,
+  Split,
+  Contact,
+  RadioTower,
+  Siren,
+  Globe,
+  ScanLine,
   CloudCog,
   CodeXml,
   ClipboardList,
@@ -33,9 +55,40 @@ import linear from "./linear.svg";
 import notion from "./notion.svg";
 import figma from "./figma.svg";
 
+import claude from "./services/claude.svg";
+import cloudflare from "./services/cloudflare.svg";
+import datadog from "./services/datadog.svg";
+import githubactions from "./services/githubactions.svg";
+import googlebigquery from "./services/googlebigquery.svg";
+import googlecloud from "./services/googlecloud.svg";
+import hubspot from "./services/hubspot.svg";
+import intercom from "./services/intercom.svg";
+import looker from "./services/looker.svg";
+import mailchimp from "./services/mailchimp.svg";
+import pagerduty from "./services/pagerduty.svg";
+import posthog from "./services/posthog.svg";
+import sentry from "./services/sentry.svg";
+import shopify from "./services/shopify.svg";
+import stripe from "./services/stripe.svg";
+import vercel from "./services/vercel.svg";
 const logos: Record<string, string> = {
   GitHub: github,
-  "GitHub Actions": github,
+  Anthropic: claude,
+  Cloudflare: cloudflare,
+  Datadog: datadog,
+  "GitHub Actions": githubactions,
+  BigQuery: googlebigquery,
+  "Cloud billing": googlecloud,
+  HubSpot: hubspot,
+  Intercom: intercom,
+  Looker: looker,
+  Mailchimp: mailchimp,
+  PagerDuty: pagerduty,
+  PostHog: posthog,
+  Sentry: sentry,
+  Shopify: shopify,
+  Stripe: stripe,
+  Vercel: vercel,
   Slack: slack,
   Linear: linear,
   Notion: notion,
@@ -62,8 +115,31 @@ const icons: Record<string, LucideIcon> = {
   Infrastructure: CloudCog,
   "Release Manager": Rocket,
   Playwright: FlaskConical,
-  Datadog: Activity,
-  "Cloud billing": Cloud,
+  OpenAI: BrainCircuit,
+  Support: Headphones,
+  "Inbox Triage": ListFilter,
+  "Support Writer": BookOpen,
+  "Customer Reply": MessagesSquare,
+  Commerce: ShoppingBag,
+  "Checkout Dev": ShoppingCart,
+  "Order Watch": PackageSearch,
+  Payments: CreditCard,
+  Finance: Landmark,
+  Reconciliation: ReceiptText,
+  "Credit Monitor": BadgeDollarSign,
+  "Revenue Ops": Banknote,
+  Data: ChartSpline,
+  "Analytics Engineer": TableProperties,
+  "Data Quality": ListChecks,
+  "BI Publisher": ChartPie,
+  Growth: TrendingUp,
+  Lifecycle: Mail,
+  "Experiment Lead": Split,
+  "Audience Sync": Contact,
+  Reliability: RadioTower,
+  "Incident Lead": Siren,
+  "Edge Ops": Globe,
+  "Regression Watch": ScanLine,
   Agents: Workflow,
 };
 
@@ -78,7 +154,9 @@ export function IntegrationIcon({ name, size = 14 }: { name: string; size?: numb
         draggable={false}
         alt={name}
         style={{ width: size, height: size }}
-        className={src === github ? "github-logo object-contain" : "object-contain"}
+        className={
+          src === github || src === vercel ? "github-logo object-contain" : "object-contain"
+        }
       />
     );
   const Icon = icons[name] ?? Layers;
@@ -105,7 +183,7 @@ export function Identity({
       style={{
         width: size,
         height: size,
-        color: node.color,
+        color: tile ? "light-dark(#fff, #10151e)" : node.color,
         backgroundColor: tile
           ? undefined
           : `color-mix(in srgb, ${node.color} 14%, var(--color-panel))`,
