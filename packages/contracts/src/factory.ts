@@ -1,6 +1,6 @@
 import * as Schema from "effect/Schema";
 
-import { ProjectId, ThreadId, TrimmedNonEmptyString } from "./baseSchemas.ts";
+import { EnvironmentId, ProjectId, ThreadId, TrimmedNonEmptyString } from "./baseSchemas.ts";
 import { RuntimeMode } from "./providerPolicy.ts";
 
 /** The files an entry can point into. `permissions` are the ones listed under each service. */
@@ -64,8 +64,12 @@ export const FactoryEnvironment = Schema.Struct({
   type: Schema.Literals(["t3", "vercel"]).annotate({
     description: "t3 for a computer running the T3 server, vercel for Vercel Workflows.",
   }),
+  name: Schema.optionalKey(text("Name shown on the graph.")),
   main: Schema.optionalKey(
     Schema.Boolean.annotate({ description: "The server that keeps these files." }),
+  ),
+  t3_environment: Schema.optionalKey(
+    text("Which computer it is. Filled in when the computer first says what runs on it."),
   ),
 });
 export type FactoryEnvironment = typeof FactoryEnvironment.Type;
@@ -129,16 +133,16 @@ export type FactoryFlow = typeof FactoryFlow.Type;
 export type FactoryFlowType = FactoryFlow["type"];
 
 const FactoryFraction = Schema.Finite.check(Schema.isBetween({ minimum: 0, maximum: 1 }));
-/** Where a team or agent sits in what holds it: the map, or its team. */
+/** Where a team, agent or environment sits in what holds it: the map, or its team. */
 export const FactoryPosition = Schema.Struct({
   x: FactoryFraction.annotate({ description: "From 0 on the left to 1 on the right." }),
   y: FactoryFraction.annotate({ description: "From 0 at the top to 1 at the bottom." }),
 });
 export type FactoryPosition = typeof FactoryPosition.Type;
-/** What a position belongs to, as `team.<id>` or `agent.<id>`. */
+/** What a position belongs to, as `team.<id>`, `agent.<id>` or `environment.<id>`. */
 export const FactoryPlaceId = Schema.String.check(
-  Schema.isPattern(/^(team|agent)\.[a-z0-9][a-z0-9-]{0,47}$/u, {
-    expected: "team.<id> or agent.<id>",
+  Schema.isPattern(/^(team|agent|environment)\.[a-z0-9][a-z0-9-]{0,47}$/u, {
+    expected: "team.<id>, agent.<id> or environment.<id>",
   }),
 );
 
@@ -179,6 +183,17 @@ export const EMPTY_FACTORY: FactoryDefinitions = {
   layout: {},
 };
 
+/** The environment whose server keeps the files, or the id it will get while it has no entry. */
+export const factoryMainEnvironment = ({
+  environments,
+}: Pick<FactoryDefinitions, "environments">): FactoryId => {
+  const declared = Object.entries(environments).find(([, { main }]) => main === true);
+  if (declared !== undefined) return declared[0];
+  let id = "main-server";
+  for (let copy = 2; Object.hasOwn(environments, id); copy += 1) id = `main-server-${copy}`;
+  return id;
+};
+
 export const FactoryProblem = Schema.Struct({
   file: Schema.String,
   message: Schema.String,
@@ -196,16 +211,32 @@ export const FactoryRunState = Schema.Literals([
 ]);
 export type FactoryRunState = typeof FactoryRunState.Type;
 
-/** A chat an agent of the factory works in. */
+/** Something at work in one of the factory's places: one of its agents, or a person's own chat. */
 export const FactoryRun = Schema.Struct({
-  thread: ThreadId,
-  project: ProjectId,
-  agent: FactoryId,
+  /** Its name within its place: a chat's thread id, or the session id of an agent in a terminal. */
+  id: Schema.String,
+  environment: FactoryId,
+  /** Absent for work that is not one of the factory's agents. */
+  agent: Schema.optionalKey(FactoryId),
+  /** The chat to open, on the server of its place. */
+  thread: Schema.optionalKey(ThreadId),
+  project: Schema.optionalKey(ProjectId),
+  project_title: Schema.optionalKey(Schema.String),
+  provider: Schema.optionalKey(Schema.String),
+  model: Schema.optionalKey(Schema.String),
   title: Schema.String,
   state: FactoryRunState,
   updated_at: Schema.String,
 });
 export type FactoryRun = typeof FactoryRun.Type;
+
+/** Whether what a place is doing is known. While it is offline, it is not, so it has no runs. */
+export const FactoryPlaceStatus = Schema.Struct({
+  online: Schema.Boolean,
+  /** When an offline place was last heard from. */
+  last_seen: Schema.optionalKey(Schema.String),
+});
+export type FactoryPlaceStatus = typeof FactoryPlaceStatus.Type;
 
 export const FactorySnapshot = Schema.Struct({
   /** The folder the files are in, on the server. */
@@ -215,6 +246,8 @@ export const FactorySnapshot = Schema.Struct({
   /** Why the files as they are now were not taken. Empty when they were. */
   problems: Schema.Array(FactoryProblem),
   runs: Schema.Array(FactoryRun),
+  /** The main environment, and the others heard from since the server started, by id. */
+  places: Schema.Record(FactoryId, FactoryPlaceStatus),
 });
 export type FactorySnapshot = typeof FactorySnapshot.Type;
 
@@ -320,3 +353,22 @@ export const factoryAgentOfTags = (tags: ReadonlyArray<string> | undefined): Fac
   const tag = tags?.find((value) => value.startsWith(AGENT_TAG) && isFactoryId(value.slice(6)));
   return tag === undefined ? null : tag.slice(AGENT_TAG.length);
 };
+
+/**
+ * Where a computer linked to this server says what runs on it, signed in with the link's own
+ * session as on `/mcp`. Each report replaces the one before.
+ */
+export const FACTORY_REPORT_ROUTE = "/api/links/factory";
+export const FACTORY_REPORT_MAX_RUNS = 500;
+
+const { environment: _, ...reportedRunFields } = FactoryRun.fields;
+export const FactoryReportedRun = Schema.Struct(reportedRunFields);
+export type FactoryReportedRun = typeof FactoryReportedRun.Type;
+
+export const FactoryReport = Schema.Struct({
+  environment_id: EnvironmentId,
+  /** What the computer calls itself, to name its entry when it has none. */
+  label: TrimmedNonEmptyString.check(Schema.isMaxLength(200)),
+  runs: Schema.Array(FactoryReportedRun).check(Schema.isMaxLength(FACTORY_REPORT_MAX_RUNS)),
+});
+export type FactoryReport = typeof FactoryReport.Type;

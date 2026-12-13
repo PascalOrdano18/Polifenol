@@ -18,11 +18,12 @@ import { useState, type ReactNode } from "react";
 
 import { useProjects } from "../src/state/entities";
 import { formatRelativeTimeLabel } from "../src/timestampFormat";
-import { agentWarning, useFactory } from "./context";
+import { agentWarning, useFactory, useProjectTitle } from "./context";
 import {
   type Agent,
   agentName,
   agentNode,
+  chatKey,
   connections,
   type Flow,
   type Graph,
@@ -31,11 +32,13 @@ import {
   type Node,
   nodeAt,
   nodeStatus,
-  pending,
   personName,
+  type Place,
+  placeName,
   type Run,
   type Selection,
   statusOfRun,
+  waitingOn,
   withTools,
 } from "./factory";
 import { Failure, type FormTarget, Note } from "./Form";
@@ -77,7 +80,7 @@ function AgentRow({ agent, open }: { agent: Agent; open: () => void }) {
         </span>
       </span>
       {warning && <TriangleAlert size={14} className="text-warning" aria-label={warning} />}
-      {pending(node, factory.viewer).length > 0 ? (
+      {waitingOn(node, factory.viewer).length > 0 ? (
         <Hand size={15} className="text-warning" aria-label="Needs you" />
       ) : (
         <span
@@ -151,34 +154,157 @@ const runWords: Record<Run["state"], string> = {
   failed: "Failed",
 };
 
-function RunRow({ run }: { run: Run }) {
-  const { environmentId } = useFactory();
+/** Goes to the chat where that is possible: one on another computer only opens there. */
+function ChatLink({
+  run,
+  className,
+  children,
+  otherwise,
+}: {
+  run: Run;
+  className: string;
+  children: ReactNode;
+  otherwise: ReactNode;
+}) {
+  const { environmentId, server } = useFactory();
+  if (run.environment !== server || run.thread === undefined) return otherwise;
   return (
     <Link
       to="/$environmentId/$threadId"
       params={{ environmentId, threadId: run.thread }}
-      className="row"
+      className={className}
     >
+      {children}
+    </Link>
+  );
+}
+
+function RunRow({ run, select }: { run: Run } & Pick<Open, "select">) {
+  const project = useProjectTitle()(run);
+  const content = (
+    <>
       <span
         className="size-2 shrink-0 rounded-full"
         style={{ background: statusColors[statusOfRun(run)] }}
       />
       <span className="min-w-0 flex-1">
         <span className="block truncate font-medium">{run.title}</span>
-        <span
-          className={`mt-0.5 block text-xs ${run.state === "needs_you" ? "text-warning" : "muted"}`}
-        >
-          {runWords[run.state]} · {formatRelativeTimeLabel(run.updated_at)}
+        <span className="muted mt-0.5 block truncate text-xs">
+          <span className={run.state === "needs_you" ? "text-warning" : undefined}>
+            {runWords[run.state]}
+          </span>{" "}
+          · {formatRelativeTimeLabel(run.updated_at)}
+          {project && " · " + project}
         </span>
       </span>
       <ChevronRight size={14} className="muted" />
-    </Link>
+    </>
+  );
+  return (
+    <ChatLink
+      run={run}
+      className="row"
+      otherwise={
+        <button className="row" onClick={() => select({ node: chatKey(run) })}>
+          {content}
+        </button>
+      }
+    >
+      {content}
+    </ChatLink>
   );
 }
 
-function Runs({ agent }: { agent: Agent }) {
-  const factory = useFactory();
-  const { environmentId, canEdit, server, start } = factory;
+function ChatDetails({ run, select }: { run: Run } & Pick<Open, "select">) {
+  const { graph, server } = useFactory();
+  const project = useProjectTitle()(run);
+  const place = placeName(graph, run.environment);
+  const facts = [
+    ["State", runWords[run.state]],
+    ["Last change", formatRelativeTimeLabel(run.updated_at)],
+    ["Project", project],
+    ["Runs with", [run.provider, run.model].filter(Boolean).join(" · ")],
+  ].filter(([, value]) => value);
+  return (
+    <>
+      <ChatLink
+        run={run}
+        className="primary mt-5 w-fit"
+        otherwise={
+          <div className="mt-5">
+            <Note>
+              {run.environment === server
+                ? "This session runs in a terminal, outside T3 Code."
+                : run.thread === undefined
+                  ? `This session runs in a terminal on ${place}.`
+                  : `This chat is on ${place}. It opens in T3 Code there.`}
+            </Note>
+          </div>
+        }
+      >
+        Open chat <ArrowRight size={13} />
+      </ChatLink>
+      <dl className="mt-5 grid grid-cols-[auto_minmax(0,1fr)] gap-x-6 gap-y-2.5 leading-5">
+        {facts.map(([name, value]) => (
+          <div key={name} className="contents">
+            <dt className="muted">{name}</dt>
+            <dd className="wrap-anywhere">{value}</dd>
+          </div>
+        ))}
+        <dt className="muted">Where</dt>
+        <dd>
+          <button
+            className="flex items-center gap-1 text-left hover:text-accent"
+            onClick={() => select({ node: "environment." + run.environment })}
+          >
+            {place} <ArrowRight size={12} className="shrink-0" />
+          </button>
+        </dd>
+      </dl>
+    </>
+  );
+}
+
+/** Whether what a place does is known now. */
+function placeWords({ main, status }: Place, type: string | undefined) {
+  if (main) return "This server";
+  if (status === undefined) return type === "vercel" ? "Not connected yet" : "Not heard from yet";
+  if (status.online) return "Online";
+  return (
+    "Offline" + (status.last_seen ? ", last seen " + formatRelativeTimeLabel(status.last_seen) : "")
+  );
+}
+
+function PlaceDetails({
+  node,
+  place,
+  enter,
+  select,
+}: { node: Node; place: Place; enter: (node: Node) => void } & Pick<Open, "select">) {
+  return (
+    <>
+      {node.inside.length > 0 && (
+        <button className="chip mt-5 w-fit text-xs" onClick={() => enter(node)}>
+          <Maximize2 size={14} /> Show on the map
+        </button>
+      )}
+      <h3>Chats · {node.runs.length}</h3>
+      {node.runs.map((run) => (
+        <RunRow key={run.id} run={run} select={select} />
+      ))}
+      {!node.runs.length && (
+        <p className="muted leading-5">
+          {place.status?.online === false
+            ? "What runs there shows up again once the computer is on and sharing."
+            : "Nothing open right now. Chats of the graph's agents are with their agent."}
+        </p>
+      )}
+    </>
+  );
+}
+
+function Runs({ agent, select }: { agent: Agent } & Pick<Open, "select">) {
+  const { graph, environmentId, canEdit, server, start } = useFactory();
   const projects = useProjects().filter(
     (project) => project.environmentId === environmentId && !project.isScratch,
   );
@@ -201,8 +327,8 @@ function Runs({ agent }: { agent: Agent }) {
       {!here ? (
         <div className="mt-5">
           <Note>
-            This agent runs on {agent.entry.runs_on}, which isn't connected yet, so it can't be
-            started from here.
+            This agent runs on {placeName(graph, agent.entry.runs_on)}, so it can't be started from
+            here yet.
           </Note>
         </div>
       ) : !canEdit ? null : !chosen ? (
@@ -259,7 +385,7 @@ function Runs({ agent }: { agent: Agent }) {
       )}
       <h3>Chats · {agent.runs.length}</h3>
       {agent.runs.map((run) => (
-        <RunRow key={run.thread} run={run} />
+        <RunRow key={chatKey(run)} run={run} select={select} />
       ))}
       {!agent.runs.length && (
         <p className="muted leading-5">
@@ -400,9 +526,58 @@ export function Inspector({
   if (!node)
     return (
       <Panel title="Details" {...{ close, back }}>
-        <p className="muted">This was deleted.</p>
+        <p className="muted">
+          {selected.node.startsWith("chat.")
+            ? "This chat is closed."
+            : selected.node.startsWith("environment.")
+              ? "Nothing is open here right now."
+              : "This was deleted."}
+        </p>
       </Panel>
     );
+  const place = node.kind === "place" ? graph.places.get(node.id) : undefined;
+  if (place || node.kind === "chat") {
+    const entry = graph.definitions.environments[node.id];
+    return (
+      <Panel title={place ? "Place" : "Chat"} {...{ close, back }}>
+        <div className="flex shrink-0 items-center gap-3">
+          <Identity node={node} size={40} />
+          <div className="mr-auto min-w-0">
+            <h2 className="line-clamp-2 text-base font-semibold tracking-tight wrap-anywhere">
+              {node.name}
+            </h2>
+            <div className="muted mt-0.5 flex items-center gap-1.5 text-xs">
+              {place ? (
+                placeWords(place, entry?.type)
+              ) : (
+                <>
+                  <span
+                    className="size-1.5 rounded-full"
+                    style={{ background: statusColors[nodeStatus(node)] }}
+                  />
+                  {nodeStatus(node)}
+                </>
+              )}
+            </div>
+          </div>
+          {place && entry && canEdit && (
+            <button
+              className="tool"
+              aria-label={"Edit " + node.name}
+              onClick={() => openForm({ kind: "environments", id: node.id })}
+            >
+              <Pencil />
+            </button>
+          )}
+        </div>
+        {place ? (
+          <PlaceDetails {...{ node, place, enter, select }} />
+        ) : (
+          <ChatDetails run={node.runs[0]!} select={select} />
+        )}
+      </Panel>
+    );
+  }
   const agent = node.kind === "agent" ? node.members[0]! : null;
   const parent = agent && groupOf(graph, agent);
   const status = nodeStatus(node);
@@ -457,7 +632,7 @@ export function Inspector({
       </div>
       {agent && !expanded && (
         <p className="muted mt-2 truncate text-xs">
-          {agent.entry.provider} · {agent.entry.model} · on {agent.entry.runs_on}
+          {agent.entry.provider} · {agent.entry.model} · on {placeName(graph, agent.entry.runs_on)}
         </p>
       )}
       {warning && (
@@ -512,7 +687,7 @@ export function Inspector({
         </>
       )}
       {expanded && <hr className="mt-5 border-line" />}
-      {agent && current === "Chats" && <Runs agent={agent} />}
+      {agent && current === "Chats" && <Runs agent={agent} select={select} />}
       {agent && tools && (
         <ToolAccess
           agent={agent}
@@ -546,7 +721,8 @@ export function Directory({
   query: string;
   setQuery: (query: string) => void;
 } & Pick<Open, "select" | "openForm">) {
-  const { graph, server } = useFactory();
+  const { graph } = useFactory();
+  const project = useProjectTitle();
   const everything = mode === "Search";
   const matches = (value: string) => value.toLowerCase().includes(query.toLowerCase().trim());
   const agents =
@@ -584,8 +760,9 @@ export function Directory({
         );
   const company = mode === "People and places" || everything;
   const people = company ? graph.people.filter(({ name }) => matches(name)) : [];
-  const places = company
-    ? Object.entries(graph.definitions.environments).filter(([id]) => matches(id))
+  const places = company ? [...graph.places.values()].filter(({ name }) => matches(name)) : [];
+  const chats = everything
+    ? [...graph.chats.values()].filter(({ name, runs }) => matches(name + " " + project(runs[0]!)))
     : [];
   return (
     <Panel title={mode} back={back} close={close}>
@@ -596,11 +773,15 @@ export function Directory({
         onChange={(e) => setQuery(e.target.value)}
         className="shrink-0 rounded-lg border border-line bg-canvas px-3 py-2.5"
         aria-label="Search"
-        placeholder={everything ? "Search agents, tools, flows or people…" : "Search…"}
+        placeholder={everything ? "Search agents, chats, flows or people…" : "Search…"}
       />
       {agents.length > 0 && <h3>Agents · {agents.length}</h3>}
       {agents.map((agent) => (
         <AgentRow key={agent.id} agent={agent} open={() => select({ node: "agent." + agent.id })} />
+      ))}
+      {chats.length > 0 && <h3>Chats · {chats.length}</h3>}
+      {chats.map(({ key, runs }) => (
+        <RunRow key={key} run={runs[0]!} select={select} />
       ))}
       {flows.length > 0 && <h3>Flows · {flows.length}</h3>}
       {flows.map((flow) => (
@@ -619,23 +800,34 @@ export function Directory({
         </button>
       ))}
       {places.length > 0 && <h3>Places · {places.length}</h3>}
-      {places.map(([id, { type }]) => (
-        <button
-          key={id}
-          className="row py-2"
-          onClick={() => openForm({ kind: "environments", id })}
-        >
-          <span className="grid size-7 place-items-center rounded-lg border border-line bg-canvas">
-            {type === "vercel" ? <IntegrationIcon name="Vercel" /> : <ServerIcon size={14} />}
-          </span>
-          <span className="mr-auto">{id}</span>
-          <span className="muted text-xs">
-            {id === server ? "This server" : "Not connected yet"}
-          </span>
-          <ChevronRight size={14} className="muted" />
-        </button>
-      ))}
-      {!agents.length && !flows.length && !people.length && !places.length && (
+      {places.map((place) => {
+        const { id, name } = place;
+        const entry = graph.definitions.environments[id];
+        const key = "environment." + id;
+        return (
+          <button
+            key={id}
+            className="row py-2"
+            onClick={() =>
+              entry && !nodeAt(graph, key)
+                ? openForm({ kind: "environments", id })
+                : select({ node: key })
+            }
+          >
+            <span className="grid size-7 shrink-0 place-items-center rounded-lg border border-line bg-canvas">
+              {entry?.type === "vercel" ? (
+                <IntegrationIcon name="Vercel" />
+              ) : (
+                <ServerIcon size={14} />
+              )}
+            </span>
+            <span className="mr-auto truncate">{name}</span>
+            <span className="muted shrink-0 text-xs">{placeWords(place, entry?.type)}</span>
+            <ChevronRight size={14} className="muted shrink-0" />
+          </button>
+        );
+      })}
+      {!agents.length && !chats.length && !flows.length && !people.length && !places.length && (
         <p className="muted mt-5">{query ? `No results for “${query}”` : "Nothing here yet"}</p>
       )}
     </Panel>

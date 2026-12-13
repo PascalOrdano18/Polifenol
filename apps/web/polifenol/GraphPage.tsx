@@ -7,6 +7,7 @@ import {
   Hand,
   Layers,
   MessagesSquare,
+  Monitor,
   Network,
   Plus,
   Search,
@@ -26,7 +27,7 @@ import { factoryEnvironment } from "../src/state/factory";
 import { useEnvironmentQuery } from "../src/state/query";
 import { Connections } from "./Connections";
 import { FactoryProvider, useFactory } from "./context";
-import { agentNode, type Node, nodeAt, pending, personName, type Selection } from "./factory";
+import { agentNode, type Node, nodeAt, personName, type Selection, waitingOn } from "./factory";
 import { EntryForm, type EntryKind, type FormTarget, nouns, WhoAreYou } from "./Form";
 import { Avatar, IntegrationIcon } from "./Identity";
 import { Directory, type DirectoryMode, Inspector, Panel } from "./Inspector";
@@ -94,12 +95,12 @@ function Graph({
   const { directory, selected, expanded, form } = page;
   const [scopeKey, setScope] = useState<string | null>(null);
   const opened = nodeAt(graph, scopeKey);
-  const scope = opened?.kind === "team" && opened.members.length > 0 ? opened : null;
+  const scope = opened !== null && opened.inside.length > 0 ? opened : null;
   const [filters, setFilters] = useState(defaults);
   const [popup, setPopup] = useState<"filters" | "scope" | "add" | null>(null);
   const [askingWho, setAskingWho] = useState(viewer === null);
   const [reset, setReset] = useState(0);
-  const count = graph.nodes.flatMap((node) => pending(node, viewer)).length;
+  const count = graph.nodes.flatMap((node) => waitingOn(node, viewer)).length;
 
   const push = (change: Partial<Page>) => {
     setHistory((current) => [...current, { ...home, ...change }]);
@@ -195,11 +196,15 @@ function Graph({
                   <Network size={15} /> Organization
                 </button>
                 {graph.nodes
-                  .filter((node) => node.kind === "team" && node.members.length > 0)
+                  .filter((node) => node.inside.length > 0)
                   .map((node) => (
                     <button className="row" key={node.key} onClick={() => enter(node)}>
-                      <Layers size={15} />
-                      {node.name}
+                      {node.kind === "place" ? (
+                        <Monitor size={15} className="shrink-0" />
+                      ) : (
+                        <Layers size={15} className="shrink-0" />
+                      )}
+                      <span className="truncate">{node.name}</span>
                     </button>
                   ))}
                 <button className="row" onClick={() => show("People and places")}>
@@ -421,7 +426,9 @@ function Graph({
                           openForm({
                             kind,
                             id: null,
-                            ...(kind === "agents" && scope ? { preset: { team: scope.id } } : {}),
+                            ...(kind === "agents" && scope?.kind === "team"
+                              ? { preset: { team: scope.id } }
+                              : {}),
                           })
                         }
                       >
@@ -551,7 +558,7 @@ function LiveGraph({
   if (live.data === null)
     return <Message>{live.error ?? "Reading the graph from " + server.label + "…"}</Message>;
   return (
-    <FactoryProvider environmentId={server.id} snapshot={live.data}>
+    <FactoryProvider environmentId={server.id} label={server.label} snapshot={live.data}>
       <Graph {...{ servers, server, openServer }} />
     </FactoryProvider>
   );

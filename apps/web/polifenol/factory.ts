@@ -1,14 +1,16 @@
-// What the graph shows, read from the factory's files and from what its agents are doing.
-import type {
-  FactoryAgent,
-  FactoryChange,
-  FactoryDefinitions,
-  FactoryFlow,
-  FactoryKind,
-  FactoryPerson,
-  FactoryRun,
-  FactoryServicePermission,
-  FactorySnapshot,
+// What the graph shows, read from the factory's files and from what is at work in it.
+import {
+  type FactoryAgent,
+  type FactoryChange,
+  type FactoryDefinitions,
+  type FactoryFlow,
+  type FactoryKind,
+  factoryMainEnvironment,
+  type FactoryPerson,
+  type FactoryPlaceStatus,
+  type FactoryRun,
+  type FactoryServicePermission,
+  type FactorySnapshot,
 } from "@t3tools/contracts";
 import * as Equal from "effect/Equal";
 
@@ -28,14 +30,28 @@ export type Agent = {
   allowed: ReadonlyArray<string>;
   runs: Run[];
 };
-/** A team or an agent on the map. Its key is also its name in layout.yaml. */
+/** A tile on the map. The key of all but a chat is also its name in layout.yaml. */
 export type Node = {
-  kind: "team" | "agent";
+  kind: "team" | "agent" | "place" | "chat";
   id: string;
   key: string;
   name: string;
   color: string;
+  /** The agents it stands for. */
   members: Agent[];
+  runs: Run[];
+  /** What opening it shows. */
+  inside: Node[];
+  /** Key of the tile it opens from. */
+  within: string | null;
+};
+/** Somewhere chats run. Its tile holds the ones that are not with an agent of the graph. */
+export type Place = {
+  id: string;
+  name: string;
+  main: boolean;
+  /** Absent until it is heard from. */
+  status: FactoryPlaceStatus | undefined;
 };
 export type Flow = FactoryFlow & { id: string };
 export type Permission = FactoryServicePermission & { id: string; service: string; tool: string };
@@ -52,6 +68,9 @@ export type Graph = {
   /** What the map shows before opening a team. */
   nodes: Node[];
   agents: Map<string, Agent>;
+  places: Map<string, Place>;
+  /** Every chat at work, by its tile's key. */
+  chats: Map<string, Node>;
   flows: Flow[];
   services: Service[];
   permissions: Map<string, Permission>;
@@ -81,7 +100,20 @@ export function colorOf(value: string | undefined, id: string) {
   return palette[colorNames[sum % colorNames.length]!];
 }
 
-export function buildGraph(definitions: FactoryDefinitions, runs: FactorySnapshot["runs"]): Graph {
+const activity: Run["state"][] = ["needs_you", "failed", "running", "starting", "waiting", "idle"];
+/** What wants a look first, then the latest. */
+const byActivity = (a: Run, b: Run) =>
+  activity.indexOf(a.state) - activity.indexOf(b.state) || b.updated_at.localeCompare(a.updated_at);
+
+export const chatKey = (run: Run) => "chat." + run.environment + "/" + run.id;
+
+export function buildGraph(
+  definitions: FactoryDefinitions,
+  snapshot: Pick<FactorySnapshot, "runs" | "places">,
+  /** What the connected server calls itself, for when the files don't. */
+  serverName: string,
+): Graph {
+  const runs = [...snapshot.runs].sort(byActivity);
   const services = Object.entries(definitions.services).map(([id, service]): Service => ({
     id,
     name: service.name,
@@ -115,29 +147,89 @@ export function buildGraph(definitions: FactoryDefinitions, runs: FactorySnapsho
         tasks,
         required,
         allowed: entry.tools ? known(entry.tools) : required,
-        runs: runs
-          .filter((run) => run.agent === id)
-          .sort((a, b) => b.updated_at.localeCompare(a.updated_at)),
+        runs: runs.filter((run) => run.agent === id),
       };
       return [id, agent] as const;
     }),
   );
-  const teams = Object.entries(definitions.teams).map(([id, team]): Node => ({
-    kind: "team",
-    id,
-    key: "team." + id,
-    name: team.name,
-    color: colorOf(team.color, id),
-    members: [...agents.values()].filter((agent) => agent.entry.team === id),
-  }));
+  const teams = Object.entries(definitions.teams).map(([id, team]): Node => {
+    const members = [...agents.values()].filter((agent) => agent.entry.team === id);
+    return {
+      kind: "team",
+      id,
+      key: "team." + id,
+      name: team.name,
+      color: colorOf(team.color, id),
+      members,
+      runs: members.flatMap((agent) => agent.runs),
+      inside: members.map(agentNode),
+      within: null,
+    };
+  });
+  const main = factoryMainEnvironment(definitions);
+  const places = new Map(
+    [...new Set([...Object.keys(definitions.environments), ...Object.keys(snapshot.places)])].map(
+      (id): [string, Place] => [
+        id,
+        {
+          id,
+          name: definitions.environments[id]?.name ?? (id === main ? serverName : id),
+          main: id === main,
+          status: snapshot.places[id],
+        },
+      ],
+    ),
+  );
+  const chats = new Map(
+    runs.map((run): [string, Node] => {
+      const agent = run.agent === undefined ? undefined : agents.get(run.agent);
+      const key = chatKey(run);
+      return [
+        key,
+        {
+          kind: "chat",
+          id: run.id,
+          key,
+          name: run.title,
+          color: agent?.color ?? palette.slate,
+          members: agent ? [agent] : [],
+          runs: [run],
+          inside: [],
+          within: agent ? "agent." + agent.id : "environment." + run.environment,
+        },
+      ];
+    }),
+  );
+  const placeNodes = [...places.values()].flatMap(({ id, name, main, status }): Node[] => {
+    const key = "environment." + id;
+    const inside = [...chats.values()].filter((chat) => chat.within === key);
+    // Someone's computer stays on the map while it is quiet, so it is clear that it is connected.
+    if (inside.length === 0 && (main || status === undefined)) return [];
+    return [
+      {
+        kind: "place",
+        id,
+        key,
+        name,
+        color: palette.slate,
+        members: [],
+        runs: inside.flatMap((chat) => chat.runs),
+        inside,
+        within: null,
+      },
+    ];
+  });
   return {
     definitions,
     people: Object.entries(definitions.people).map(([id, person]) => ({ id, ...person })),
     nodes: [
       ...teams,
       ...[...agents.values()].filter((agent) => agent.entry.team === undefined).map(agentNode),
+      ...placeNodes,
     ],
     agents,
+    places,
+    chats,
     flows: Object.entries(definitions.flows).map(([id, flow]) => ({ id, ...flow })),
     services,
     permissions,
@@ -152,13 +244,17 @@ export function agentNode(agent: Agent): Node {
     name: agent.name,
     color: agent.color,
     members: [agent],
+    runs: agent.runs,
+    inside: [],
+    within: agent.entry.team === undefined ? null : "team." + agent.entry.team,
   };
 }
 
 export function nodeAt(graph: Graph, key: string | null): Node | null {
   if (key === null) return null;
   const agent = key.startsWith("agent.") ? graph.agents.get(key.slice(6)) : undefined;
-  return agent ? agentNode(agent) : (graph.nodes.find((node) => node.key === key) ?? null);
+  if (agent) return agentNode(agent);
+  return graph.chats.get(key) ?? graph.nodes.find((node) => node.key === key) ?? null;
 }
 
 /** The team an agent is in, or the agent itself without one. */
@@ -171,6 +267,7 @@ export function groupOf(graph: Graph, agent: Agent): Node {
 
 export const agentName = (graph: Graph, id: string) => graph.agents.get(id)?.name ?? id;
 export const personName = (graph: Graph, id: string) => graph.definitions.people[id]?.name ?? id;
+export const placeName = (graph: Graph, id: string) => graph.places.get(id)?.name ?? id;
 
 /** Names of the services a node's agents can reach. */
 export function integrations(graph: Graph, node: Node) {
@@ -188,12 +285,14 @@ export function connections(graph: Graph, node: Node) {
   return graph.flows.filter((flow) => ids.has(flow.from) || ids.has(flow.to));
 }
 
-/** The node's chats waiting on somebody, or only on the agents one person owns. */
-export function pending(node: Node, owner?: string | null) {
-  return node.members
-    .filter((agent) => owner === undefined || agent.owner === owner)
-    .flatMap((agent) => agent.runs.filter((run) => run.state === "needs_you"));
-}
+const needsAnswer = (run: Run) => run.state === "needs_you";
+/** The node's chats waiting on somebody. */
+export const waitingIn = (node: Node) => node.runs.filter(needsAnswer);
+/** The ones waiting on this person, as the owner of the agent. Nobody knows whose the others are. */
+export const waitingOn = (node: Node, person: string | null) =>
+  node.members
+    .filter((agent) => agent.owner === person)
+    .flatMap((agent) => agent.runs.filter(needsAnswer));
 
 export type Status = "Running" | "Waiting" | "Failed" | "Idle";
 const runStatus: Record<Run["state"], Status> = {
@@ -206,7 +305,7 @@ const runStatus: Record<Run["state"], Status> = {
 };
 export const statusOfRun = (run: Run) => runStatus[run.state];
 export function nodeStatus(node: Node): Status {
-  const found = new Set(node.members.flatMap((agent) => agent.runs.map(statusOfRun)));
+  const found = new Set(node.runs.map(statusOfRun));
   return (["Waiting", "Running", "Failed"] as const).find((status) => found.has(status)) ?? "Idle";
 }
 
@@ -258,6 +357,7 @@ export function removal(
       if (from === id || to === id) changes.push({ kind: "flows", id: flow, after: null });
     unplace("agent." + id);
   }
+  if (kind === "environments") unplace("environment." + id);
   if (kind === "teams") {
     for (const [agent, { team, ...entry }] of Object.entries(definitions.agents)) {
       if (team !== id) continue;

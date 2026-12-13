@@ -7,6 +7,7 @@ import {
   Hand,
   Layers,
   MessageSquare,
+  MessagesSquare,
   Minus,
   Plus,
   RotateCcw,
@@ -16,21 +17,20 @@ import {
   Zap,
   type LucideIcon,
 } from "lucide-react";
-import { agentWarning, useFactory } from "./context";
+import { agentWarning, useFactory, useProjectTitle } from "./context";
 import {
   agentName,
-  agentNode,
   type Flow,
   type Graph,
-  groupOf,
   integrations,
   type Node,
   nodeAt,
   nodeStatus,
-  pending,
   personName,
   type Selection,
   type Status,
+  waitingIn,
+  waitingOn,
 } from "./factory";
 import { Identity, IntegrationIcon } from "./Identity";
 
@@ -150,6 +150,16 @@ function teamSpot(index: number, count: number): FactoryPosition {
   };
 }
 
+/** How many of a place's chats are drawn when it is opened. Its panel lists all. */
+const CHATS_IN_PLACE = 30;
+/** What a tile shows once it is opened. Chats keep their order as they start and stop. */
+const shownIn = ({ kind, inside }: Node) =>
+  kind === "place"
+    ? inside.slice(0, CHATS_IN_PLACE).sort((a, b) => a.key.localeCompare(b.key))
+    : inside;
+/** What comes out of it when zooming in. Nobody lays out the map for a computer's many chats. */
+const spreadOf = ({ kind, inside }: Node) => (kind === "place" ? [] : inside);
+
 function layout(
   nodes: readonly Node[],
   scope: Node | null,
@@ -164,16 +174,18 @@ function layout(
   const spread = Math.max(1, zoom);
   const progress = expansion(zoom);
   const size = 46;
+  // A chat is gone once it is settled, so it has no place of its own to be dragged to.
+  const areaOf = (node: Node, area: Point) => (portrait || node.kind === "chat" ? null : area);
   if (scope) {
-    const count = scope.members.length;
-    return scope.members.map((agent, index) => {
-      const node = agentNode(agent);
+    const shown = shownIn(scope);
+    const count = shown.length;
+    return shown.map((node, index) => {
       const position = saved[node.key] ?? teamSpot(index, count);
       const step = Math.max(0.1, Math.min(0.28, 0.9 / count));
       return {
         ...node,
         position,
-        area: portrait ? null : { x: w * spread, y: h * spread },
+        area: areaOf(node, { x: w * spread, y: h * spread }),
         x: portrait ? 0 : (position.x - 0.5) * w * spread,
         y: portrait
           ? (index - (count - 1) / 2) * step * h * spread
@@ -196,7 +208,7 @@ function layout(
   let total = 0;
   for (let index = 0; index < order.length; index += 2) {
     const pair = order.slice(index, index + 2);
-    const rows = Math.max(3, ...pair.map((node) => node.members.length));
+    const rows = Math.max(3, ...pair.map((node) => spreadOf(node).length));
     lanes.push({ nodes: pair, top: total, height: rows });
     total += rows;
   }
@@ -204,7 +216,7 @@ function layout(
 
   return nodes.flatMap((group): Placed[] => {
     const position = spots[group.key]!;
-    const area = portrait ? null : { x: w * spread, y: (h - 70) * spread };
+    const area = areaOf(group, { x: w * spread, y: (h - 70) * spread });
     let x = (position.x - 0.5) * w * spread;
     let y = ((position.y - 0.52) * (h - 70) - 14) * spread;
     if (portrait) {
@@ -213,25 +225,22 @@ function layout(
       x = side * w * (1 + 0.1 * progress) * spread;
       y = ((lane.top + lane.height / 2 - total / 2) * unit - 36) * spread;
     }
-    const count = group.members.length;
-    if (group.kind === "agent" || !progress || !count)
-      return [{ ...group, position, area, x, y, size, visibility: 1 }];
+    const shown = spreadOf(group);
+    const count = shown.length;
+    if (!progress || !count) return [{ ...group, position, area, x, y, size, visibility: 1 }];
 
     // Each child starts at its parent's position. Flows follow it out.
-    const inside = { x: w * 0.182 * progress * spread, y: h * 0.387 * progress * spread };
-    const children = group.members.map((agent, index): Placed => {
-      const node = agentNode(agent);
+    const room = { x: w * 0.182 * progress * spread, y: h * 0.387 * progress * spread };
+    const children = shown.map((node, index): Placed => {
       const position = saved[node.key] ?? teamSpot(index, count);
-      const dx = portrait
-        ? (index % 2 ? 9 : -9) * progress * spread
-        : (position.x - 0.5) * inside.x;
+      const dx = portrait ? (index % 2 ? 9 : -9) * progress * spread : (position.x - 0.5) * room.x;
       const dy = portrait
         ? (index - (count - 1) / 2) * unit * progress * spread
-        : (position.y - 0.445) * inside.y;
+        : (position.y - 0.445) * room.y;
       return {
         ...node,
         position,
-        area: portrait ? null : inside,
+        area: areaOf(node, room),
         x: x + dx,
         y: y + dy,
         size,
@@ -450,14 +459,17 @@ function GraphNode({
   const factory = useFactory();
   const { graph, viewer } = factory;
   const { size, members } = node;
-  const cluster = node.kind === "team";
-  const waiting = pending(node);
-  const mine = pending(node, viewer).length > 0;
+  const cluster = node.kind === "team" || node.kind === "place";
+  const offline = node.kind === "place" && graph.places.get(node.id)?.status?.online === false;
+  const project = useProjectTitle();
+  const waiting = waitingIn(node);
+  const mine = waitingOn(node, viewer).length > 0;
   const status = nodeStatus(node);
   const owner = members.find((agent) => agent.id === waiting[0]?.agent)?.owner;
-  const working = members.flatMap((agent) =>
-    agent.runs.filter((run) => run.state === "running" || run.state === "starting"),
-  ).length;
+  const working =
+    node.kind === "chat"
+      ? 0
+      : node.runs.filter((run) => run.state === "running" || run.state === "starting").length;
   const warning = members.map((agent) => agentWarning(agent, factory)).find(Boolean);
   const logos = integrations(graph, node)
     .map((id) => graph.definitions.services[id]!.name)
@@ -475,7 +487,7 @@ function GraphNode({
       style={{
         left: node.x,
         top: node.y,
-        width: 138 + size,
+        width: (node.kind === "chat" ? 168 : 138) + size,
         height: size + 20,
         color: node.color,
         opacity: (muted ? 0.23 : 1) * node.visibility,
@@ -490,10 +502,10 @@ function GraphNode({
         aria-label={
           node.name +
           ", " +
-          status.toLowerCase() +
+          (offline ? "offline" : status.toLowerCase()) +
           (mine ? ", needs you" : "") +
           (warning ? ", " + warning : "") +
-          (cluster ? ", open team details" : "")
+          (cluster ? `, open ${node.kind} details` : "")
         }
         style={{ color: node.color }}
         aria-pressed={selected}
@@ -511,15 +523,22 @@ function GraphNode({
           />
         </span>
         <span className="min-w-0 flex-1">
-          <span className="block truncate text-[13px] font-semibold leading-5 tracking-tight text-ink">
+          <span
+            className={`font-semibold tracking-tight text-ink ${node.kind === "chat" ? "line-clamp-2 text-[12px] leading-4 wrap-anywhere" : "block truncate text-[13px] leading-5"}`}
+          >
             {node.name}
           </span>
-          <span className="mt-1 flex h-4 items-center gap-1.5">
+          <span
+            className={`flex h-4 items-center gap-1.5 ${node.kind === "chat" ? "mt-0.5" : "mt-1"}`}
+          >
             {cluster && (
               <span className="mr-0.5 flex items-center gap-1 border-r border-line pr-1.5 text-[11px] font-medium text-muted last:border-0">
-                <Layers size={12} />
-                {members.length}
+                {node.kind === "place" ? <MessagesSquare size={12} /> : <Layers size={12} />}
+                {offline ? "Offline" : node.inside.length}
               </span>
+            )}
+            {node.kind === "chat" && (
+              <span className="truncate text-[11px] text-muted">{project(node.runs[0]!)}</span>
             )}
             {logos.slice(0, 3).map((tool) => (
               <IntegrationIcon key={tool} name={tool} size={14} />
@@ -534,7 +553,7 @@ function GraphNode({
             className={`absolute -top-3.5 right-1 flex items-center gap-1 whitespace-nowrap rounded-md border px-1.5 py-0.5 text-[10px] font-semibold ${mine ? "border-warning/40 bg-notice text-warning" : "border-line bg-panel text-muted"}`}
           >
             <Hand size={11} />
-            {mine ? "You" : personName(graph, owner ?? "").split(" ")[0]}
+            {mine ? "You" : owner ? personName(graph, owner).split(" ")[0] : "Waiting"}
           </span>
         )}
         {(working > 0 || warning) && (
@@ -620,10 +639,11 @@ export function FactoryMap({ place, scope, enter, selected, select, filters }: M
   const wires = placeWires(nodes, links, zoom >= 0.95 && filters.labels && !small, scope !== null);
   const selectedNode = selected && "node" in selected ? nodeAt(graph, selected.node) : null;
   const active = (node: Node) =>
-    selectedNode?.key === node.key ||
-    selectedNode?.members.some((agent) => node.key === "agent." + agent.id) ||
-    (selectedNode?.kind === "agent" && groupOf(graph, selectedNode.members[0]!).key === node.key);
-  const mine = (node: Node) => pending(node, viewer).length > 0;
+    selectedNode !== null &&
+    (selectedNode.key === node.key ||
+      selectedNode.key === node.within ||
+      selectedNode.within === node.key);
+  const mine = (node: Node) => waitingOn(node, viewer).length > 0;
   const involved = (node: Node) =>
     !filters.service || integrations(graph, node).includes(filters.service);
   const relevant = (node: Placed) =>
@@ -795,13 +815,13 @@ export function FactoryMap({ place, scope, enter, selected, select, filters }: M
               muted={(filters.mine && !mine(node)) || !relevant(node)}
               open={() => {
                 window.clearTimeout(pendingClick.current);
-                if (node.kind === "agent") select({ node: node.key });
+                if (node.inside.length === 0) select({ node: node.key });
                 else
                   pendingClick.current = window.setTimeout(() => select({ node: node.key }), 320);
               }}
               expand={() => {
                 window.clearTimeout(pendingClick.current);
-                if (node.kind === "team") enter(node);
+                if (node.inside.length > 0) enter(node);
               }}
             />
           ))}
@@ -814,6 +834,11 @@ export function FactoryMap({ place, scope, enter, selected, select, filters }: M
         >
           <ArrowLeft size={15} /> Organization <ChevronRight size={13} />
           {scope.name}
+          {scope.kind === "place" && scope.inside.length > CHATS_IN_PLACE && (
+            <span className="text-muted">
+              · {CHATS_IN_PLACE} of {scope.inside.length} chats
+            </span>
+          )}
         </button>
       )}
       <div className="floating absolute bottom-5 left-5 flex items-center p-1">

@@ -35,14 +35,14 @@ const encodeStreamItem = Schema.encodeEffect(
 const encodeHistoryPage = Schema.encodeEffect(Schema.toCodecJson(OrchestrationV2ThreadHistoryPage));
 const encodeItem = Schema.encodeEffect(Schema.toCodecJson(OrchestrationV2GetTurnItemResult));
 
-const refusal = (status: number, error: string) =>
+export const refusal = (status: number, error: string) =>
   HttpServerResponse.jsonUnsafe({ error }, { status, headers: NO_STORE });
 
 /**
  * Admits a peer link's session, as `/mcp` does: no browser origin, the link's own bearer, and no
- * managed policy turning links off here. Every access level may read, as each reads through `/mcp`.
+ * managed policy turning links off here. Every access level is admitted.
  */
-const admitLink = Effect.gen(function* () {
+export const admitLinkSession = Effect.gen(function* () {
   const request = yield* HttpServerRequest.HttpServerRequest;
   if (request.headers.origin !== undefined) return refusal(403, "origin_not_allowed");
   const auth = yield* EnvironmentAuth.EnvironmentAuth;
@@ -55,6 +55,14 @@ const admitLink = Effect.gen(function* () {
   if (settings.managedPolicy?.limits?.linkedEnvironments === false) {
     return refusal(403, "linked_environments_off");
   }
+  return { request, session: client.value, verify };
+});
+
+/** Admits a link to a thread: every access level may read, as each reads through `/mcp`. */
+const admitLink = Effect.gen(function* () {
+  const admitted = yield* admitLinkSession;
+  if (HttpServerResponse.isHttpServerResponse(admitted)) return admitted;
+  const { request, session, verify } = admitted;
   const params = new URLSearchParams(request.url.split("?", 2)[1] ?? "");
   const threadId = params.get("thread");
   if (!threadId) return refusal(400, "invalid_request");
@@ -67,7 +75,7 @@ const admitLink = Effect.gen(function* () {
   return {
     threadId: shell.value.id,
     params,
-    linkExpiresAt: client.value.linkExpiresAt,
+    linkExpiresAt: session.linkExpiresAt,
     /** Completes once the link's session no longer admits it. */
     revoked: verify.pipe(
       Effect.repeat({
@@ -78,7 +86,7 @@ const admitLink = Effect.gen(function* () {
   };
 });
 
-const withLinkExpiry = (
+export const withLinkExpiry = (
   response: HttpServerResponse.HttpServerResponse,
   linkExpiresAt: DateTime.Utc | undefined,
 ) =>

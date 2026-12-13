@@ -6,7 +6,16 @@ import { useState, type ReactNode } from "react";
 
 import { runtimeModeConfig } from "../src/components/chat/runtimeModeConfig";
 import { useFactory } from "./context";
-import { type Change, colorNames, colorOf, entryAt, newId, personName, removal } from "./factory";
+import {
+  type Change,
+  colorNames,
+  colorOf,
+  entryAt,
+  newId,
+  personName,
+  placeName,
+  removal,
+} from "./factory";
 import { entryFields, type Field, tidy } from "./fields";
 import { Avatar, IntegrationIcon } from "./Identity";
 import { flowKinds } from "./Map";
@@ -59,7 +68,7 @@ function useOptions(to: FactoryReference): { value: string; label: string }[] {
     const ids = Object.keys(definitions.environments);
     return [...new Set([server, ...ids])].map((id) => ({
       value: id,
-      label: id === server ? id + " (this server)" : id,
+      label: placeName(graph, id) + (id === server ? " (this server)" : ""),
     }));
   }
   return Object.entries(definitions[to]).map(([value, { name }]) => ({ value, label: name }));
@@ -470,7 +479,7 @@ const notes: Partial<Record<EntryKind, string>> = {
   flows: "Flows are saved and shown on the graph. They don't start agents yet.",
   services: "Permissions are saved here and not enforced yet.",
   environments:
-    "Only agents on this server can be started for now. Other computers and Vercel are saved, not connected yet.",
+    "A computer adds itself once T3 Code on it shares what runs there, in Settings → Environments. Vercel is saved, not connected yet.",
 };
 
 export function EntryForm({
@@ -499,7 +508,6 @@ export function EntryForm({
   });
   // They may say who they are only once the form is open.
   const draft: Draft = id === null && kind === "agents" ? { owner: viewer ?? "", ...typed } : typed;
-  const [typedId, setTypedId] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);
@@ -508,12 +516,16 @@ export function EntryForm({
   const noun = nouns[kind];
   const name = String(draft.name ?? "") || id || "";
   const moved = id !== null && !busy && !Equal.equals(current, before);
-  const fields = entryFields[kind].filter(
-    ({ key }) =>
-      // Tools have their own editor, and the team's color wins over the agent's.
-      !(kind === "agents" && (key === "tools" || (key === "color" && draft.team))),
-  );
-  const asksId = id === null && !entryFields[kind].some(({ key }) => key === "name");
+  const fields = entryFields[kind]
+    .filter(
+      ({ key }) =>
+        // Tools have their own editor, and the team's color wins over the agent's.
+        !(kind === "agents" && (key === "tools" || (key === "color" && draft.team))) &&
+        // The server writes it.
+        key !== "t3_environment",
+    )
+    // A new entry takes its id from its name.
+    .map((field) => (field.key === "name" && id === null ? { ...field, optional: false } : field));
 
   async function run(changes: Change[], summary: string, then: () => void) {
     setBusy(true);
@@ -536,7 +548,7 @@ export function EntryForm({
       }),
     ) as Draft;
     const flow = kind === "flows" ? `${String(draft.from)}-${String(draft.to)}` : null;
-    const entryId = id ?? (newId(flow ?? (asksId ? typedId : name), definitions[kind]) as string);
+    const entryId = id ?? (newId(flow ?? name, definitions[kind]) as string);
     const changes: Change[] = [{ kind, id: entryId, before, after }];
     const place = "agent." + entryId;
     // A position is inside the team it was set in, so it means nothing in another.
@@ -587,16 +599,6 @@ export function EntryForm({
         </div>
       )}
       <fieldset disabled={!canEdit || busy} className="min-w-0 space-y-5">
-        {asksId && kind !== "flows" && (
-          <Labeled label="Name" hint="Lowercase letters, digits and dashes, such as office-mac.">
-            <input
-              className={control}
-              required
-              value={typedId}
-              onChange={(event) => setTypedId(event.target.value)}
-            />
-          </Labeled>
-        )}
         {fields.map((field) =>
           kind === "agents" && field.key === "provider" ? (
             <ProviderFields key="provider" draft={draft} set={set} />

@@ -5,6 +5,7 @@ import {
   Headphones,
   ListFilter,
   BookOpen,
+  MessageSquare,
   MessagesSquare,
   ShoppingBag,
   ShoppingCart,
@@ -168,13 +169,20 @@ export function Identity({
   size = 32,
   tile = false,
 }: {
-  node: Pick<Node, "name" | "color">;
+  node: Pick<Node, "kind" | "name" | "color">;
   size?: number;
   tile?: boolean;
 }) {
-  const Icon = icons[node.name] ?? Bot;
-  const provider =
-    node.name === "Slack Intake" ? "Slack" : node.name === "GitHub Sync" ? "GitHub" : null;
+  // Chats and computers are named by people, so their names say nothing about what they are.
+  const named = node.kind === "team" || node.kind === "agent";
+  const Icon = named ? (icons[node.name] ?? Bot) : node.kind === "chat" ? MessageSquare : Monitor;
+  const provider = !named
+    ? null
+    : node.name === "Slack Intake"
+      ? "Slack"
+      : node.name === "GitHub Sync"
+        ? "GitHub"
+        : null;
   return (
     <span
       className={

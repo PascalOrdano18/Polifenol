@@ -119,7 +119,7 @@ const readFile = (kind: FactoryKind, text: string): ReadFile => {
           : path.length > 1
             ? "This is not a field here"
             : kind === "layout"
-              ? "Expected team.<id> or agent.<id>"
+              ? "Expected team.<id>, agent.<id> or environment.<id>"
               : "An id takes lowercase letters, digits and dashes";
       return { file, message: said(path, message), line: at(path) };
     }),

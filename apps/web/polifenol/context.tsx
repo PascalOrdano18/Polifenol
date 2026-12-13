@@ -3,19 +3,21 @@ import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
-import type {
-  EnvironmentId,
-  FactoryProblem,
-  FactorySnapshot,
-  ProjectId,
-  ServerProvider,
-  ThreadId,
+import {
+  type EnvironmentId,
+  factoryMainEnvironment,
+  type FactoryProblem,
+  type FactorySnapshot,
+  type ProjectId,
+  type ServerProvider,
+  type ThreadId,
 } from "@t3tools/contracts";
 import * as Schema from "effect/Schema";
 import { createContext, use, useState, type ReactNode } from "react";
 
 import { stackedThreadToast, toastManager } from "../src/components/ui/toast";
 import { useLocalStorage } from "../src/hooks/useLocalStorage";
+import { useProjects } from "../src/state/entities";
 import { useEnvironmentProviders } from "../src/state/environments";
 import { factoryEnvironment } from "../src/state/factory";
 import { useAtomCommand } from "../src/state/use-atom-command";
@@ -25,8 +27,8 @@ import {
   buildGraph,
   type Change,
   type Graph,
-  newId,
   type PendingEdits,
+  type Run,
   toFactoryChange,
   unsettled,
   withEdits,
@@ -67,10 +69,12 @@ const failureText = (result: Parameters<typeof squashAtomCommandFailure>[0]) => 
 
 export function FactoryProvider({
   environmentId,
+  label,
   snapshot,
   children,
 }: {
   environmentId: EnvironmentId;
+  label: string;
   snapshot: FactorySnapshot;
   children: ReactNode;
 }) {
@@ -89,14 +93,11 @@ export function FactoryProvider({
   const edit = useAtomCommand(factoryEnvironment.edit, { reportFailure: false });
   const startAgent = useAtomCommand(factoryEnvironment.start, { reportFailure: false });
 
-  const declared = Object.entries(definitions.environments).find(
-    ([, { main }]) => main === true,
-  )?.[0];
-  const server = declared ?? newId("main-server", definitions.environments);
+  const server = factoryMainEnvironment(definitions);
 
   const save: Factory["save"] = async (wanted, summary, person = viewer ?? undefined) => {
     const needsServer =
-      declared === undefined &&
+      !Object.hasOwn(definitions.environments, server) &&
       wanted.some(({ kind, after }) => kind === "agents" && runsOn(after) === server);
     const changes: Change[] = needsServer
       ? [{ kind: "environments", id: server, after: { type: "t3", main: true } }, ...wanted]
@@ -119,7 +120,7 @@ export function FactoryProvider({
 
   const value: Factory = {
     environmentId,
-    graph: buildGraph(definitions, snapshot.runs),
+    graph: buildGraph(definitions, snapshot, label),
     directory: snapshot.directory,
     problems: snapshot.problems,
     canEdit: allowed && snapshot.problems.length === 0,
@@ -151,6 +152,16 @@ export function useFactory() {
   const factory = use(FactoryContext);
   if (factory === null) throw new Error("The graph's data was read outside its provider.");
   return factory;
+}
+
+/** Names the project of a chat. Another computer says it; this server's projects are known here. */
+export function useProjectTitle() {
+  const { environmentId } = useFactory();
+  const projects = useProjects();
+  return ({ project, project_title }: Run) =>
+    project_title ??
+    projects.find((item) => item.environmentId === environmentId && item.id === project)?.title ??
+    "";
 }
 
 /** Why an agent can't run where its entry says, as far as the connected server knows. */
