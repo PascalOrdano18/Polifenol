@@ -3,13 +3,14 @@ import { memberInitials } from "@t3tools/client-runtime/state/members";
 import {
   type EnvironmentId,
   type Member,
+  type MemberId,
   type MemberRole,
   type MembersInviteInput,
   type MembersInviteResult,
   OWNER_MEMBER_ID,
 } from "@t3tools/contracts";
 import { CheckIcon, CopyIcon, PlusIcon } from "lucide-react";
-import { T, useGT, useMessages, msg } from "gt-react";
+import { T, useGT, useMessages, msg, part, plural } from "gt-react";
 import { useId, useState } from "react";
 
 import { requestConfirmDialog } from "~/confirmDialog";
@@ -43,10 +44,13 @@ const ROLE_LABELS = {
 export function MembersSettings({
   environmentId,
   servedByEnvironment,
+  sessionCounts,
 }: {
   readonly environmentId: EnvironmentId;
   /** Whether this page is served by the environment, so its own address is the invite link. */
   readonly servedByEnvironment: boolean;
+  /** Each member's signed-in sessions; null when this client cannot read access. */
+  readonly sessionCounts: ReadonlyMap<MemberId, number> | null;
 }) {
   const gt = useGT();
   const snapshot = useEnvironmentQuery(
@@ -89,6 +93,7 @@ export function MembersSettings({
           environmentId={environmentId}
           member={member}
           isMe={member.id === snapshot.me}
+          sessionCount={sessionCounts === null ? null : (sessionCounts.get(member.id) ?? 0)}
           canInvite={canInvite}
           inviting={inviting}
           onNewLink={() => void issueInvite({ memberId: member.id })}
@@ -115,6 +120,7 @@ function MemberRow({
   environmentId,
   member,
   isMe,
+  sessionCount,
   canInvite,
   inviting,
   onNewLink,
@@ -122,6 +128,7 @@ function MemberRow({
   readonly environmentId: EnvironmentId;
   readonly member: Member;
   readonly isMe: boolean;
+  readonly sessionCount: number | null;
   readonly canInvite: boolean;
   readonly inviting: boolean;
   readonly onNewLink: () => void;
@@ -176,8 +183,24 @@ function MemberRow({
                 </Badge>
               ) : null}
             </div>
-            {member.email === undefined ? null : (
-              <p className="truncate text-xs text-muted-foreground">{member.email}</p>
+            {member.email === undefined && sessionCount === null ? null : (
+              <p className="truncate text-xs text-muted-foreground">
+                {[
+                  member.email,
+                  sessionCount === null
+                    ? undefined
+                    : gt`${plural(
+                        { count: sessionCount },
+                        {
+                          "=0": "No active sessions",
+                          one: part`${{ count: sessionCount }} active session`,
+                          other: part`${{ count: sessionCount }} active sessions`,
+                        },
+                      )}`,
+                ]
+                  .filter((detail) => detail !== undefined)
+                  .join(" · ")}
+              </p>
             )}
           </div>
         </div>

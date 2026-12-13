@@ -20,6 +20,7 @@ import {
   type AuthPairingCredentialResult,
   type AdvertisedEndpoint,
   type EnvironmentId,
+  type MemberId,
 } from "@t3tools/contracts";
 import {
   isAtomCommandInterrupted,
@@ -523,6 +524,8 @@ function ConnectedDurationTooltip({ lastConnectedAt }: { lastConnectedAt: string
 
 type ConnectedClientListRowProps = {
   clientSession: ServerClientSessionRecord;
+  /** The member the session signs in as, when known. */
+  memberName: string | undefined;
   revokingClientSessionId: string | null;
   onRevokeSession: (sessionId: ServerClientSessionRecord["sessionId"]) => void;
   canRevoke: boolean;
@@ -530,6 +533,7 @@ type ConnectedClientListRowProps = {
 
 const ConnectedClientListRow = memo(function ConnectedClientListRow({
   clientSession,
+  memberName,
   revokingClientSessionId,
   onRevokeSession,
   canRevoke,
@@ -570,7 +574,12 @@ const ConnectedClientListRow = memo(function ConnectedClientListRow({
               }
               dotClassName={isLive ? "bg-success" : "bg-muted-foreground/30"}
             />
-            <h3 className="text-sm font-medium text-foreground">{primaryLabel}</h3>
+            <h3 className="text-sm font-medium text-foreground">
+              {primaryLabel}
+              {memberName === undefined ? null : (
+                <span className="font-normal text-muted-foreground"> · {memberName}</span>
+              )}
+            </h3>
             {clientSession.current ? (
               <span className="text-3xs text-muted-foreground/80 rounded-md border border-border/50 bg-muted/50 px-1 py-0.5">
                 <T>This device</T>
@@ -893,6 +902,8 @@ type PairingClientsListProps = {
   onRevokePairingLink: (id: string) => void;
   onRevokeClientSession: (sessionId: ServerClientSessionRecord["sessionId"]) => void;
   canRevoke: boolean;
+  /** Members' names by id, to say whose each session is. */
+  memberNames?: ReadonlyMap<MemberId, string>;
 };
 
 export const PairingClientsList = memo(function PairingClientsList({
@@ -910,6 +921,7 @@ export const PairingClientsList = memo(function PairingClientsList({
   onRevokePairingLink,
   onRevokeClientSession,
   canRevoke,
+  memberNames,
 }: PairingClientsListProps) {
   return (
     <>
@@ -933,6 +945,11 @@ export const PairingClientsList = memo(function PairingClientsList({
         <ConnectedClientListRow
           key={clientSession.sessionId}
           clientSession={clientSession}
+          memberName={
+            clientSession.memberId === undefined
+              ? undefined
+              : memberNames?.get(clientSession.memberId)
+          }
           revokingClientSessionId={revokingClientSessionId}
           onRevokeSession={onRevokeClientSession}
           canRevoke={canRevoke}

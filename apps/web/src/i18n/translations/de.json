@@ -23552,5 +23552,16 @@
   "e4fb6f05a843a642": "E-Mail (optional)",
   "882899ce03a4baa3": "Rolle",
   "df19b16d96c7305d": "Gib diesen Kopplungscode weiter. Um ihn als Link oder QR-Code für eine andere Adresse zu teilen, nutze den offenen Link unter Autorisierte Clients.",
-  "3e4dc8b21736ff76": "Gib diesen Link weiter. Er funktioniert einmal, auf einem Gerät, und läuft in 7 Tagen ab."
+  "3e4dc8b21736ff76": "Gib diesen Link weiter. Er funktioniert einmal, auf einem Gerät, und läuft in 7 Tagen ab.",
+  "b892c2f9cc7cc61a": [
+    [
+      "count",
+      "plural",
+      {
+        "=0": "Keine aktiven Sitzungen",
+        "one": [["count"], " aktive Sitzung"],
+        "other": [["count"], " aktive Sitzungen"]
+      }
+    ]
+  ]
 }
