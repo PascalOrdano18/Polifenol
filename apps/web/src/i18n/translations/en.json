@@ -23366,5 +23366,12 @@
   "3c0542507815298b": "Pause demo",
   "db1a415a76673ea5": "Play demo",
   "fe2705a1000b4615": "Demo",
-  "38e1efa0e1e78722": "Hide demo"
+  "38e1efa0e1e78722": "Hide demo",
+  "56391a1b6cf491de": "Editing",
+  "73ed43045373bba4": "Writing tests",
+  "90472a38bd667f70": "Running checks",
+  "9d8eaf2db6aef5b5": "Spawned",
+  "d214ea6f26024cf5": "Handoff",
+  "d60b6b409d88cae5": "Merged",
+  "f932f388907dace5": "Checks passed"
 }

@@ -100,6 +100,29 @@
   }
 }
 
+@keyframes graph-worker {
+  from {
+    opacity: 0;
+    scale: 0.45;
+  }
+  65% {
+    scale: 1.14;
+  }
+  to {
+    opacity: 1;
+    scale: 1;
+  }
+}
+
+@keyframes graph-merge {
+  from {
+    box-shadow: 0 0 0 0 color-mix(in srgb, currentColor 40%, transparent);
+  }
+  to {
+    box-shadow: 0 0 0 12px transparent;
+  }
+}
+
 @keyframes graph-arrival {
   from {
     opacity: 0.25;
@@ -118,6 +141,12 @@
   @media (prefers-reduced-motion: no-preference) {
     .factory-graph .graph-signal {
       animation: graph-signal 1.8s ease-in-out;
+    }
+    .factory-graph .graph-worker {
+      animation: graph-worker 440ms ease-out;
+    }
+    .factory-graph .graph-merge {
+      animation: graph-merge 950ms ease-out;
     }
     .factory-graph :is(.graph-change, .graph-pull) {
       animation: graph-arrival 320ms ease-out;

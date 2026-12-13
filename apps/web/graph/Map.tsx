@@ -18,7 +18,14 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { useQuietThreadShells } from "../src/state/entities";
-import { FileActivity, linkedPulls, LinkedPullBadge, type Sessions } from "./NodeActivity";
+import {
+  FileActivity,
+  SessionActivity,
+  linkedPulls,
+  LinkedPullBadge,
+  type Sessions,
+} from "./NodeActivity";
+import { reveal } from "./WorkBranch";
 import { agentWarning, useFactory, useProjectTitle } from "./context";
 import {
   agentName,
@@ -110,8 +117,7 @@ type MapProps = {
 const initialView = { x: 0, y: 0, zoom: 1 };
 
 function expansion(zoom: number) {
-  const t = Math.min(1, Math.max(0, (zoom - 1.14) / 0.42));
-  return t * t * (3 - 2 * t);
+  return reveal(zoom, 1.14, 1.56);
 }
 
 const clamp = (value: number) => Math.round(Math.min(1, Math.max(0, value)) * 1000) / 1000;
@@ -186,7 +192,8 @@ function layout(
 ): Placed[] {
   const portrait = width < 950;
   const w = Math.min(portrait ? 620 : 1660, width);
-  const h = Math.min(1060, height);
+  const detail = reveal(zoom, 1.39, 2);
+  const h = Math.min(1060, Math.max(height, 705 + 335 * detail));
   const spread = Math.max(1, zoom);
   const progress = expansion(zoom);
   // A chat is gone once it is settled, so it has no place of its own to be dragged to.
@@ -227,7 +234,8 @@ function layout(
     lanes.push({ nodes: pair, top: total, height: rows });
     total += rows;
   }
-  const unit = ((h - 80) / Math.min(24, Math.max(12, total))) * (1 + 0.34 * progress);
+  const unit =
+    ((h - 80) / Math.min(24, Math.max(12, total))) * (1 + 0.34 * progress + 1.55 * detail);
 
   return nodes.flatMap((group): Placed[] => {
     const position = spots[group.key]!;
@@ -487,6 +495,7 @@ function GraphNode({
   movable,
   showActivity,
   sample,
+  playing,
   focus,
   sessions,
 }: {
@@ -500,6 +509,7 @@ function GraphNode({
   movable: boolean;
   showActivity: boolean;
   sample: SampleRun | undefined;
+  playing: boolean;
   focus: (agent: string) => void;
   sessions: Sessions;
 }) {
@@ -621,12 +631,19 @@ function GraphNode({
           <SampleActivity
             key={sample.number}
             run={sample}
+            playing={playing}
             zoom={zoom}
             focus={() => focus(sample.agent)}
           />
         )}
-        {pulls.length > 0 && <LinkedPullBadge pulls={pulls} expanded={showActivity} />}
-        {session && <FileActivity session={session} />}
+        {session && zoom > 1.5 ? (
+          <SessionActivity session={session} pulls={pulls} zoom={zoom} />
+        ) : (
+          <>
+            {pulls.length > 0 && <LinkedPullBadge pulls={pulls} expanded={false} />}
+            {session && <FileActivity session={session} />}
+          </>
+        )}
       </div>
     </div>
   );
@@ -664,10 +681,10 @@ export function FactoryMap({ place, scope, enter, selected, select, filters }: M
     // Track the latest wheel or pinch target with one animation loop.
     if (frame.current) return;
     let current = view;
-    let last = performance.now();
+    let last: number | undefined;
     function tick(now: number) {
       const goal = target.current;
-      const amount = 1 - Math.exp(-Math.max(0, now - last) / 52);
+      const amount = 1 - Math.exp(-(last === undefined ? 16 : Math.max(0, now - last)) / 52);
       last = now;
       current = {
         zoom: current.zoom + (goal.zoom - current.zoom) * amount,
@@ -706,9 +723,13 @@ export function FactoryMap({ place, scope, enter, selected, select, filters }: M
     );
   const nodes = layoutAt(view.zoom);
   function focus(agent: string) {
-    const zoom = 3.5;
+    const zoom = 4.5;
     const node = layoutAt(zoom).find((item) => item.kind === "agent" && item.id === agent);
-    if (node) moveCamera({ zoom, x: -node.x * fit, y: -(node.y + 40) * fit }, true);
+    if (node) center(node, zoom);
+  }
+  function center(node: Placed, zoom: number) {
+    const offset = 80 * reveal(zoom, 1.5, 2.3) + 35 * reveal(zoom, 2.3, 4.3);
+    moveCamera({ zoom, x: -node.x * fit, y: -(node.y + offset) * fit }, true);
   }
   function pulse(flow: Flow) {
     if (activity.playing) {
@@ -763,6 +784,36 @@ export function FactoryMap({ place, scope, enter, selected, select, filters }: M
     return () => observer.disconnect();
   }, []);
 
+  function zoomIn(factor: number, x = 0, y = 0) {
+    const previous = target.current;
+    const zoom = Math.min(4.5, previous.zoom * factor);
+    if (zoom <= 1.5) {
+      zoomAt(factor, x, y);
+      return;
+    }
+    const distance = (node: Placed) =>
+      Math.hypot(
+        previous.x + (node.x * fit * previous.zoom) / zoom,
+        previous.y + (node.y * fit * previous.zoom) / zoom,
+      );
+    const nearest = layoutAt(zoom)
+      .filter(
+        (node) =>
+          (node.kind === "agent" || node.kind === "chat") &&
+          involved(node) &&
+          (!filters.mine || mine(node)) &&
+          (!filters.kind ||
+            graph.flows.some(
+              (flow) =>
+                flow.type === filters.kind && (flow.from === node.id || flow.to === node.id),
+            )) &&
+          (node.runs.length > 0 || samples.has(node.id)),
+      )
+      .sort((a, b) => distance(a) - distance(b))[0];
+    if (nearest && distance(nearest) < Math.max(width, height) / 2) center(nearest, zoom);
+    else zoomAt(factor, x, y);
+  }
+
   function zoomAt(factor: number, x = 0, y = 0) {
     const previous = target.current;
     const next = previous.zoom * factor;
@@ -772,14 +823,24 @@ export function FactoryMap({ place, scope, enter, selected, select, filters }: M
     }
     const scale = Math.max(0.56, Math.min(next, 4.5));
     if (scale === previous.zoom) return;
-    moveCamera(
-      {
-        zoom: scale,
-        x: x - ((x - previous.x) * scale) / previous.zoom,
-        y: y - ((y - previous.y) * scale) / previous.zoom,
-      },
-      true,
-    );
+    const ratio = scale / previous.zoom;
+    const nextView = {
+      zoom: scale,
+      x: x - (x - previous.x) * ratio,
+      y: y - (y - previous.y) * ratio,
+    };
+    // Vertical spacing grows to fit worker nodes. Keep the agent under the pointer anchored.
+    if (Math.max(previous.zoom, scale) > 1.39 && Math.min(previous.zoom, scale) < 2) {
+      const distance = (node: Placed) =>
+        Math.hypot(previous.x + node.x * fit - x, previous.y + node.y * fit - y);
+      const anchor = layoutAt(previous.zoom).sort((a, b) => distance(a) - distance(b))[0];
+      const match = anchor && layoutAt(scale).find((node) => node.key === anchor.key);
+      if (anchor && match) {
+        nextView.x += (anchor.x * ratio - match.x) * fit;
+        nextView.y += (anchor.y * ratio - match.y) * fit;
+      }
+    }
+    moveCamera(nextView, true);
   }
 
   useEffect(() => {
@@ -787,11 +848,11 @@ export function FactoryMap({ place, scope, enter, selected, select, filters }: M
     function wheel(event: WheelEvent) {
       event.preventDefault();
       const rect = element.getBoundingClientRect();
-      zoomAt(
-        Math.exp(-event.deltaY * (event.ctrlKey ? 0.012 : 0.002)),
-        event.clientX - rect.left - width / 2,
-        event.clientY - rect.top - height / 2,
-      );
+      const factor = Math.exp(-event.deltaY * (event.ctrlKey ? 0.012 : 0.002));
+      const x = event.clientX - rect.left - width / 2;
+      const y = event.clientY - rect.top - height / 2;
+      if (factor > 1 && Math.hypot(x, y) < 60) zoomIn(factor, x, y);
+      else zoomAt(factor, x, y);
     }
     element.addEventListener("wheel", wheel, { passive: false });
     return () => element.removeEventListener("wheel", wheel);
@@ -914,14 +975,15 @@ export function FactoryMap({ place, scope, enter, selected, select, filters }: M
               node={node}
               sessions={sessions}
               sample={node.members.map((member) => samples.get(member.id)).find(Boolean)}
+              playing={activity.playing}
               focus={focus}
               zoom={zoom}
               compact={!landscape && !scope}
               movable={canEdit && node.area !== null}
               showActivity={
-                (zoom >= 1.85 || hover === node.key) &&
-                Math.abs(view.x + node.x * scale) < width / 2 &&
-                Math.abs(view.y + node.y * scale) < height / 2
+                (zoom > 1.5 || hover === node.key) &&
+                Math.abs(view.x + node.x * scale) < width / 2 + 160 * scale &&
+                Math.abs(view.y + (node.y + 115) * scale) < height / 2 + 155 * scale
               }
               selected={active(node)}
               muted={(filters.mine && !mine(node)) || !relevant(node)}
@@ -967,7 +1029,7 @@ export function FactoryMap({ place, scope, enter, selected, select, filters }: M
         >
           {Math.round(zoom * 100)}%
         </button>
-        <button className="tool" aria-label="Zoom in" onClick={() => zoomAt(1.2)}>
+        <button className="tool" aria-label="Zoom in" onClick={() => zoomIn(1.2)}>
           <Plus />
         </button>
         <span className="mx-1 h-4 w-px bg-line" />

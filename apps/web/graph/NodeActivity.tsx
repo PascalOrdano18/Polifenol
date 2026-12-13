@@ -2,17 +2,21 @@ import { turnChanges, turnHasChanges } from "@t3tools/client-runtime/state/threa
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
 import type { PullRequestState, ThreadId, ThreadPullRequestLink } from "@t3tools/contracts";
 import { fileDisplayName } from "@t3tools/shared/path";
-import { useMessages } from "gt-react";
+import { useGT, useMessages } from "gt-react";
+import { Bot, Check } from "lucide-react";
 import { useOpenInSystemBrowser } from "../src/browser/useOpenInSystemBrowser";
 import { resolvePullRequestState } from "../src/components/pullRequest/pullRequestPresentation";
 import { PullRequestGlyph } from "../src/components/pullRequest/pullRequestIcons";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../src/components/ui/tooltip";
 import {
+  useQuietThreadProjection,
+  useQuietThreadShell,
   useQuietThreadVisibleTurnItems,
   useThreadCheckpointSummaries,
 } from "../src/state/entities";
 import { useLinkedThreadPullRequestSummary } from "../src/state/pullRequests";
 import type { Node } from "./factory";
+import { reveal, WorkBranch } from "./WorkBranch";
 
 type LinkedPull = { link: ThreadPullRequestLink; session: EnvironmentThreadShell };
 export type Sessions = ReadonlyMap<ThreadId, EnvironmentThreadShell>;
@@ -60,7 +64,7 @@ export function PullLabel({
   return (
     <span
       key={display?.label}
-      className={`graph-pull flex min-w-0 items-center gap-1 whitespace-nowrap font-semibold tabular-nums ${display?.toneClassName ?? "text-muted"}`}
+      className={`graph-pull flex min-w-0 items-center gap-1 whitespace-nowrap font-semibold tabular-nums ${state === "merged" ? "graph-merge" : ""} ${display?.toneClassName ?? "text-muted"}`}
     >
       <Icon size={13} className="shrink-0" />#{number}
       <span className="truncate">{display?.label}</span>
@@ -111,29 +115,140 @@ export function FileChange({
   paths,
   additions,
   deletions,
+  zoom,
+  compact = false,
 }: {
+  zoom?: number | undefined;
+  compact?: boolean;
   paths: string[];
   additions?: number | undefined;
   deletions?: number | undefined;
 }) {
   return (
     <span
-      key={paths.join()}
-      className="graph-change flex max-w-full items-center gap-1.5 rounded-md bg-canvas px-1 py-0.5 font-mono text-[11px] font-semibold tabular-nums"
+      className={`flex max-w-full items-center rounded-md bg-canvas px-1 py-0.5 font-mono text-[11px] leading-4 font-semibold tabular-nums ${zoom && !compact ? "flex-col gap-1" : "gap-1.5"}`}
     >
       <Tooltip>
-        <TooltipTrigger render={<span className="truncate font-normal text-muted" />}>
+        <TooltipTrigger render={<span className="max-w-full truncate font-normal text-muted" />}>
           {paths.map(fileDisplayName).join(", ")}
         </TooltipTrigger>
         <TooltipPopup variant="path">{paths.join("\n")}</TooltipPopup>
       </Tooltip>
-      {additions !== undefined && <span className="text-accent">+{additions}</span>}
-      {deletions !== undefined && <span className="text-deletion">−{deletions}</span>}
+      <span style={{ opacity: zoom ? reveal(zoom, 2.7, 3.2) : 1 }}>
+        <span
+          key={paths.join() + ":" + additions + ":" + deletions}
+          className="graph-change flex gap-1.5"
+        >
+          {additions !== undefined && <span className="text-accent">+{additions}</span>}
+          {deletions !== undefined && <span className="text-deletion">−{deletions}</span>}
+        </span>
+      </span>
     </span>
   );
 }
 
-export function FileActivity({ session }: { session: EnvironmentThreadShell }) {
+export function SessionActivity({
+  session,
+  pulls,
+  zoom,
+}: {
+  session: EnvironmentThreadShell;
+  pulls: LinkedPull[];
+  zoom: number;
+}) {
+  const gt = useGT();
+  const ref = { environmentId: session.environmentId, threadId: session.id };
+  const projection = useQuietThreadProjection(ref)?.projection;
+  const link = pulls.find((pull) => pull.session.id === session.id)?.link;
+  const pr =
+    useLinkedThreadPullRequestSummary(session.environmentId, session.projectId, link ?? null) ??
+    link?.snapshot;
+  const merged = pr?.state === "merged";
+  const runId = session.runtime?.activeRunId ?? session.latestRun?.runId;
+  const tasks = projection?.subagents;
+  const task =
+    tasks?.findLast((item) => item.status === "running" || item.status === "pending") ??
+    tasks?.findLast((item) => item.runId === runId);
+  const child = useQuietThreadShell(
+    task?.remoteChild ??
+      (task?.childThreadId
+        ? { environmentId: session.environmentId, threadId: task.childThreadId }
+        : null),
+  );
+  const running = !!session.runtime?.activeRunId;
+  const replying = task?.status === "completed";
+  const working = task?.status === "running" || task?.status === "pending";
+  const change = projection?.visibleTurnItems.findLast(
+    ({ item }) =>
+      item.runId === runId && item.type === "file_change" && item.status === "completed",
+  )?.item;
+  const stage = () => {
+    switch (task?.status) {
+      case "pending":
+        return gt`Spawned`;
+      case "running":
+        return gt`Working`;
+      case "waiting":
+        return gt`Waiting`;
+      case "completed":
+        return gt`Completed`;
+      case "failed":
+        return gt`Failed`;
+      case "interrupted":
+      case "cancelled":
+        return gt`Stopped`;
+      default:
+        return running ? gt`Working` : gt`Idle`;
+    }
+  };
+  return (
+    <>
+      {pulls.length > 0 && <LinkedPullBadge pulls={pulls} expanded={true} />}
+      <WorkBranch
+        zoom={zoom}
+        first={{
+          id: session.id,
+          name: session.title,
+          icon: Bot,
+          active: running,
+          files: <FileActivity session={session} zoom={zoom} />,
+        }}
+        second={
+          task
+            ? {
+                id: task.id,
+                name: task.title || child?.title || task.remoteChild?.title || gt`Subagent`,
+                icon: replying ? Check : Bot,
+                active: working,
+                files: child && <FileActivity session={child} zoom={zoom} />,
+              }
+            : undefined
+        }
+        stage={stage()}
+        replying={replying}
+        signal={
+          merged
+            ? link?.url
+            : task && (working || replying)
+              ? task.id + task.status
+              : running
+                ? (change?.id ?? runId)
+                : undefined
+        }
+        branch={pr ? pr.headBranch + " → " + pr.baseBranch : (session.branch ?? undefined)}
+        merged={merged}
+      />
+    </>
+  );
+}
+
+export function FileActivity({
+  session,
+  zoom,
+}: {
+  session: EnvironmentThreadShell;
+  zoom?: number;
+}) {
   const ref = { environmentId: session.environmentId, threadId: session.id };
   const runId = session.runtime?.activeRunId;
   const items = useQuietThreadVisibleTurnItems(runId ? ref : null);
@@ -149,7 +264,14 @@ export function FileActivity({ session }: { session: EnvironmentThreadShell }) {
       ? change.changes.map((file) => file.path)
       : [change.fileName];
 
-    return <FileChange paths={paths} additions={change.additions} deletions={change.deletions} />;
+    return (
+      <FileChange
+        zoom={zoom}
+        paths={paths}
+        additions={change.additions}
+        deletions={change.deletions}
+      />
+    );
   }
   const last = checkpoints.findLast((turn) => turn.status !== "stale" && turnHasChanges(turn));
   if (!last) return null;
@@ -164,6 +286,8 @@ export function FileActivity({ session }: { session: EnvironmentThreadShell }) {
     .slice(0, 3)
     .map((file) => (
       <FileChange
+        zoom={zoom}
+        compact={files.length > 1}
         key={file.path}
         paths={[file.path]}
         additions={file.additions}

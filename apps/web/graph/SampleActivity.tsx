@@ -1,6 +1,6 @@
 import * as Schema from "effect/Schema";
 import { useGT } from "gt-react";
-import { ArrowRight, Bot, Check, FlaskConical, Pause, Play, X } from "lucide-react";
+import { Check, CodeXml, FlaskConical, Pause, Play, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Button } from "../src/components/ui/button";
 import { useLocalStorage } from "../src/hooks/useLocalStorage";
@@ -8,6 +8,7 @@ import { useMediaQuery } from "../src/hooks/useMediaQuery";
 import { useFactory } from "./context";
 import { FileChange, PullLabel } from "./NodeActivity";
 import type { Node } from "./factory";
+import { WorkBranch } from "./WorkBranch";
 
 const examples = [
   ["orchestrator", "webhook.ts", "webhook.spec.ts"],
@@ -121,54 +122,81 @@ export function SampleControls({ activity }: { activity: ReturnType<typeof useSa
   );
 }
 
+function useStage(age: number) {
+  const gt = useGT();
+  if (age >= 15) return gt`Merged`;
+  if (age >= 12) return gt`Checks passed`;
+  if (age >= 10) return gt`Running checks`;
+  if (age >= 6) return gt`Writing tests`;
+  if (age === 5) return gt`Handoff`;
+  return age === 0 ? gt`Spawned` : gt`Editing`;
+}
+
 export function SampleActivity({
   run,
   zoom,
   focus,
+  playing,
 }: {
   run: SampleRun;
   zoom: number;
   focus: () => void;
+  playing: boolean;
 }) {
   const gt = useGT();
   const { age, number, merged, patch, check } = run;
-  const workers = zoom >= 2.9;
+  const stage = useStage(age);
+  const replying = age >= 12;
   return (
     <>
       <button
         type="button"
         onClick={focus}
-        aria-label={gt`Demo` + " · #" + number + " · " + gt`Zoom in`}
-        className="flex max-w-full items-center gap-1 rounded-md bg-canvas px-1 py-0.5 text-[11px] hover:underline"
+        aria-label={gt`Demo` + " · #" + number + " · " + stage + " · " + gt`Zoom in`}
+        className={`relative z-1 flex max-w-full items-center gap-1 rounded-md bg-canvas px-1 py-0.5 text-[11px] hover:underline ${zoom > 1.5 ? "self-center" : ""}`}
       >
         <FlaskConical className="shrink-0 text-muted" size={11} />
         <PullLabel
           number={number}
           state={merged ? "merged" : "open"}
           draft={age < 5}
-          base={merged || workers ? "main" : undefined}
+          base={merged && zoom < 3.35 ? "main" : undefined}
         />
-        {age >= 12 && !merged && <Check size={13} className="shrink-0 text-accent" />}
+        {replying && !merged && <Check size={13} className="shrink-0 text-accent" />}
       </button>
-      <div
-        className={`pointer-events-none w-full flex-col items-start gap-0.5 ${zoom >= 1.85 ? "flex" : "hidden group-hover/node:flex group-focus-within/node:flex"}`}
-      >
-        {workers && (
-          <div className="flex items-center gap-1 rounded-md bg-canvas px-1 py-1 text-[10px] font-medium whitespace-nowrap">
-            <span className={check ? "text-muted" : "text-accent"}>
-              <Bot size={14} className="inline" /> Patch {number}
-            </span>
-            {check && (
-              <span className={merged ? "graph-change text-muted" : "graph-change text-accent"}>
-                <ArrowRight size={12} className="inline" /> <Bot size={14} className="inline" />{" "}
-                Check {number}
-              </span>
-            )}
-          </div>
-        )}
-        <FileChange {...patch} />
-        {check && <FileChange {...check} />}
-      </div>
+      {zoom > 1.5 ? (
+        <WorkBranch
+          zoom={zoom}
+          first={{
+            id: "patch",
+            name: "Patch " + number,
+            icon: check ? Check : CodeXml,
+            active: !check,
+            files: <FileChange {...patch} zoom={zoom} />,
+          }}
+          second={
+            check
+              ? {
+                  id: "check",
+                  name: "Check " + number,
+                  icon: replying ? Check : FlaskConical,
+                  active: !replying,
+                  files: <FileChange {...check} zoom={zoom} />,
+                }
+              : undefined
+          }
+          stage={stage}
+          replying={replying}
+          signal={playing && age <= 15 ? String(age) : undefined}
+          branch={`agent/${run.agent}-${number} → main`}
+          merged={merged}
+        />
+      ) : (
+        <div className="pointer-events-none hidden w-full flex-col items-start gap-0.5 group-hover/node:flex group-focus-within/node:flex">
+          <FileChange {...patch} />
+          {check && <FileChange {...check} />}
+        </div>
+      )}
     </>
   );
 }
