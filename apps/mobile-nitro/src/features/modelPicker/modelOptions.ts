@@ -1,12 +1,15 @@
 import { resolveModelShortName } from "@t3tools/client-runtime/provider-clients";
 import { resolveProviderInstanceDisplayName } from "@t3tools/client-runtime/state/provider-instance-display";
+import { canChooseProviderInstance } from "@t3tools/client-runtime/state/members";
 import {
   isManagedDriverAllowed,
   isProviderDriverKind,
   resolveProjectProviderInstanceEnabled,
+  type MemberId,
   type ModelCapabilities,
   type ModelSelection,
   type ProjectId,
+  type ProviderInstanceId,
   type ProviderOptionSelection,
   type RuntimeMode,
   type ServerConfig,
@@ -235,5 +238,19 @@ export function isModelSelectionUnavailable(
       provider.auth.status === "unauthenticated" ||
       provider.availability === "unavailable" ||
       !findSelectedModel(provider, selection.model))
+  );
+}
+
+/** The options `me` may pick: instances on their own account, and the one the thread runs on. */
+export function choosableModelOptions(
+  options: ReadonlyArray<ModelOption>,
+  config: ServerConfig | null,
+  me: MemberId | undefined,
+  threadInstanceId?: ProviderInstanceId,
+): ReadonlyArray<ModelOption> {
+  const instances = config?.settings.providerInstances;
+  if (me === undefined || instances === undefined) return options;
+  return options.filter((option) =>
+    canChooseProviderInstance(me, instances, option.selection.instanceId, threadInstanceId),
   );
 }

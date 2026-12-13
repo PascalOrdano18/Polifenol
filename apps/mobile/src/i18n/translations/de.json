@@ -14212,5 +14212,7 @@
   "0c4be7438a3bdded": "Die Funktionen hier können sich mit jedem Update ändern oder verschwinden.",
   "7d2f836f6eff012a": "Es kann etwas kaputtgehen",
   "a5c40a364c408a84": "Manche wirken sich auf deine Threads und Rechner aus, also rechne mit Ecken und Kanten.",
-  "d0a912f64f4ba86f": "Du behältst die Kontrolle"
+  "d0a912f64f4ba86f": "Du behältst die Kontrolle",
+  "3719e4ffbc0829ba": ["Läuft über das Konto von ", ["name"]],
+  "5496ee8e7e867ea0": ["Konto von ", ["name"]]
 }

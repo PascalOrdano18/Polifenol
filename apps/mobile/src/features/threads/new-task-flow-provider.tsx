@@ -33,8 +33,10 @@ import { useProjects, useServerConfigs, useThreadShells } from "../../state/enti
 import type { TurnCommandMetadata } from "../../lib/commandMetadata";
 import type { DraftComposerAttachment } from "../../lib/composerImages";
 import type { ModelOption, ProviderGroup } from "../../lib/modelOptions";
+import { useEnvironmentMembers } from "../../state/members";
 import {
   buildModelOptions,
+  choosableModelOptions,
   groupByProvider,
   resolveDefaultableModelSelection,
   resolveNewTaskModelSelection,
@@ -451,6 +453,7 @@ export function NewTaskFlowProvider(
     projectDefaults.serverConfig,
     workspaceCwd,
   );
+  const members = useEnvironmentMembers(selectedEnvironmentId);
   // Keep the user's explicit choice separate from the resolved display value:
   // only the explicit flag is ever written back to the draft, so the resolved
   // value keeps tracking the server setting when the config loads late.
@@ -487,11 +490,16 @@ export function NewTaskFlowProvider(
     storedStickyModelSelection,
     selectedProject?.id ?? null,
   );
-  const modelOptions = buildModelOptions(
+  // A new thread runs on the account of whoever starts it.
+  const modelOptions = choosableModelOptions(
+    buildModelOptions(
+      selectedEnvironmentServerConfig,
+      draftModelSelection ?? projectDefaultModelSelection ?? stickyModelSelection,
+      undefined,
+      selectedProject?.id ?? null,
+    ),
     selectedEnvironmentServerConfig,
-    draftModelSelection ?? projectDefaultModelSelection ?? stickyModelSelection,
-    undefined,
-    selectedProject?.id ?? null,
+    members?.me,
   );
 
   const selectedDefaultModel = resolveNewTaskModelSelection({
