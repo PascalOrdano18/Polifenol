@@ -13,6 +13,7 @@ import {
   isPinnedSectionBoundary,
   useSetEnvironmentPinned,
 } from "../hooks/useEnvironmentPin";
+import type { AddProjectTarget } from "../hooks/useAddProjectTargets";
 import { useOrderWhileOpen } from "../hooks/useOrderWhileOpen";
 import { ADD_TO_MACHINE_LABEL_CLASS, type EnvironmentOption } from "./BranchToolbar.logic";
 import { EnvironmentMachineIcon } from "./EnvironmentMachineIcon";
@@ -35,14 +36,30 @@ interface BranchToolbarEnvironmentSelectorProps {
   envLocked: boolean;
   environmentId: EnvironmentId;
   availableEnvironments: readonly EnvironmentOption[];
+  /** Cloud machines without the project yet: picking one adds it there first. */
+  cloudTargets: readonly AddProjectTarget[];
   onEnvironmentChange?: (environmentId: EnvironmentId) => void;
-  onAddToMachine?: (() => void) | undefined;
+  onAddToMachine?: ((targetId: EnvironmentId | null) => void) | undefined;
 }
 
 // Action values cannot collide with server-minted environment IDs.
 const AUTO_VALUE = "action:auto";
 const ADD_MACHINE_VALUE = "action:add-machine";
+const CLOUD_PREFIX = "cloud:";
 const environmentValue = (id: EnvironmentId) => `env:${id}`;
+
+/** A cloud machine in a "Run on" list that does not have the project yet. */
+export function CloudTargetLabel({ target }: { target: AddProjectTarget }) {
+  return (
+    <span className="flex w-full min-w-0 items-center gap-1.5">
+      <EnvironmentMachineIcon kind={target.machine} className="size-3 shrink-0" />
+      <span className="min-w-0 flex-1 truncate">{target.label}</span>
+      <span className="text-muted-foreground text-xs">
+        <T>Adds the project</T>
+      </span>
+    </span>
+  );
+}
 
 export const BranchToolbarEnvironmentSelector = memo(function BranchToolbarEnvironmentSelector({
   autoEnvironmentLabel,
@@ -50,6 +67,7 @@ export const BranchToolbarEnvironmentSelector = memo(function BranchToolbarEnvir
   envLocked,
   environmentId,
   availableEnvironments,
+  cloudTargets,
   onEnvironmentChange,
   onAddToMachine,
 }: BranchToolbarEnvironmentSelectorProps) {
@@ -75,6 +93,10 @@ export const BranchToolbarEnvironmentSelector = memo(function BranchToolbarEnvir
     ...orderedEnvironments.map((env) => ({
       value: environmentValue(env.environmentId),
       label: env.label,
+    })),
+    ...cloudTargets.map((target) => ({
+      value: CLOUD_PREFIX + target.environmentId,
+      label: target.label,
     })),
     ...(onAddToMachine ? [{ value: ADD_MACHINE_VALUE, label: gt`Add to another machine` }] : []),
   ];
@@ -107,7 +129,9 @@ export const BranchToolbarEnvironmentSelector = memo(function BranchToolbarEnvir
       value={autoEnvironmentLabel ? AUTO_VALUE : environmentValue(environmentId)}
       onValueChange={(value) => {
         if (value === ADD_MACHINE_VALUE) {
-          onAddToMachine?.();
+          onAddToMachine?.(null);
+        } else if (value?.startsWith(CLOUD_PREFIX)) {
+          onAddToMachine?.(value.slice(CLOUD_PREFIX.length) as EnvironmentId);
         } else if (value === AUTO_VALUE) {
           onAutoEnvironment?.();
         } else if (value?.startsWith("env:")) {
@@ -205,6 +229,11 @@ export const BranchToolbarEnvironmentSelector = memo(function BranchToolbarEnvir
               </Fragment>
             );
           })}
+          {cloudTargets.map((target) => (
+            <SelectItem key={target.environmentId} value={CLOUD_PREFIX + target.environmentId}>
+              <CloudTargetLabel target={target} />
+            </SelectItem>
+          ))}
           {onAddToMachine ? (
             <SelectItem value={ADD_MACHINE_VALUE}>
               <span className={ADD_TO_MACHINE_LABEL_CLASS}>

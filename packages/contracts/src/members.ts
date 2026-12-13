@@ -75,6 +75,11 @@ export const MembersInviteResult = Schema.Struct({
   member: Member,
   /** A one-time pairing credential; redeeming it signs that device in as `member`. */
   credential: TrimmedNonEmptyString,
+  /**
+   * A one-time code that links their computer with read-only access, so it can report what runs
+   * on it. Left out when the inviter could not make such a link themselves.
+   */
+  computerCode: Schema.optionalKey(TrimmedNonEmptyString),
   expiresAt: Schema.DateTimeUtc,
 });
 export type MembersInviteResult = typeof MembersInviteResult.Type;

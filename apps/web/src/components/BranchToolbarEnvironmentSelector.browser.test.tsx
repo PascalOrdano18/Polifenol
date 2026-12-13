@@ -101,6 +101,7 @@ function SelectorHarness({
       envLocked={false}
       environmentId={PRIMARY}
       availableEnvironments={availableEnvironments}
+      cloudTargets={[]}
       onEnvironmentChange={onEnvironmentChange}
     />
   );

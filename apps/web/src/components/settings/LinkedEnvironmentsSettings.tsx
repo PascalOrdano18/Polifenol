@@ -273,7 +273,7 @@ export function ShareRunsSwitch({
       <span>
         <span className="block font-medium text-foreground">{gt`Share what runs here`}</span>
         <span id={descriptionId} className="text-muted-foreground">
-          {gt`Everyone who can open its agent graph sees the chats and Claude Code sessions open on this machine: title, project, model and state. Messages stay here.`}
+          {gt`Everyone who can open its agent graph sees the chats open on this machine: title, project, model and state. Messages stay here.`}
         </span>
       </span>
     </label>

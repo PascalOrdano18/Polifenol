@@ -221,7 +221,7 @@ function RunRow({ run, select }: { run: Run } & Pick<Open, "select">) {
 }
 
 function ChatDetails({ run, select }: { run: Run } & Pick<Open, "select">) {
-  const { graph, server } = useFactory();
+  const { graph } = useFactory();
   const project = useProjectTitle()(run);
   const place = placeName(graph, run.environment);
   const vercel = isVercel(graph.definitions, run.environment);
@@ -243,13 +243,7 @@ function ChatDetails({ run, select }: { run: Run } & Pick<Open, "select">) {
           className="primary mt-5 w-fit"
           otherwise={
             <div className="mt-5">
-              <Note>
-                {run.environment === server
-                  ? "This session runs in a terminal, outside T3 Code."
-                  : run.thread === undefined
-                    ? `This session runs in a terminal on ${place}.`
-                    : `This chat is on ${place}. It opens in T3 Code there.`}
-              </Note>
+              <Note>This chat is on {place}. It opens in T3 Code there.</Note>
             </div>
           }
         >

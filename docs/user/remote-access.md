@@ -108,11 +108,15 @@ Open a delegated task or thread link on a linked machine to follow it live (read
 
 ### Share what runs on your computer
 
-If your organization keeps its agent graph on a server, your own computer can appear on it. Link your computer to that server (**Read only** is enough), then turn on **Share what runs here** on that link in **Settings → Environments**.
+If your organization keeps its agent graph on a server, your own computer can appear on it. Ask an admin for an invite (**Settings → Organization → Invite**). In T3 Code on your computer, open the agent graph, choose **Connect to cloud** and paste the link. Paste it instead of opening it: it works once. That signs you in to the server and shows your computer on its graph. Choose **Stop showing** in the same place to turn it off.
 
-Everyone who can open the graph then sees the chats and Claude Code sessions open on your computer, including sessions in your own terminals: title, project, model and state. Messages and files stay on your computer, and the server cannot start anything there. Sharing is off until you turn it on. Turning it off clears your computer's chats from the graph right away.
+If your computer is already linked to the server, you can also turn on **Share what runs here** on that link in **Settings → Environments**.
+
+Everyone who can open the graph then sees the chats open in T3 Code on your computer: title, project, model and state. Sessions you start in a terminal are not shown. Messages and files stay on your computer, and the server cannot start anything there. Sharing is off until you turn it on. Turning it off clears your computer's chats from the graph right away.
 
 When your computer is asleep or offline, the graph shows it as offline after about 90 seconds. A computer shares with one server at a time.
+
+To start a session on the server instead of your computer, pick it under **Run on** in a new session. If the project isn't there yet, it is cloned there first, so it needs a Git remote that the server can read.
 
 ### Continue a thread on another machine
 

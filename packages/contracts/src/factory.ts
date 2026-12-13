@@ -262,7 +262,7 @@ export type FactoryRunState = typeof FactoryRunState.Type;
 
 /** Something at work in one of the factory's places: one of its agents, or a person's own chat. */
 export const FactoryRun = Schema.Struct({
-  /** Its name within its place: that of a chat, of a session in a terminal, or of a workflow run. */
+  /** Its name within its place: that of a chat or of a workflow run. */
   id: Schema.String,
   environment: FactoryId,
   /** Absent for work that is not one of the factory's agents. */

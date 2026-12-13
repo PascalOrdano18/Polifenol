@@ -229,7 +229,6 @@ function OrganizationMembers({ environmentId }: { readonly environmentId: Enviro
   return (
     <MembersSettings
       environmentId={environmentId}
-      servedByEnvironment
       sessionCounts={
         accessChanges?.type === "snapshot"
           ? countSessionsByMember(

@@ -10,7 +10,6 @@ import {
 import * as DateTime from "effect/DateTime";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
-import * as Equal from "effect/Equal";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Queue from "effect/Queue";
@@ -26,13 +25,10 @@ import * as ProjectService from "../project/ProjectService.ts";
 import { forkParked } from "../serverActivation.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import { REPORT_INTERVAL } from "./FactoryPlaces.ts";
-import * as terminalAgents from "./terminalAgents.ts";
 import * as threadRuns from "./threadRuns.ts";
 
 /** The least time between two reports, however much changes. */
 const SPACING = Duration.seconds(2);
-/** Nothing announces a change in a terminal. Listing the sessions starts a short-lived process. */
-const TERMINAL_INTERVAL = Duration.seconds(15);
 
 const decodeRefusal = Schema.decodeUnknownOption(Schema.Struct({ error: Schema.String }));
 const refusals: Readonly<Record<string, string>> = {
@@ -47,7 +43,6 @@ const make = Effect.gen(function* () {
   const links = yield* PeerLinks.PeerLinks;
   const projects = yield* ProjectService.ProjectService;
   const httpClient = yield* HttpClient.HttpClient;
-  const terminalRuns = yield* terminalAgents.make;
 
   const withProjectTitles = Effect.fnUntraced(function* (runs: ReadonlyArray<FactoryReportedRun>) {
     const projectIds = [...new Set(runs.flatMap(({ project }) => project ?? []))];
@@ -103,26 +98,12 @@ const make = Effect.gen(function* () {
   // Runs for as long as the computer reports: a span around it would never end.
   const reportTo = Effect.fnUntraced(function* (target: EnvironmentId) {
     const chats = yield* threadRuns.make;
-    const terminals = yield* SubscriptionRef.make<ReadonlyArray<FactoryReportedRun>>([]);
     const due = yield* Queue.sliding<void>(1);
     const isDue = Queue.offer(due, undefined);
 
     yield* Effect.forkScoped(chats.follow);
     yield* chats.find;
-    yield* terminalRuns.pipe(
-      Effect.flatMap((found) =>
-        Effect.flatMap(SubscriptionRef.get(terminals), (before) =>
-          Equal.equals(before, found) ? Effect.void : SubscriptionRef.set(terminals, found),
-        ),
-      ),
-      Effect.andThen(Effect.sleep(TERMINAL_INTERVAL)),
-      Effect.forever,
-      Effect.forkScoped,
-    );
-    yield* Stream.merge(
-      SubscriptionRef.changes(chats.runs),
-      SubscriptionRef.changes(terminals),
-    ).pipe(
+    yield* SubscriptionRef.changes(chats.runs).pipe(
       Stream.runForEach(() => isDue),
       Effect.forkScoped,
     );
@@ -133,10 +114,8 @@ const make = Effect.gen(function* () {
     );
 
     return yield* Queue.take(due).pipe(
-      Effect.andThen(Effect.all([SubscriptionRef.get(chats.runs), SubscriptionRef.get(terminals)])),
-      Effect.flatMap(([inChats, inTerminals]) =>
-        send(target, [...inChats.values(), ...inTerminals]),
-      ),
+      Effect.andThen(SubscriptionRef.get(chats.runs)),
+      Effect.flatMap((runs) => send(target, [...runs.values()])),
       Effect.catchTags({
         PeerLinkError: ({ reason, message }) =>
           reason === "unknown_link"

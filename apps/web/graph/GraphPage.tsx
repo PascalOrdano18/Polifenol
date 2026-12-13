@@ -1,9 +1,10 @@
-import type { EnvironmentId } from "@t3tools/contracts";
+import { EnvironmentId, resolveEnvironmentMachineKind } from "@t3tools/contracts";
 import {
   Activity,
   Bot,
   Check,
   ChevronDown,
+  Cloud,
   Hand,
   Layers,
   MessagesSquare,
@@ -22,12 +23,14 @@ import { openCommandPalette } from "../src/commandPaletteBus";
 import { useNavigateToMainApp } from "../src/components/sidebar/mainAppLocation";
 import { isElectron } from "../src/env";
 import { useServerConfigs } from "../src/state/entities";
+import { useEnvironmentSettings } from "../src/hooks/useSettings";
 import { useEnvironments, usePrimaryEnvironmentId } from "../src/state/environments";
 import { factoryEnvironment } from "../src/state/factory";
 import { useEnvironmentQuery } from "../src/state/query";
 import { Connections } from "./Connections";
 import { FactoryProvider, useFactory } from "./context";
 import { agentNode, type Node, nodeAt, personName, type Selection, waitingOn } from "./factory";
+import { ConnectCloud } from "./ConnectCloud";
 import { ConnectVercel } from "./ConnectVercel";
 import { EntryForm, type FormTarget, nounOf } from "./Form";
 import { Avatar, IntegrationIcon } from "./Identity";
@@ -45,6 +48,7 @@ const addable: FormTarget[] = [
   { kind: "environments", id: null, preset: { type: "t3" } },
   { kind: "environments", id: null, preset: { type: "vercel" } },
 ];
+const NO_SERVER = EnvironmentId.make("none");
 const connectsVercel = ({ id, preset }: FormTarget) => id === null && preset?.type === "vercel";
 
 function Brand() {
@@ -74,6 +78,8 @@ type Page = {
   directory: DirectoryMode | null;
   selected: Selection | null;
   form: FormTarget | null;
+  /** Whether the panel that connects this computer to a server is open. */
+  cloud: boolean;
   tab: string;
   query: string;
   expanded: boolean;
@@ -82,20 +88,25 @@ const home: Page = {
   directory: null,
   selected: null,
   form: null,
+  cloud: false,
   tab: "Chats",
   query: "",
   expanded: false,
 };
 
 type Server = { id: EnvironmentId; label: string };
+/** The server on this computer, and the one whose graph it shows up on. */
+type Computer = { id: EnvironmentId; sharedWith: EnvironmentId | null };
 
 function Graph({
   servers,
   server,
+  computer,
   openServer,
 }: {
   servers: Server[];
   server: Server;
+  computer: Computer | null;
   openServer: (id: EnvironmentId) => void;
 }) {
   const { graph, problems, directory: folder, canEdit, members, viewer, quickSave } = useFactory();
@@ -404,6 +415,18 @@ function Graph({
                 </div>
               )}
             </div>
+            {computer && (
+              <button
+                className="segment px-2"
+                aria-pressed={page.cloud}
+                onClick={() => (page.cloud ? back() : push({ cloud: true }))}
+              >
+                <Cloud size={15} className={computer.sharedWith ? "text-accent" : undefined} />
+                <span className="hidden @[640px]:inline">
+                  {computer.sharedWith ? "Connected" : "Connect to cloud"}
+                </span>
+              </button>
+            )}
             <button
               className="segment px-2"
               onClick={() => openCommandPalette({ open: "new-thread-in" })}
@@ -530,6 +553,18 @@ function Graph({
             )}
           </Panel>
         )}
+        {page.cloud && computer && (
+          <Panel title="Connect to cloud" back={back} close={() => select(null)}>
+            <ConnectCloud
+              computer={computer.id}
+              servers={servers.filter(({ id }) => id !== computer.id)}
+              done={(id) => {
+                setHistory([]);
+                openServer(id);
+              }}
+            />
+          </Panel>
+        )}
         {selected && (
           <Inspector
             key={"flow" in selected ? selected.flow : selected.node}
@@ -562,10 +597,12 @@ function Message({ children }: { children: ReactNode }) {
 function LiveGraph({
   servers,
   server,
+  computer,
   openServer,
 }: {
   servers: Server[];
   server: Server;
+  computer: Computer | null;
   openServer: (id: EnvironmentId) => void;
 }) {
   const live = useEnvironmentQuery(
@@ -575,15 +612,30 @@ function LiveGraph({
     return <Message>{live.error ?? "Reading the graph from " + server.label + "…"}</Message>;
   return (
     <FactoryProvider environmentId={server.id} label={server.label} snapshot={live.data}>
-      <Graph {...{ servers, server, openServer }} />
+      <Graph {...{ servers, server, computer, openServer }} />
     </FactoryProvider>
   );
+}
+
+/** This computer's server, unless it is the cloud one that others connect to. */
+function useComputer(): Computer | null {
+  const primary = usePrimaryEnvironmentId();
+  const config = useServerConfigs().get(primary ?? NO_SERVER) ?? null;
+  const sharedWith = useEnvironmentSettings(
+    primary ?? NO_SERVER,
+    ({ factoryReportsTo }) => factoryReportsTo,
+  );
+  return primary === null ||
+    (sharedWith === null && resolveEnvironmentMachineKind(config) === "cloud")
+    ? null
+    : { id: primary, sharedWith };
 }
 
 export function GraphPage() {
   const { environments, isReady } = useEnvironments();
   const configs = useServerConfigs();
   const primary = usePrimaryEnvironmentId();
+  const computer = useComputer();
   const [chosen, choose] = useState<EnvironmentId | null>(null);
   const servers = environments
     .filter(
@@ -592,10 +644,11 @@ export function GraphPage() {
     .map(({ environmentId: id, label }) => ({ id, label }));
   const server =
     servers.find(({ id }) => id === chosen) ??
+    servers.find(({ id }) => id === computer?.sharedWith) ??
     servers.find(({ id }) => id === primary) ??
     servers[0];
   if (server)
-    return <LiveGraph key={server.id} servers={servers} server={server} openServer={choose} />;
+    return <LiveGraph key={server.id} {...{ servers, server, computer }} openServer={choose} />;
   const connecting =
     !isReady || environments.some(({ environmentId }) => !configs.has(environmentId));
   return (

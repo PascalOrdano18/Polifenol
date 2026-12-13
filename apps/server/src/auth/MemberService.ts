@@ -1,6 +1,7 @@
 import {
   AuthStandardClientScopes,
   type AuthEnvironmentScope,
+  mcpClientScopes,
   type Member,
   MemberError,
   MemberId,
@@ -29,11 +30,15 @@ import * as ServerConfig from "../config.ts";
 import * as Members from "../persistence/Members.ts";
 import * as OrganizationStore from "../persistence/Organization.ts";
 import * as EnvironmentAuth from "./EnvironmentAuth.ts";
+import { PEER_LINK_PAIRING_SUBJECT_PREFIX } from "../persistence/AuthPairingLinks.ts";
 import * as PairingGrantStore from "./PairingGrantStore.ts";
 import * as SessionStore from "./SessionStore.ts";
 
 // Invites travel by chat or email, so they outlive a pairing link shown on screen.
 const INVITE_TTL = Duration.days(7);
+
+/** Reporting needs no more than this, and neither does the computer's link. */
+const COMPUTER_ACCESS = "read-only";
 
 export class MemberService extends Context.Service<
   MemberService,
@@ -44,6 +49,7 @@ export class MemberService extends Context.Service<
     /**
      * Adds a member, or takes an existing one, and returns a link that signs a device in as
      * them. The link grants the standard scopes the caller holds; the member's role narrows them.
+     * A second code lets their computer report what runs on it, without more access than that.
      */
     readonly invite: (
       input: MembersInviteInput,
@@ -188,14 +194,8 @@ const make = Effect.gen(function* () {
           .pipe(Effect.mapError(storageError));
         yield* announce;
       }
-      const link = yield* auth
-        .createPairingLink({
-          ttl: INVITE_TTL,
-          label: record.displayName,
-          scopes: AuthStandardClientScopes.filter((scope) => callerScopes.includes(scope)),
-          memberId: record.id,
-        })
-        .pipe(
+      const createLink = (link: Parameters<typeof auth.createPairingLink>[0]) =>
+        auth.createPairingLink({ ...link, ttl: INVITE_TTL, memberId: record.id }).pipe(
           Effect.mapError(
             (cause) =>
               new MemberError({
@@ -208,9 +208,22 @@ const make = Effect.gen(function* () {
               }),
           ),
         );
+      const link = yield* createLink({
+        label: record.displayName,
+        scopes: AuthStandardClientScopes.filter((scope) => callerScopes.includes(scope)),
+      });
+      const computerScopes = mcpClientScopes(COMPUTER_ACCESS);
+      const computer = computerScopes.every((scope) => callerScopes.includes(scope))
+        ? yield* createLink({
+            label: record.displayName,
+            scopes: computerScopes,
+            subject: `${PEER_LINK_PAIRING_SUBJECT_PREFIX}${COMPUTER_ACCESS}`,
+          })
+        : null;
       return {
         member: toMember(record),
         credential: link.credential,
+        ...(computer === null ? {} : { computerCode: computer.credential }),
         expiresAt: link.expiresAt,
       } satisfies MembersInviteResult;
     },

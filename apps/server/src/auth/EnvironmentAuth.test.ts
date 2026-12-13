@@ -623,7 +623,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodePlatformCrypto.layer))(
 
         expect(
           yield* serverAuth.consumeMcpApprovalCode(pairing.credential, "approval-required", true),
-        ).toBe("approval-required");
+        ).toEqual({ access: "approval-required" });
       }).pipe(Effect.provide(layerEnvironmentAuth())),
     );
 
@@ -774,7 +774,21 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodePlatformCrypto.layer))(
           { memberId: invite.member.id },
           AuthAdministrativeClientScopes,
         );
+        // The invite's code for their computer makes a link of theirs, which ends with them.
+        const approved = yield* serverAuth.consumeMcpApprovalCode(
+          invite.computerCode!,
+          "read-only",
+          true,
+        );
+        expect(approved).toEqual({ access: "read-only", memberId: invite.member.id });
+        yield* serverAuth.issueMcpClientSession({
+          ...approved,
+          label: "Ada's MacBook",
+          peerLink: true,
+          client: { deviceType: "bot" },
+        });
         yield* members.remove(invite.member.id);
+        expect(yield* serverAuth.listSessions()).toEqual([]);
         expect((yield* Effect.flip(serverAuth.authenticateHttpRequest(request)))._tag).toBe(
           "ServerAuthInvalidCredentialError",
         );
