@@ -1,4 +1,5 @@
 import {
+  FeedError,
   AgentToolsListError,
   GitCommandError,
   OrchestrationDispatchCommandError,
@@ -169,6 +170,7 @@ import * as ThreadLaunchService from "./orchestration-v2/ThreadLaunchService.ts"
 import * as ThreadMessageIntake from "./orchestration-v2/ThreadMessageIntake.ts";
 import * as DocumentText from "./provider/DocumentText.ts";
 import * as ScheduledTasks from "./scheduledTasks/ScheduledTaskService.ts";
+import * as AgentFeed from "./agents/AgentFeed.ts";
 import * as Factory from "./factory/Factory.ts";
 import * as Workflows from "./workflows/Workflows.ts";
 import * as WorkflowRuntime from "./workflows/WorkflowRuntime.ts";
@@ -2110,6 +2112,7 @@ export const layerWsRpc = (
       const workflows = yield* Workflows.Workflows;
       const workflowDefinitions = yield* WorkflowRuntime.WorkflowDefinitions;
       const factory = yield* Factory.Factory;
+      const feed = yield* AgentFeed.AgentFeed;
       // The service's messages are built from its own attributes, so they are safe to send.
       const toWorkflowRequestError = (error: Workflows.WorkflowError) =>
         new WorkflowRequestError({ message: error.message });
@@ -3328,6 +3331,17 @@ export const layerWsRpc = (
             ),
           ),
         [WS_METHODS.factoryStart]: (input) => factory.start(input, currentSession.memberId),
+        [WS_METHODS.feedSubscribe]: (_input) => feed.changes,
+        [WS_METHODS.feedAnswer]: (input) =>
+          members.get(currentSession.memberId).pipe(
+            Effect.tapError((cause) => Effect.logWarning("feed.answer.unknown-member", { cause })),
+            Effect.mapError(
+              () => new FeedError({ reason: "not-allowed", detail: "Only a member can answer." }),
+            ),
+            Effect.flatMap((member) =>
+              feed.answer(input, { id: member.id, name: member.displayName }),
+            ),
+          ),
         [WS_METHODS.scheduledTasksSubscribe]: (_input) =>
           scheduledTasks.subscribeList().pipe(Stream.map(withVisibleWebhookUrls)),
         [WS_METHODS.scheduledTasksUpsert]: (input) => scheduledTasks.upsert(input),
@@ -4231,6 +4245,7 @@ export const layerWsRpc = (
               input.resource._tag === "native-app-icon" ||
               input.resource._tag === "environment-theme-background" ||
               input.resource._tag === "organization-logo" ||
+              input.resource._tag === "feed-media" ||
               input.resource._tag === "tool-output-image" ||
               input.resource._tag === SOURCE_CONTROL_MEDIA_ASSET ||
               // A network path is served only from the thread's project, looked up below.

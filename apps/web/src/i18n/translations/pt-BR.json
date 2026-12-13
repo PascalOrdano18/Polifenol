@@ -23729,5 +23729,8 @@
   "1249b8f8ab93a7e8": ["Connect ", { "i": 1, "v": "v" }, " to"],
   "b033375280cbe1e5": ["Connect ", { "i": 1, "v": "v" }, " to another service"],
   "581d9c2d31f7ba61": "No agents yet. Add one on the graph to see what it can reach.",
-  "3a38d8a4f875951a": "Agents"
+  "3a38d8a4f875951a": "Agents",
+  "e9786b99843d3afd": "Publicar atualizações no feed",
+  "767dbe59bd9c3c0b": "Pedir decisões às pessoas no feed",
+  "d410bd96f2c044d6": "Feed"
 }

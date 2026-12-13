@@ -462,6 +462,10 @@
       "types": "./src/state/factory.ts",
       "default": "./src/state/factory.ts"
     },
+    "./state/feed": {
+      "types": "./src/state/feed.ts",
+      "default": "./src/state/feed.ts"
+    },
     "./state/integrations": {
       "types": "./src/state/integrations.ts",
       "default": "./src/state/integrations.ts"

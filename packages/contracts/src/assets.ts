@@ -7,6 +7,7 @@ import {
   PROVIDER_SEND_TURN_MAX_IMAGE_BYTES,
   PROVIDER_SEND_TURN_SUPPORTED_IMAGE_MIME_TYPES,
 } from "./chatAttachment.ts";
+import { FeedMediaName } from "./agentFeed.ts";
 import { OrganizationLogoAssetId } from "./organization.ts";
 import { ProjectFaviconPath } from "./project.ts";
 import { ToolActivityNativeAppReference } from "./providerRuntime.ts";
@@ -77,6 +78,7 @@ export const AssetResource = Schema.Union([
   Schema.TaggedStruct("organization-logo", {
     logoAssetId: OrganizationLogoAssetId,
   }),
+  Schema.TaggedStruct("feed-media", { name: FeedMediaName }),
   Schema.TaggedStruct(SOURCE_CONTROL_MEDIA_ASSET, {
     cwd: TrimmedNonEmptyString.check(Schema.isMaxLength(ASSET_PATH_MAX_LENGTH)),
     url: TrimmedNonEmptyString.check(Schema.isMaxLength(2048)),
