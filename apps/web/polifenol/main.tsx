@@ -6,7 +6,8 @@ import { newSessionUrl } from "../src/polifenolSession";
 import { isHostedStaticApp } from "../src/hostedPairing";
 import { createRoot } from "react-dom/client";
 import {
-  Activity,
+  Workflow,
+  ArrowRight,
   Bot,
   Check,
   ChevronDown,
@@ -27,7 +28,9 @@ import {
   type PullRequest,
   type Selection,
   eventKinds,
+  events,
   factory,
+  groupOf,
   nodeFor,
   pending,
   people,
@@ -36,6 +39,7 @@ import {
 } from "./factory";
 import { providerNames, type Access, type Provider, type PermissionId } from "./permissions";
 import { Connections } from "./Connections";
+import { Automations, describeRule, examples, newRule, type Automation } from "./Automations";
 import { FactoryMap, initialView, type Filters } from "./Map";
 import { IntegrationIcon } from "./Identity";
 import { PullRequestGlyph } from "../src/components/pullRequest/pullRequestIcons";
@@ -44,13 +48,13 @@ import "@fontsource-variable/inter";
 import "./theme.css";
 
 const desktop = location.protocol === "t3code-dev:" || location.protocol === "t3code:";
-const views = { Graph: Network, Agents: Bot, Events: Activity };
+const views = { Graph: Network, Agents: Bot, Automations: Workflow };
 const defaults: Filters = {
   mine: false,
   kind: null,
   integration: null,
   cursors: false,
-  labels: true,
+  labels: false,
 };
 
 function Brand() {
@@ -77,7 +81,8 @@ function Brand() {
 type Page = {
   service?: Provider;
   pull?: PullRequest;
-  directory: "Agents" | "Events" | "Search" | "Open PRs" | null;
+  directory: "Agents" | "Automations" | "Events" | "Search" | "Open PRs" | null;
+  rule?: Automation;
   selected: Selection | null;
   tab: string;
   query: string;
@@ -86,6 +91,7 @@ type Page = {
 const home: Page = { directory: null, selected: null, tab: "Chat", query: "", expanded: false };
 
 type GraphSnapshot = {
+  rules: Automation[];
   viewer: Person;
   scope: Node | null;
   filters: Filters;
@@ -104,7 +110,22 @@ function takeSnapshot(): GraphSnapshot | null {
   try {
     const saved = window.sessionStorage.getItem(snapshotKey);
     window.sessionStorage.removeItem(snapshotKey);
-    return saved ? JSON.parse(saved) : null;
+    if (!saved) return null;
+    const snapshot: GraphSnapshot = JSON.parse(saved);
+    // Event timestamps and highlighted PRs use the original dataset references.
+    for (const page of snapshot.history) {
+      if (page.pull)
+        page.pull = pullRequests.find((pr) => pr.number === page.pull?.number) ?? page.pull;
+      if (page.selected && "event" in page.selected) {
+        const { event } = page.selected;
+        page.selected.event =
+          events.find(
+            (item) =>
+              item.from === event.from && item.to === event.to && item.trigger === event.trigger,
+          ) ?? event;
+      }
+    }
+    return snapshot;
   } catch {
     return null;
   }
@@ -146,15 +167,32 @@ function App({ restored }: { restored: GraphSnapshot | null }) {
   const draftKey = viewer + "/" + (selected && "node" in selected ? selected.node.name : "");
   const [scope, setScope] = useState<Node | null>(restored?.scope ?? null);
   const [filters, setFilters] = useState(restored?.filters ?? defaults);
-  const [popup, setPopup] = useState<"team" | "filters" | "scope" | "offline" | null>(null);
+  const [popup, setPopup] = useState<"team" | "filters" | "scope" | "offline" | "queue" | null>(
+    null,
+  );
   const [chats, setChats] = useState<Chats>(restored?.chats ?? {});
   const [access, setAccess] = useState<Access>(restored?.access ?? {});
+  const [rules, setRules] = useState(restored?.rules ?? examples);
+  const preview = page.rule && describeRule(page.rule, access);
   const [decisions, setDecisions] = useState<Decisions>(restored?.decisions ?? {});
   const camera = useRef(restored?.camera ?? initialView);
+  const [startView, setStartView] = useState(restored?.camera ?? initialView);
   const [reset, setReset] = useState(0);
   const [layouts, setLayouts] = useState<GraphSnapshot["layouts"]>(restored?.layouts ?? {});
-  const layoutKey = scope?.name ?? "organization";
-  const count = factory.flatMap((node) => pending(node, decisions, viewer)).length;
+  const sourceGroup = preview && groupOf(preview.event.from);
+  const mapScope = preview
+    ? sourceGroup === groupOf(preview.agent.name)
+      ? sourceGroup
+      : null
+    : scope;
+  const layoutKey = mapScope?.name ?? "organization";
+  const queue = factory.flatMap((node) => pending(node, decisions, viewer));
+  const next = queue[0];
+
+  function review(name: string) {
+    if (scope && !scope.members.some((member) => member.name === name)) enter(null);
+    select({ node: nodeFor(name) }, "Chat");
+  }
 
   async function launchSession() {
     // The standalone graph preview can run on Vite without T3's API proxy.
@@ -169,6 +207,7 @@ function App({ restored }: { restored: GraphSnapshot | null }) {
     }
     try {
       const snapshot: GraphSnapshot = {
+        rules,
         viewer,
         scope,
         filters,
@@ -205,9 +244,19 @@ function App({ restored }: { restored: GraphSnapshot | null }) {
   }
   function enter(node: Node | null) {
     camera.current = initialView;
+    setStartView(initialView);
     setScope(node);
     setReset((current) => current + 1);
     select(null);
+  }
+  function editRule(rule: Automation) {
+    setStartView(camera.current);
+    setHistory((current) => {
+      const list: Page = { ...home, directory: "Automations" };
+      const pages = directory === "Automations" ? current : [...current, list];
+      return [...pages, { ...list, rule }];
+    });
+    setPopup(null);
   }
   function openPull(pr: PullRequest) {
     if (page.pull === pr) return;
@@ -238,7 +287,8 @@ function App({ restored }: { restored: GraphSnapshot | null }) {
     window.addEventListener("keydown", keydown);
     return () => window.removeEventListener("keydown", keydown);
   });
-  const activeFilter = filters.integration || filters.kind || filters.cursors || !filters.labels;
+  const activeFilter =
+    filters.mine || filters.integration || filters.kind || filters.cursors || filters.labels;
 
   return (
     <div
@@ -289,14 +339,16 @@ function App({ restored }: { restored: GraphSnapshot | null }) {
             <button
               key={name}
               className="tab"
-              aria-label={name}
+              aria-label={name === "Automations" ? gt`Automations` : name}
               aria-pressed={!page.service && (directory ?? "Graph") === name}
               onClick={() =>
-                name === "Graph" ? enter(null) : show(name === "Agents" ? "Agents" : "Events")
+                name === "Graph" ? enter(null) : show(name === "Agents" ? "Agents" : "Automations")
               }
             >
               <Icon size={16} />
-              <span className="hidden min-[720px]:block">{name}</span>
+              <span className="hidden min-[720px]:block">
+                {name === "Automations" ? gt`Automations` : name}
+              </span>
             </button>
           ))}
           <button
@@ -390,34 +442,77 @@ function App({ restored }: { restored: GraphSnapshot | null }) {
           className="@container relative flex min-w-0 flex-1 flex-col"
           aria-label="Agent graph"
         >
-          <div className="relative z-10 flex h-[50px] shrink-0 items-center justify-between gap-1 border-b border-line bg-panel px-2 text-xs font-medium @[640px]:px-5">
-            {!scope && (
-              <div className="flex items-center gap-0.5 [&_button]:px-1.5 @[640px]:[&_button]:px-3">
-                <button
-                  className="segment"
-                  aria-pressed={!filters.mine}
-                  onClick={() => setFilters({ ...filters, mine: false })}
-                >
-                  <span className="hidden @[520px]:inline">Everyone</span>
-                  <span className="@[520px]:hidden">All</span>
-                </button>
-                <button
-                  className="segment"
-                  aria-label="Needs you"
-                  aria-pressed={filters.mine}
-                  onClick={() => setFilters({ ...filters, mine: true })}
-                >
-                  <Hand size={14} />
-                  <span className="hidden @[520px]:inline">Needs you</span>
-                  <span className="rounded bg-notice px-1.5 text-[11px] leading-[18px] text-warning">
-                    {count}
+          <div className="relative z-10 flex shrink-0 flex-wrap items-center gap-1 border-b border-line bg-panel px-2 py-2.5 text-xs font-medium @[640px]:gap-3 @[640px]:px-5 @[920px]:text-sm">
+            <div data-menu className="relative shrink-0">
+              <button
+                className="flex h-8 items-center gap-1 rounded-lg bg-notice px-1.5 font-semibold text-warning hover:brightness-95 @[380px]:gap-1.5 @[380px]:px-2 aria-expanded:ring-1"
+                aria-expanded={popup === "queue"}
+                aria-label={next ? gt`Needs you` : gt`All caught up`}
+                onClick={() => setPopup(popup === "queue" ? null : "queue")}
+              >
+                {next ? (
+                  <Hand size={15} className="text-warning" />
+                ) : (
+                  <Check size={15} className="text-accent" />
+                )}
+                <span className="hidden @[360px]:inline">
+                  {next ? gt`Your turn` : gt`All caught up`}
+                </span>
+                {next && (
+                  <span className="rounded bg-panel/75 px-1.5 py-0.5 text-xs text-warning">
+                    {queue.length}
                   </span>
+                )}
+                <ChevronDown size={13} className="muted" />
+              </button>
+              {popup === "queue" && (
+                <div className="menu left-0 w-[min(340px,92vw)]">
+                  <h3>{gt`Waiting for ${{ viewer }}`}</h3>
+                  {queue.map((agent) => (
+                    <button className="row" key={agent.name} onClick={() => review(agent.name)}>
+                      <span>
+                        <span className="block font-semibold">{agent.name}</span>
+                        <span className="muted mt-1 block leading-5">{agent.request?.text}</span>
+                      </span>
+                    </button>
+                  ))}
+                  {!next && <p className="p-2 text-muted">{gt`No decisions pending`}</p>}
+                  {next && (
+                    <button
+                      className="row mt-1 border-t border-line text-accent"
+                      onClick={() => {
+                        setFilters({ ...defaults, mine: !filters.mine });
+                        enter(null);
+                      }}
+                    >
+                      {filters.mine ? gt`Show everyone` : gt`Highlight my requests`}
+                    </button>
+                  )}
+                </div>
+              )}
+            </div>
+            {!next && (
+              <button className="primary h-8" onClick={() => show("Automations")}>
+                <Workflow size={14} /> {gt`Automations`}
+              </button>
+            )}
+            {next && (
+              <>
+                <button
+                  className="order-last min-w-0 basis-full px-2 text-left leading-5 hover:text-accent @[850px]:order-none @[850px]:max-w-[50%] @[850px]:basis-auto @[850px]:pl-1"
+                  onClick={() => review(next.name)}
+                >
+                  <span className="mr-2 font-semibold">{next.name}</span>
+                  <span aria-live="polite">{next.request?.text}</span>
                 </button>
-              </div>
+                <button className="primary h-8 text-xs" onClick={() => review(next.name)}>
+                  {gt`Review`} <ArrowRight size={14} />
+                </button>
+              </>
             )}
             {filters.integration && (
               <button
-                className="chip ml-auto min-w-0 shrink gap-2 py-1.5"
+                className="chip ml-auto hidden min-w-0 shrink gap-2 py-1.5 @[850px]:flex"
                 aria-label="Clear service filter"
                 onClick={() => setFilters({ ...filters, integration: null })}
               >
@@ -425,9 +520,14 @@ function App({ restored }: { restored: GraphSnapshot | null }) {
                 <span className="truncate">{filters.integration}</span> <span aria-hidden>×</span>
               </button>
             )}
-            <div data-menu className={filters.integration ? "relative" : "relative ml-auto"}>
+            <div
+              data-menu
+              className={
+                filters.integration ? "relative ml-auto @[850px]:ml-0" : "relative ml-auto"
+              }
+            >
               <button
-                className="segment px-2"
+                className="segment px-1.5"
                 aria-label="Filters"
                 onClick={() => setPopup(popup === "filters" ? null : "filters")}
               >
@@ -480,7 +580,7 @@ function App({ restored }: { restored: GraphSnapshot | null }) {
             </div>
             <div data-menu className="relative ml-1 shrink-0 @[540px]:ml-2">
               <button
-                className="flex h-8 items-center justify-center gap-1.5 rounded-lg bg-accent px-2 font-semibold text-panel hover:brightness-110 @[540px]:px-3"
+                className="flex h-8 items-center justify-center gap-1.5 rounded-lg border border-line px-2 font-semibold text-ink hover:bg-hover @[540px]:px-3"
                 aria-label={newSession}
                 onClick={() => void launchSession()}
               >
@@ -495,10 +595,11 @@ function App({ restored }: { restored: GraphSnapshot | null }) {
             </div>
           </div>
           <FactoryMap
-            key={reset}
-            startView={reset === 0 && restored ? restored.camera : initialView}
+            key={preview ? "preview:" + layoutKey : reset}
+            preview={preview ? { ...preview.event, to: preview.agent.name } : null}
+            startView={preview ? initialView : startView}
             onViewChange={(next) => {
-              camera.current = next;
+              if (!preview) camera.current = next;
             }}
             focusedPull={page.pull ?? null}
             openPull={openPull}
@@ -517,7 +618,7 @@ function App({ restored }: { restored: GraphSnapshot | null }) {
               })
             }
             resetLayout={() => setLayouts((current) => ({ ...current, [layoutKey]: {} }))}
-            {...{ viewer, decisions, selected, select, scope, enter, filters, access }}
+            {...{ viewer, decisions, selected, select, scope: mapScope, enter, filters, access }}
           />
         </section>
         {connectionsPage?.service && (
@@ -534,17 +635,38 @@ function App({ restored }: { restored: GraphSnapshot | null }) {
             />
           </div>
         )}
-        {directory && (
-          <Directory
-            key={page.pull?.number ?? directory}
-            pull={page.pull}
-            mode={directory}
-            back={back}
-            query={page.query}
-            setQuery={(query) => updatePage({ query })}
+        {directory === "Automations" ? (
+          <Automations
+            {...{ rules, access, viewer, back }}
+            draft={page.rule}
             close={() => select(null)}
-            {...{ viewer, decisions, select, openPull, access }}
+            openEvents={() => show("Events")}
+            decisions={decisions}
+            review={review}
+            edit={editRule}
+            change={(rule) => updatePage({ rule })}
+            save={(rule) => {
+              setRules((current) => [
+                rule.id ? rule : { ...rule, id: String(current.length) },
+                ...current.filter((item) => item.id !== rule.id),
+              ]);
+              back();
+            }}
+            tools={(name) => select({ node: nodeFor(name) })}
           />
+        ) : (
+          directory && (
+            <Directory
+              key={page.pull?.number ?? directory}
+              pull={page.pull}
+              mode={directory}
+              back={back}
+              query={page.query}
+              setQuery={(query) => updatePage({ query })}
+              close={() => select(null)}
+              {...{ viewer, decisions, select, openPull, access }}
+            />
+          )
         )}
         {selected && (
           <Inspector
@@ -563,6 +685,7 @@ function App({ restored }: { restored: GraphSnapshot | null }) {
             }}
             changeAccess={changeAccess}
             openService={openService}
+            automate={(event) => editRule(newRule(viewer, event))}
             tab={page.tab}
             setTab={(tab) => updatePage({ tab })}
             maximize={() => setHistory((current) => [...current, { ...page, expanded: true }])}

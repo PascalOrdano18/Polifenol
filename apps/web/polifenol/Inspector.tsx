@@ -1,3 +1,4 @@
+import { useGT } from "gt-react";
 import { useLayoutEffect, useRef, type ReactNode } from "react";
 import {
   ArrowLeft,
@@ -104,7 +105,7 @@ function AgentRow({
   );
 }
 
-function Panel({
+export function Panel({
   title,
   back,
   close,
@@ -156,6 +157,7 @@ function Panel({
 type ChatMessage = { id: number; author: Person; body: string; time: string };
 export type Chats = Record<string, ChatMessage[]>;
 type InspectorProps = {
+  automate: (event: Flow) => void;
   selected: Selection;
   back: () => void;
   expanded: boolean;
@@ -212,10 +214,14 @@ function Decision({
   viewer,
   decisions,
   decide,
-}: { agent: Agent } & Pick<InspectorProps, "viewer" | "decisions" | "decide">) {
+  select,
+}: { agent: Agent } & Pick<InspectorProps, "viewer" | "decisions" | "decide" | "select">) {
+  const gt = useGT();
   if (!agent.request) return null;
   const mine = agent.request.person === viewer;
   const answer = decisions[agent.name];
+  const next =
+    answer && agents.find((other) => other.request?.person === viewer && !decisions[other.name]);
   return (
     <div className="mt-4 rounded-xl border border-warning/40 bg-notice p-3">
       <div className="flex items-center gap-2 font-medium text-warning">
@@ -224,11 +230,21 @@ function Decision({
       </div>
       <p className="mt-2 leading-relaxed">{agent.request.text}</p>
       {mine && (
-        <div className="mt-3 flex items-center gap-2 text-xs">
+        <div className="mt-3 flex flex-wrap items-center gap-2 text-xs">
           {answer ? (
-            <button className="chip" onClick={() => decide(agent.name, null)}>
-              Reopen
-            </button>
+            <>
+              <button className="chip" onClick={() => decide(agent.name, null)}>
+                Reopen
+              </button>
+              {next && (
+                <button
+                  className="primary"
+                  onClick={() => select({ node: nodeFor(next.name) }, "Chat")}
+                >
+                  {gt`Review next`} <ArrowRight size={13} />
+                </button>
+              )}
+            </>
           ) : (
             <>
               <button className="primary" onClick={() => decide(agent.name, "Approved")}>
@@ -272,11 +288,14 @@ function Chat({
 >) {
   const messages = chats[agent.name] ?? [];
   const thread = useRef<HTMLDivElement>(null);
-  const incoming = events.find((event) => event.to === agent.name);
+  const initialMessages = useRef(messages.length);
+  const incoming = !agent.request && events.find((event) => event.to === agent.name);
   const node = nodeFor(agent.name);
   useLayoutEffect(() => {
-    if (thread.current && messages.length) thread.current.scrollTop = thread.current.scrollHeight;
-  }, [messages.length]);
+    if (thread.current && (!agent.request || messages.length > initialMessages.current)) {
+      thread.current.scrollTop = thread.current.scrollHeight;
+    }
+  }, [messages.length, agent.request]);
 
   return (
     <>
@@ -310,9 +329,9 @@ function Chat({
               <span className="muted text-xs font-normal">{agent.model}</span>
             </div>
             <p>{agent.task}</p>
-            <Decision {...{ agent, viewer, decisions, decide }} />
           </div>
         </div>
+        <Decision {...{ agent, viewer, decisions, decide, select }} />
         {messages.map((message) => (
           <div key={message.id} className="flex items-start gap-3">
             <Avatar person={message.author} />
@@ -373,11 +392,15 @@ function Chat({
 export function Inspector(props: InspectorProps) {
   const { selected, select, viewer, decisions, enter, expanded, maximize, back, tab, setTab } =
     props;
+  const gt = useGT();
   const close = () => select(null);
   if ("event" in selected)
     return (
       <Panel title="Event details" {...{ close, back }}>
         <EventDetails event={selected.event} select={select} />
+        <button className="primary mt-6" onClick={() => props.automate(selected.event)}>
+          {gt`Automate this event`} <ArrowRight size={14} />
+        </button>
       </Panel>
     );
   const { node } = selected;

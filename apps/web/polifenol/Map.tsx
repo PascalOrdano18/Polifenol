@@ -1,3 +1,4 @@
+import { useGT } from "gt-react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
   ArrowLeft,
@@ -59,6 +60,7 @@ export type Filters = {
 type Point = { x: number; y: number };
 type Placed = Node & { size: number; visibility: number };
 type MapProps = {
+  preview: Flow | null;
   startView?: typeof initialView;
   onViewChange: (view: typeof initialView) => void;
   access: Access;
@@ -159,11 +161,11 @@ function layout(scope: Node | null, width: number, height: number, zoom: number)
   });
 }
 
-function linkNodes(nodes: Placed[]) {
+function linkNodes(nodes: Placed[], flows: Flow[]) {
   const byMember = new Map(
     nodes.flatMap((node) => node.members.map((agent) => [agent.name, node] as const)),
   );
-  return events.flatMap((event) => {
+  return flows.flatMap((event) => {
     const a = byMember.get(event.from);
     const b = byMember.get(event.to);
     return a && b && a !== b ? [{ a, b, event }] : [];
@@ -260,7 +262,9 @@ function Wire({
     <g
       className="wire cursor-pointer outline-none"
       data-active={active}
-      opacity={(muted ? 0.16 : 1) * (groupOf(event.from) === groupOf(event.to) ? a.visibility : 1)}
+      opacity={
+        (muted ? 0.12 : 0.65) * (groupOf(event.from) === groupOf(event.to) ? a.visibility : 1)
+      }
       onClick={open}
       role="button"
       tabIndex={0}
@@ -295,7 +299,7 @@ function Wire({
         </g>
       )}
       {width > 0 && (
-        <g transform={`translate(${x} ${y})`}>
+        <g className="wire-label" transform={`translate(${x} ${y})`}>
           <rect
             x={-width / 2}
             y="-13"
@@ -353,11 +357,11 @@ function GraphNode({
   focusedPull: PullRequest | null;
   openPull: (pr: PullRequest) => void;
 }) {
+  const gt = useGT();
   const { size, members } = node;
   const cluster = members.length > 1;
-  const mine = pending(node, decisions, viewer).length > 0;
+  const mine = pending(node, decisions, viewer)[0];
   const status = nodeStatus(node, decisions);
-  const wait = pending(node, decisions)[0]?.request;
   const logos = integrations(node, access).filter(
     (tool) =>
       tool !== "OpenAI" &&
@@ -371,7 +375,7 @@ function GraphNode({
   const disabled = node.visibility < 0.5;
   return (
     <div
-      className="graph-node absolute -translate-x-1/2 -translate-y-1/2 hover:z-10 focus-within:z-10"
+      className="graph-node group absolute -translate-x-1/2 -translate-y-1/2 hover:z-10 focus-within:z-10"
       style={{
         left: node.x,
         top: node.y,
@@ -425,23 +429,21 @@ function GraphNode({
                 {members.length}
               </span>
             )}
-            {logos.slice(0, 3).map((tool) => (
+            {logos.slice(0, 2).map((tool) => (
               <IntegrationIcon key={tool} name={tool} size={14} />
             ))}
-            {logos.length > 3 && (
-              <span className="text-[10px] text-muted">+{logos.length - 3}</span>
-            )}
           </span>
         </span>
-        {wait && (
-          <span
-            className={`absolute -top-3.5 right-1 flex items-center gap-1 whitespace-nowrap rounded-md border px-1.5 py-0.5 text-[10px] font-semibold ${mine ? "border-warning/40 bg-notice text-warning" : "border-line bg-panel text-muted"}`}
-          >
-            <Hand size={11} />
-            {mine ? "You" : wait.person}
-          </span>
-        )}
       </button>
+      {mine && (
+        <button
+          className="absolute -top-3 right-1 flex items-center gap-1 rounded-md border border-warning/30 bg-notice px-2 py-1 text-[10px] font-semibold text-warning hover:brightness-95"
+          aria-label={gt`Review request from ${{ agent: mine.name }}`}
+          onClick={() => select({ node: nodeFor(mine.name) }, "Chat")}
+        >
+          <Hand size={11} /> You
+        </button>
+      )}
       {working && (
         <button
           className="absolute -top-8 left-1/3 z-10 flex -translate-x-1/2 items-center gap-1.5 rounded-md border border-accent/50 bg-panel px-2 py-1 text-[11px] font-semibold whitespace-nowrap text-accent hover:bg-hover"
@@ -454,12 +456,22 @@ function GraphNode({
       )}
       {prs.length > 0 && (
         <div className="absolute -bottom-3 right-2 flex w-max items-center gap-1">
-          <span className="flex items-center gap-0.5 rounded-md border border-line bg-panel px-1.5 py-0.5 text-[11px] font-semibold text-ink">
+          <button
+            className="flex items-center gap-1 rounded-md border border-line bg-panel px-1.5 py-0.5 text-[11px] font-semibold text-muted hover:text-ink"
+            aria-label={gt`Open PRs for ${{ node: node.name }}`}
+            onClick={() => (prs.length === 1 ? openPull(prs[0]!) : select({ node }, "Connections"))}
+          >
             <PullRequestGlyph.pullRequest size={12} />
             {prs.length}
-          </span>
-          {zoom > 0.78 &&
-            prs.map((pr) => (
+          </button>
+          <div
+            className={
+              zoom > 1.25 || focusedPull
+                ? "flex gap-1"
+                : "hidden gap-1 group-hover:flex group-focus-within:flex"
+            }
+          >
+            {prs.map((pr) => (
               <PullButton
                 key={pr.number}
                 pr={pr}
@@ -467,6 +479,7 @@ function GraphNode({
                 open={() => openPull(pr)}
               />
             ))}
+          </div>
         </div>
       )}
     </div>
@@ -496,6 +509,7 @@ function Cursor({ person, node }: { person: Person; node: Placed }) {
 }
 
 export function FactoryMap({
+  preview,
   startView = initialView,
   onViewChange,
   access,
@@ -580,14 +594,14 @@ export function FactoryMap({
       y: node.y + spread * ((offset?.y ?? 0) * weight + (groupOffset?.y ?? 0)),
     };
   });
-  const links = linkNodes(nodes);
+  const links = linkNodes(nodes, preview ? [preview] : events);
   const [hover, setHover] = useState<string | null>(null);
   const small = width < 960 || height < 560;
   const pendingClick = useRef<number | undefined>(undefined);
   useEffect(() => () => window.clearTimeout(pendingClick.current), []);
   const { zoom } = view;
   const scale = Math.min(zoom, 1) * fit;
-  const wires = placeWires(nodes, links, zoom >= 0.95 && filters.labels && !small);
+  const wires = placeWires(nodes, links, zoom >= 0.95 && !small);
   const expanded = !scope && expansion(zoom) === 1;
   const selectedGroup = selected && "node" in selected ? selected.node : null;
   const active = (node: Node) =>
@@ -597,6 +611,8 @@ export function FactoryMap({
       selectedGroup?.members.length === 1 &&
       groupOf(selectedGroup.name).name === node.name);
   const mine = (node: Node) => pending(node, decisions, viewer).length > 0;
+  const inPreview = (node: Node) =>
+    node.members.some((member) => member.name === preview?.from || member.name === preview?.to);
   const matchesPull = (node: Node) => !focusedPull || openPulls(node).includes(focusedPull);
   const involved = (node: Placed) =>
     !filters.integration || integrations(node, access).includes(filters.integration);
@@ -619,7 +635,7 @@ export function FactoryMap({
   function zoomAt(factor: number, x = 0, y = 0) {
     const previous = target.current;
     const next = previous.zoom * factor;
-    if (next < 0.68 && scope) {
+    if (next < 0.68 && scope && !preview) {
       enter(null);
       return;
     }
@@ -655,6 +671,7 @@ export function FactoryMap({
       <div
         ref={canvas}
         className="map absolute inset-0 touch-none select-none active:cursor-grabbing"
+        data-labels={filters.labels || !!filters.kind}
         style={{
           backgroundPosition: `calc(50% + ${view.x}px) calc(50% + ${view.y}px)`,
           backgroundSize: `${23 * zoom}px ${23 * zoom}px`,
@@ -727,10 +744,11 @@ export function FactoryMap({
                   b={b}
                   event={event}
                   active={
-                    hover
+                    !!preview ||
+                    (hover
                       ? a.name === hover || b.name === hover
                       : !!selected &&
-                        ("event" in selected ? selected.event === event : active(a) || active(b))
+                        ("event" in selected ? selected.event === event : active(a) || active(b)))
                   }
                   muted={
                     !!(
@@ -743,7 +761,7 @@ export function FactoryMap({
                   }
                   curve={curve}
                   width={width}
-                  open={() => select({ event })}
+                  open={() => (preview ? select({ node: nodeFor(preview.to) }) : select({ event }))}
                 />
               ))}
             </g>
@@ -760,8 +778,10 @@ export function FactoryMap({
               openPull={openPull}
               select={select}
               access={access}
-              selected={active(node) || (!!focusedPull && matchesPull(node))}
-              muted={(filters.mine && !mine(node)) || !relevant(node)}
+              selected={
+                preview ? inPreview(node) : active(node) || (!!focusedPull && matchesPull(node))
+              }
+              muted={preview ? !inPreview(node) : (filters.mine && !mine(node)) || !relevant(node)}
               open={() => {
                 window.clearTimeout(pendingClick.current);
                 if (node.members.length === 1) select({ node });
@@ -774,6 +794,7 @@ export function FactoryMap({
             />
           ))}
           {filters.cursors &&
+            !preview &&
             !small &&
             !scope &&
             height >= 650 &&
@@ -792,7 +813,7 @@ export function FactoryMap({
               ))}
         </div>
       </div>
-      {scope && (
+      {scope && !preview && (
         <button
           className="floating absolute top-4 left-4 flex items-center gap-2 px-3 py-2"
           onClick={() => enter(null)}
@@ -835,7 +856,7 @@ export function FactoryMap({
           </span>
         ))}
       </div>
-      {!small && (
+      {!small && !preview && (
         <button
           className="floating absolute right-5 bottom-5 overflow-hidden"
           aria-label="Recenter map"

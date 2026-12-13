@@ -147,6 +147,9 @@
   .trace {
     transition: stroke 0.16s;
   }
+  .map[data-labels="false"] .wire:not(:hover, :focus-visible, [data-active="true"]) .wire-label {
+    display: none;
+  }
   .wire:is(:hover, :focus-visible, [data-active="true"]) {
     opacity: 1;
     & .trace,
