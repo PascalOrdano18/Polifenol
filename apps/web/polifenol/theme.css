@@ -1,0 +1,86 @@
+@import "tailwindcss" source(none);
+@source "./";
+
+@theme {
+  --font-sans: "Inter Variable", sans-serif;
+}
+
+@layer base {
+  body {
+    color-scheme: dark;
+    accent-color: #82ecc9;
+    color: #edf0f5;
+    background: #0b0e13;
+    font-size: 13px;
+    -webkit-font-smoothing: antialiased;
+  }
+  button {
+    cursor: pointer;
+  }
+  button:focus-visible {
+    outline: 2px solid #82ecc9;
+    outline-offset: 2px;
+  }
+  h3 {
+    @apply mt-6 mb-2 text-[11px] font-semibold tracking-widest text-[#969fad] uppercase;
+  }
+}
+
+@layer components {
+  .map {
+    background-image: radial-gradient(circle, #29303b 0.8px, transparent 1px);
+    cursor: grab;
+  }
+  .trace {
+    transition: stroke 0.16s;
+  }
+  .wire:is(:hover, :focus-visible, [data-active="true"]) {
+    opacity: 1;
+    & .trace,
+    & rect {
+      stroke: #79dfc2;
+      stroke-width: 1.6;
+    }
+    & text {
+      fill: #adffe4;
+    }
+  }
+  .muted {
+    color: #9da6b5;
+  }
+  .tab {
+    @apply flex items-center justify-center gap-2 border-b-2 border-transparent px-1 py-3 font-medium text-[#989fac] hover:text-white aria-pressed:border-[#84f5cf] aria-pressed:text-[#90eed0];
+  }
+  .floating,
+  .menu {
+    @apply rounded-[10px] border border-[#30343d] bg-[#15181f] text-[#d0d6df] shadow-lg;
+  }
+  .menu {
+    @apply absolute top-full z-30 mt-2 max-h-[72dvh] w-56 overflow-y-auto p-2;
+  }
+  .menu h3 {
+    @apply mt-2 px-2;
+  }
+  .menu .row {
+    @apply px-2 py-2;
+  }
+  .segment {
+    @apply flex h-[30px] items-center gap-2 rounded-md px-3 text-[#acb4c2] hover:text-white aria-pressed:bg-[#2a2e38] aria-pressed:text-white;
+  }
+  .row {
+    @apply flex w-full shrink-0 items-center gap-3 rounded-lg px-1 py-3 text-left hover:bg-white/5;
+  }
+  .tool {
+    @apply grid size-[30px] place-items-center rounded-md hover:bg-white/10;
+  }
+  .tool svg {
+    @apply size-4;
+  }
+  .chip,
+  .primary {
+    @apply flex shrink-0 items-center justify-center gap-1.5 rounded-lg bg-white/10 px-3 py-2 font-semibold hover:brightness-110;
+  }
+  .primary {
+    @apply bg-[#87efcf] text-[#16342d];
+  }
+}

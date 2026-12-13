@@ -1,0 +1,453 @@
+import julia from "./julia.jpg";
+import mateo from "./mateo.jpg";
+import sofia from "./sofia.jpg";
+
+export const team = {
+  Pascal: { name: "Pascal Ordano", photo: "", color: "#99f5d6" },
+  Julia: { name: "Julia Reyes", photo: julia, color: "#c69bff" },
+  Mateo: { name: "Mateo Costa", photo: mateo, color: "#78b7ff" },
+  Sofia: { name: "Sofia Díaz", photo: sofia, color: "#ffae8e" },
+};
+
+export type Person = keyof typeof team;
+export const people = Object.keys(team) as Person[];
+
+export type Agent = {
+  name: string;
+  owner: Person;
+  model: string;
+  tools: string[];
+  task: string;
+  request?: { person: Person; text: string };
+  idle?: boolean;
+};
+
+export type Node = {
+  name: string;
+  color: string;
+  shape: number;
+  x: number;
+  y: number;
+  members: Agent[];
+};
+
+const sonnet = "Claude Sonnet 4.6";
+const opus = "Claude Opus 4.6";
+const codex = "GPT-5.3 Codex";
+
+export const factory: Node[] = [
+  {
+    name: "Slack Intake",
+    color: "#55d9ee",
+    shape: 0,
+    x: 0.095,
+    y: 0.29,
+    members: [
+      {
+        name: "Slack Intake",
+        owner: "Sofia",
+        model: sonnet,
+        tools: ["Slack · Read", "Linear · Create issues"],
+        task: "I picked up a request in #product for a CSV export and opened POL-184.",
+      },
+    ],
+  },
+  {
+    name: "Product",
+    color: "#b699ff",
+    shape: 1,
+    x: 0.287,
+    y: 0.17,
+    members: [
+      {
+        name: "Planner",
+        owner: "Julia",
+        model: opus,
+        tools: ["Linear · Write", "Notion · Read"],
+        task: "I split POL-184 into two tasks for the export endpoint and the download button.",
+      },
+      {
+        name: "Researcher",
+        owner: "Sofia",
+        model: sonnet,
+        tools: ["Notion · Read", "Slack · Read"],
+        task: "I found three teams that requested exports with the same date filters.",
+      },
+      {
+        name: "Designer",
+        owner: "Julia",
+        model: sonnet,
+        tools: ["Figma · Write", "Linear · Comment"],
+        task: "I drafted the download interaction in Figma. Julia, can you review the button placement?",
+        request: { person: "Julia", text: "Review the download interaction for POL-184." },
+      },
+    ],
+  },
+  {
+    name: "GitHub Sync",
+    color: "#9db9fc",
+    shape: 2,
+    x: 0.095,
+    y: 0.66,
+    members: [
+      {
+        name: "GitHub Sync",
+        owner: "Mateo",
+        model: sonnet,
+        tools: ["GitHub · Read", "Linear · Write"],
+        task: "I linked pull request #842 to POL-184 and synced the latest check results.",
+        idle: true,
+      },
+    ],
+  },
+  {
+    name: "Engineering",
+    color: "#609eff",
+    shape: 3,
+    x: 0.294,
+    y: 0.754,
+    members: [
+      {
+        name: "Frontend",
+        owner: "Julia",
+        model: codex,
+        tools: ["GitHub · Write", "Figma · Read"],
+        task: "I added the Export button to the reports toolbar in pull request #842.",
+      },
+      {
+        name: "Backend",
+        owner: "Mateo",
+        model: codex,
+        tools: ["GitHub · Write", "Linear · Comment"],
+        task: "I implemented the CSV endpoint and added coverage for empty reports.",
+      },
+      {
+        name: "Code Review",
+        owner: "Pascal",
+        model: opus,
+        tools: ["GitHub · Review"],
+        task: "The export changes passed review. I sent #842 to the orchestrator for QA.",
+      },
+    ],
+  },
+  {
+    name: "Orchestrator",
+    color: "#68ffce",
+    shape: 4,
+    x: 0.5,
+    y: 0.448,
+    members: [
+      {
+        name: "Orchestrator",
+        owner: "Pascal",
+        model: opus,
+        tools: ["Linear · Write", "Slack · Post", "Agents · Delegate"],
+        task: "I coordinated POL-184 across Product and Engineering. QA passed and the release is waiting on approvals.",
+      },
+    ],
+  },
+  {
+    name: "Cyber Security",
+    color: "#ff916e",
+    shape: 5,
+    x: 0.702,
+    y: 0.17,
+    members: [
+      {
+        name: "Policy Agent",
+        owner: "Pascal",
+        model: opus,
+        tools: ["GitHub · Read", "Linear · Comment"],
+        task: "The CSV export includes team names. Can we include that column in the public release?",
+        request: { person: "Pascal", text: "Approve the team name column for CSV exports." },
+      },
+      {
+        name: "Compliance",
+        owner: "Sofia",
+        model: sonnet,
+        tools: ["Notion · Read"],
+        task: "I compared the new export format with our data handling policy.",
+      },
+      {
+        name: "Audit Log",
+        owner: "Mateo",
+        model: sonnet,
+        tools: ["Linear · Comment"],
+        task: "I recorded the review of POL-184 in the audit log.",
+        idle: true,
+      },
+    ],
+  },
+  {
+    name: "QA Agent",
+    color: "#fb91c9",
+    shape: 6,
+    x: 0.905,
+    y: 0.29,
+    members: [
+      {
+        name: "QA Agent",
+        owner: "Julia",
+        model: codex,
+        tools: ["Playwright · Run", "GitHub · Comment"],
+        task: "All 26 export scenarios passed, including custom date ranges and empty results.",
+      },
+    ],
+  },
+  {
+    name: "Infrastructure",
+    color: "#56ded4",
+    shape: 7,
+    x: 0.706,
+    y: 0.754,
+    members: [
+      {
+        name: "Build Agent",
+        owner: "Mateo",
+        model: codex,
+        tools: ["GitHub Actions · Run"],
+        task: "I built the release candidate for #842 and published the preview.",
+      },
+      {
+        name: "Observability",
+        owner: "Mateo",
+        model: sonnet,
+        tools: ["Datadog · Read"],
+        task: "I checked staging latency after the CSV update. The median is 85 ms.",
+      },
+      {
+        name: "Cost Monitor",
+        owner: "Pascal",
+        model: sonnet,
+        tools: ["Cloud billing · Read"],
+        task: "Preview usage is within this week's budget.",
+        idle: true,
+      },
+    ],
+  },
+  {
+    name: "Release Manager",
+    color: "#ffcb69",
+    shape: 8,
+    x: 0.905,
+    y: 0.66,
+    members: [
+      {
+        name: "Release Manager",
+        owner: "Mateo",
+        model: sonnet,
+        tools: ["GitHub · Releases", "Slack · Post"],
+        task: "Release v2.8.0 is staged. Can I schedule rollout for 16:00 once all reviews pass?",
+        request: { person: "Pascal", text: "Authorize the 16:00 rollout window for v2.8.0." },
+      },
+    ],
+  },
+];
+
+export const agents = factory.flatMap((node) => node.members);
+
+export const eventKinds = ["Webhook", "Message", "Trigger", "Summon", "Handoff"] as const;
+export type EventKind = (typeof eventKinds)[number];
+export type Flow = {
+  from: string;
+  to: string;
+  kind: EventKind;
+  trigger: string;
+  message: string;
+};
+
+function flow(from: string, to: string, kind: EventKind, trigger: string, message: string): Flow {
+  return { from, to, kind, trigger, message };
+}
+
+export const events = [
+  flow(
+    "Policy Agent",
+    "Release Manager",
+    "Message",
+    "Review requested · POL-184",
+    "Hold the rollout until the export columns are approved.",
+  ),
+  flow(
+    "Observability",
+    "Release Manager",
+    "Handoff",
+    "Staging checks completed",
+    "Staging looks healthy. The release window can be scheduled.",
+  ),
+  flow(
+    "Build Agent",
+    "Observability",
+    "Trigger",
+    "Preview published",
+    "Check the latency of report downloads in staging.",
+  ),
+  flow(
+    "Cost Monitor",
+    "Build Agent",
+    "Message",
+    "Weekly budget check",
+    "Preview budget available for build #842.",
+  ),
+  flow(
+    "QA Agent",
+    "Release Manager",
+    "Trigger",
+    "QA suite passed",
+    "Prepare the release notes for v2.8.0.",
+  ),
+  flow(
+    "Orchestrator",
+    "QA Agent",
+    "Summon",
+    "Review completed · #842",
+    "Run export scenarios against the latest preview.",
+  ),
+  flow(
+    "Compliance",
+    "Audit Log",
+    "Message",
+    "Policy review completed",
+    "Record the export review in the audit log.",
+  ),
+  flow(
+    "Compliance",
+    "Policy Agent",
+    "Handoff",
+    "Column list reviewed",
+    "Confirm whether team names can appear in exported reports.",
+  ),
+  flow(
+    "Orchestrator",
+    "Policy Agent",
+    "Trigger",
+    "Export schema changed",
+    "Review the new report columns for POL-184.",
+  ),
+  flow(
+    "Policy Agent",
+    "QA Agent",
+    "Message",
+    "Column policy updated",
+    "Include a scenario for hiding team names.",
+  ),
+  flow(
+    "Orchestrator",
+    "Build Agent",
+    "Summon",
+    "Ready for staging · #842",
+    "Build a release candidate from the approved changes.",
+  ),
+  flow(
+    "Code Review",
+    "Orchestrator",
+    "Handoff",
+    "Pull request reviewed",
+    "Review is complete. Start QA and staging for #842.",
+  ),
+  flow(
+    "Frontend",
+    "Code Review",
+    "Trigger",
+    "Pull request opened",
+    "Please review the Export button and endpoint integration.",
+  ),
+  flow(
+    "Backend",
+    "Frontend",
+    "Message",
+    "Endpoint ready",
+    "The reports endpoint accepts a date range and returns a CSV.",
+  ),
+  flow(
+    "GitHub Sync",
+    "Backend",
+    "Webhook",
+    "GitHub · issues.assigned",
+    "POL-184 assigned. Implement the CSV export endpoint.",
+  ),
+  flow(
+    "GitHub Sync",
+    "Orchestrator",
+    "Webhook",
+    "GitHub · issues.opened",
+    "Track the engineering work for POL-184.",
+  ),
+  flow(
+    "Designer",
+    "Frontend",
+    "Handoff",
+    "Design ready in Figma",
+    "Use the download interaction from the reports toolbar.",
+  ),
+  flow(
+    "Planner",
+    "Orchestrator",
+    "Handoff",
+    "Linear · POL-184 planned",
+    "Coordinate implementation of filtered CSV exports.",
+  ),
+  flow(
+    "Planner",
+    "Designer",
+    "Summon",
+    "Task created · POL-185",
+    "Draft the export interaction for the reports toolbar.",
+  ),
+  flow(
+    "Researcher",
+    "Planner",
+    "Message",
+    "Customer feedback collected",
+    "Three teams use date filters before exporting.",
+  ),
+  flow(
+    "Slack Intake",
+    "Planner",
+    "Webhook",
+    "Slack · #product · app_mention",
+    "Can we export the current reports view as CSV?",
+  ),
+  flow(
+    "Slack Intake",
+    "Orchestrator",
+    "Message",
+    "Linear · issue created",
+    "New request POL-184 from #product.",
+  ),
+];
+
+export function groupOf(name: string) {
+  const group = factory.find((node) => node.members.some((member) => member.name === name));
+  if (!group) throw new Error(`Unknown agent ${name}`);
+  return group;
+}
+
+export function nodeFor(name: string): Node {
+  const node = factory.find((entry) => entry.name === name);
+  if (node) return node;
+  const group = groupOf(name);
+  const index = group.members.findIndex((member) => member.name === name);
+  return { ...group, name, shape: (group.shape + index + 1) % 9, members: [group.members[index]!] };
+}
+
+export type Selection = { node: Node } | { event: Flow };
+export type Decisions = Record<string, "Approved" | "Changes requested">;
+
+export function pending(node: Node, decisions: Decisions, viewer?: Person) {
+  return node.members.filter(
+    (agent) =>
+      agent.request && !decisions[agent.name] && (!viewer || agent.request.person === viewer),
+  );
+}
+
+export function nodeStatus(node: Node, decisions: Decisions) {
+  if (pending(node, decisions).length) return "Waiting";
+  return node.members.every((agent) => agent.idle) ? "Idle" : "Running";
+}
+
+export function connections(node: Node) {
+  return events.filter((event) =>
+    node.members.some((agent) => agent.name === event.from || agent.name === event.to),
+  );
+}
