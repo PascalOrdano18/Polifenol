@@ -302,6 +302,8 @@ const RPC_AGGREGATES = {
   [WS_METHODS.factorySubscribe]: "factory",
   [WS_METHODS.factoryEdit]: "factory",
   [WS_METHODS.factoryStart]: "factory",
+  [WS_METHODS.feedSubscribe]: "feed",
+  [WS_METHODS.feedAnswer]: "feed",
   [WS_METHODS.subscribeMembers]: "auth",
   [WS_METHODS.membersList]: "auth",
   [WS_METHODS.membersMe]: "auth",

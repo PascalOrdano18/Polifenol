@@ -48,6 +48,7 @@ import { ProjectCloneTracker } from "../project/ProjectCloneTracker.ts";
 import { ProjectService } from "../project/ProjectService.ts";
 import { ProjectSetupScriptRunner } from "../project/ProjectSetupScriptRunner.ts";
 import { IssueService } from "../issue/IssueService.ts";
+import { AgentFeed } from "../agents/AgentFeed.ts";
 import { EmailApp } from "../integrations/EmailApp.ts";
 import { SlackApp } from "../integrations/SlackApp.ts";
 import { VercelApp } from "../integrations/VercelApp.ts";
@@ -84,6 +85,7 @@ const toolHandlerServices = Layer.mergeAll(
   Layer.mock(SlackApp)({}),
   Layer.mock(VercelApp)({}),
   Layer.mock(EmailApp)({}),
+  Layer.mock(AgentFeed)({}),
   Layer.mock(ManagedProjectFolders)({ namedProjectsRoot: "" }),
   Layer.mock(McpProviderSessions)({}),
   ThreadViewers.layer,

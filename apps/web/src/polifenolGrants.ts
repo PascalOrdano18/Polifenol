@@ -5,12 +5,13 @@ type IssueAction = AgentDefinition["linear"][number]["actions"][number];
 type VercelAction = NonNullable<AgentDefinition["vercel"]>[number]["actions"][number];
 
 // The graph names each permission `service:kind:resource`: `github:writer:acme/app`,
-// `slack:post:dev`, `linear:create:POL`, `vercel:promote:web`, `email:send:*@acme.com`. A
+// `slack:post:dev`, `linear:create:POL`, `vercel:promote:web`, `email:send:*@acme.com`,
+// `feed:ask:*`. A
 // resource of `*` is every one the service reaches.
 
 /** A definition as the ids of the catalog entries it grants. */
 export function grantsOf(definition: AgentDefinition) {
-  const { github, slack, linear, vercel, email } = definition;
+  const { github, slack, linear, vercel, email, feed } = definition;
   return [
     ...(github.role === "none"
       ? []
@@ -34,6 +35,8 @@ export function grantsOf(definition: AgentDefinition) {
           ...email.recipients.map((recipient) => `email:send:${recipient}`),
         ]
       : []),
+    ...(feed?.post ? [`feed:post:${all}`] : []),
+    ...(feed?.ask ? [`feed:ask:${all}`] : []),
   ];
 }
 
@@ -49,6 +52,10 @@ export function applyGrant(
     // CI is read with the agent's GitHub app, so an agent with no app has none to read.
     if (definition.github.role === "none") return definition;
     return { ...definition, github: { ...definition.github, ci: enable } };
+  }
+  if (service === "feed") {
+    const current = definition.feed ?? { post: false, ask: false };
+    return { ...definition, feed: { ...current, [kind === "ask" ? "ask" : "post"]: enable } };
   }
   if (service === "vercel") {
     const action = kind as VercelAction;

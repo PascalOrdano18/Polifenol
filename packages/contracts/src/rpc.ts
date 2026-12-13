@@ -514,6 +514,7 @@ import {
   FactoryStartResult,
   FactorySubscribeInput,
 } from "./factory.ts";
+import { FeedAnswerInput, FeedError, FeedSnapshot, FeedSubscribeInput } from "./agentFeed.ts";
 import {
   ScheduledTaskDeleteInput,
   ScheduledTaskDeleteResult,
@@ -747,6 +748,8 @@ export const WS_METHODS = {
   factorySubscribe: "factory.subscribe",
   factoryEdit: "factory.edit",
   factoryStart: "factory.start",
+  feedSubscribe: "feed.subscribe",
+  feedAnswer: "feed.answer",
 
   scheduledTasksSubscribe: "scheduledTasks.subscribe",
   scheduledTasksUpsert: "scheduledTasks.upsert",
@@ -2836,6 +2839,18 @@ const WsFactoryStartRpc = Rpc.make(WS_METHODS.factoryStart, {
   error: Schema.Union([FactoryStartError, EnvironmentAuthorizationError]),
 });
 
+const WsFeedSubscribeRpc = Rpc.make(WS_METHODS.feedSubscribe, {
+  payload: FeedSubscribeInput,
+  success: FeedSnapshot,
+  error: EnvironmentAuthorizationError,
+  stream: true,
+});
+
+const WsFeedAnswerRpc = Rpc.make(WS_METHODS.feedAnswer, {
+  payload: FeedAnswerInput,
+  error: Schema.Union([FeedError, EnvironmentAuthorizationError]),
+});
+
 const WsScheduledTasksSubscribeRpc = Rpc.make(WS_METHODS.scheduledTasksSubscribe, {
   payload: ScheduledTaskListInput,
   success: ScheduledTaskListResult,
@@ -3051,6 +3066,8 @@ export const WsRpcGroup = RpcGroup.make(
   WsWorkflowsDeleteDefinitionRpc,
   WsFactorySubscribeRpc,
   WsFactoryEditRpc,
+  WsFeedSubscribeRpc,
+  WsFeedAnswerRpc,
   WsFactoryStartRpc,
   WsScheduledTasksSubscribeRpc,
   WsScheduledTasksUpsertRpc,

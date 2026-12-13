@@ -206,6 +206,8 @@ function useGrantCatalog(
       );
     }
   }
+  catalog.set(`feed:post:${all}`, gt`Post updates to the feed`);
+  catalog.set(`feed:ask:${all}`, gt`Ask people for decisions in the feed`);
   return catalog;
 }
 
@@ -259,14 +261,20 @@ function GrantEditor({
           <T>Connect a service to grant access.</T>
         </p>
       )}
-      {serviceIds.map((service) => {
+      {([...serviceIds, "feed"] as const).map((service) => {
         const permissions = ids.filter((id) => id.startsWith(service + ":"));
         if (!permissions.length) return null;
         return (
           <fieldset key={service} className="mt-3 min-w-0">
             <legend className="flex items-center gap-2 font-semibold">
-              <IntegrationIcon name={services[service]} />
-              {service === "email" ? <T>Email</T> : services[service]}
+              <IntegrationIcon name={service === "feed" ? "Feed" : services[service]} />
+              {service === "email" ? (
+                <T>Email</T>
+              ) : service === "feed" ? (
+                <T>Feed</T>
+              ) : (
+                services[service]
+              )}
             </legend>
             <div className="mt-2 max-h-52 overflow-y-auto">
               {permissions.map((id) => (
