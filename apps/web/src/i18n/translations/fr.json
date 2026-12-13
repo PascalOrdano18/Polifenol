@@ -23609,5 +23609,32 @@
       }
     ]
   ],
-  "b3d14fe0d5a4e374": ["Répondu par ", ["name"]]
+  "b3d14fe0d5a4e374": ["Répondu par ", ["name"]],
+  "727f283bbb9a6abe": "Créez votre organisation",
+  "44d173f151131470": "Toutes les personnes que vous invitez sur ce serveur la rejoignent. Vous en êtes le premier administrateur.",
+  "9ec20e752d6701f7": "Créer l’organisation",
+  "8c0a17d4f4f56147": ["Vous êtes invité à rejoindre ", ["organization"]],
+  "9913bba1877e9ee9": "Vérifiez le nom que votre administrateur vous a donné. Les autres le voient sur vos messages, et vous pourrez le changer plus tard dans les Réglages.",
+  "907323dee2b35458": "Connexion…",
+  "ebe9e7b6852f5674": ["Rejoindre ", ["organization"]],
+  "d5f09c96dcea5770": "Nom de l’organisation",
+  "e2328b3735cd1dbd": "Votre nom",
+  "4f80e9a14ab57550": "Votre profil",
+  "16fb0978a5fa0488": "Affiché sur vos messages et réponses, y compris ceux déjà envoyés.",
+  "ba8341d11497781a": "Rôle",
+  "90937c01ca32afe8": [
+    "Votre rôle dans ",
+    ["organization"],
+    ". Les administrateurs changent les rôles."
+  ],
+  "cc96d546aafd5c3e": "Choisissez une image PNG, JPEG, WebP ou GIF de 512 Ko maximum.",
+  "bf1ad9db209a506e": "Visible par toutes les personnes qui se connectent à ce serveur.",
+  "da4322cd004fd20e": "Nom de l’organisation",
+  "2a47b3f658111d0a": "Logo",
+  "ecb02f394442a1e2": "Importer",
+  "44b35526644a4fe0": "Remplacer",
+  "73183af38d972cb3": "Connectez-vous au serveur de cet ordinateur pour voir son organisation.",
+  "f0192b4bb4a6addd": "mon nom nom affiché rôle compte moi renommer",
+  "81fdd98a66258a6c": "entreprise équipe nom logo renommer marque",
+  "b595d2952bfe8693": "personnes inviter équipe administrateur membre rôle retirer utilisateurs"
 }

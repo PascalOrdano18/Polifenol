@@ -23201,5 +23201,28 @@
       }
     ]
   ],
-  "b3d14fe0d5a4e374": ["Answered by ", ["name"]]
+  "b3d14fe0d5a4e374": ["Answered by ", ["name"]],
+  "727f283bbb9a6abe": "Create your organization",
+  "44d173f151131470": "Everyone you invite to this server joins it. You are its first admin.",
+  "9ec20e752d6701f7": "Create organization",
+  "8c0a17d4f4f56147": ["You're invited to ", ["organization"]],
+  "9913bba1877e9ee9": "Check the name your admin gave you. Others see it on your messages, and you can change it later in Settings.",
+  "907323dee2b35458": "Joining…",
+  "ebe9e7b6852f5674": ["Join ", ["organization"]],
+  "d5f09c96dcea5770": "Organization name",
+  "e2328b3735cd1dbd": "Your name",
+  "4f80e9a14ab57550": "Your profile",
+  "16fb0978a5fa0488": "Shown on your messages and answers, including ones you already sent.",
+  "ba8341d11497781a": "Role",
+  "90937c01ca32afe8": ["Your role in ", ["organization"], ". Admins change roles."],
+  "cc96d546aafd5c3e": "Choose a PNG, JPEG, WebP or GIF image up to 512 KB.",
+  "bf1ad9db209a506e": "Everyone who signs in to this server sees it.",
+  "da4322cd004fd20e": "Organization name",
+  "2a47b3f658111d0a": "Logo",
+  "ecb02f394442a1e2": "Upload",
+  "44b35526644a4fe0": "Replace",
+  "73183af38d972cb3": "Connect to this computer's server to see its organization.",
+  "f0192b4bb4a6addd": "my name display name role account me rename",
+  "81fdd98a66258a6c": "company team name logo rename brand",
+  "b595d2952bfe8693": "people invite team admin member role remove users"
 }

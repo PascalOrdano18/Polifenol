@@ -9,6 +9,12 @@ Everyone on a server sees and uses every project and thread. Roles only decide w
 
 The person who set the server up is the **Owner**, an admin that can't be removed. The desktop app, the `t3` CLI, and devices paired before members existed all sign in as the Owner.
 
+## Your organization
+
+A server is one organization. The first time its Owner opens the app, it asks for the organization's name and theirs. Servers set up before organizations existed get one called "My organization".
+
+**Settings → Organization** shows your profile, where you change your own name, the organization's name and logo, which only admins change, and its members.
+
 ## Each member connects their own account
 
 Models run on the account of the person who set them up. In **Settings → Providers**, choose **Add provider** and sign in: Claude and Codex keep that sign-in in a folder of its own on the server, apart from everyone else's. You see everyone's providers with their owner's name, but only you or an admin can change, sign in to, or remove yours.
@@ -19,11 +25,11 @@ Admins see and manage everyone's accounts. Accounts set up before members, inclu
 
 ## Invite someone
 
-1. Open **Settings → Sharing & access → Members** and choose **Invite**.
+1. Open **Settings → Organization → Members** and choose **Invite**.
 2. Enter their name, optionally their email, and pick a role.
 3. Send them the link. It works once, on one device, and expires after 7 days.
 
-Opening the link signs that device in as them. For another device, choose **New link** on their row. If this page isn't open at an address they can reach, you get a pairing code instead; the invite also appears under **Authorized clients**, where you can share it as a QR code or for another address.
+Opening the link signs that device in as them, and the first time it asks them to confirm or change the name you gave them. For another device, choose **New link** on their row. If this page isn't open at an address they can reach, you get a pairing code instead; the invite also appears under **Authorized clients**, where you can share it as a QR code or for another address.
 
 ## Change a role or remove someone
 

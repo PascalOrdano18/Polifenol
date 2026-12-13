@@ -25149,5 +25149,28 @@
       }
     ]
   ],
-  "b3d14fe0d5a4e374": ["Odpowiedź: ", ["name"]]
+  "b3d14fe0d5a4e374": ["Odpowiedź: ", ["name"]],
+  "727f283bbb9a6abe": "Utwórz swoją organizację",
+  "44d173f151131470": "Każdy, kogo zaprosisz na ten serwer, do niej dołącza. Jesteś jej pierwszym administratorem.",
+  "9ec20e752d6701f7": "Utwórz organizację",
+  "8c0a17d4f4f56147": ["Zaproszono cię do ", ["organization"]],
+  "9913bba1877e9ee9": "Sprawdź nazwę, którą nadał ci administrator. Inni widzą ją przy twoich wiadomościach, a później możesz ją zmienić w Ustawieniach.",
+  "907323dee2b35458": "Dołączanie…",
+  "ebe9e7b6852f5674": ["Dołącz do ", ["organization"]],
+  "d5f09c96dcea5770": "Nazwa organizacji",
+  "e2328b3735cd1dbd": "Twoje imię",
+  "4f80e9a14ab57550": "Twój profil",
+  "16fb0978a5fa0488": "Widoczne przy twoich wiadomościach i odpowiedziach, także tych już wysłanych.",
+  "ba8341d11497781a": "Rola",
+  "90937c01ca32afe8": ["Twoja rola w ", ["organization"], ". Role zmieniają administratorzy."],
+  "cc96d546aafd5c3e": "Wybierz obraz PNG, JPEG, WebP lub GIF do 512 KB.",
+  "bf1ad9db209a506e": "Widzi ją każdy, kto loguje się na ten serwer.",
+  "da4322cd004fd20e": "Nazwa organizacji",
+  "2a47b3f658111d0a": "Logo",
+  "ecb02f394442a1e2": "Prześlij",
+  "44b35526644a4fe0": "Zastąp",
+  "73183af38d972cb3": "Połącz się z serwerem tego komputera, aby zobaczyć jego organizację.",
+  "f0192b4bb4a6addd": "moje imię nazwa wyświetlana rola konto ja zmień nazwę",
+  "81fdd98a66258a6c": "firma zespół nazwa logo zmień nazwę marka",
+  "b595d2952bfe8693": "osoby zaproś zespół administrator członek rola usuń użytkownicy"
 }

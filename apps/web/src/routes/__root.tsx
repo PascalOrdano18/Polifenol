@@ -18,6 +18,7 @@ import { APP_DISPLAY_NAME, APP_VERSION } from "../branding";
 import { openCommandPalette } from "../commandPaletteBus";
 import { fromPolifenol } from "../polifenolSession";
 import { AppSidebarLayout } from "../components/AppSidebarLayout";
+import { OrganizationGate } from "../components/onboarding/OrganizationGate";
 import { CommandPalette } from "../components/CommandPalette";
 import { CustomSnoozeDialogHost, UseInAnotherAppDialogHost } from "../components/LazyRootDialogs";
 import { AddProjectToMachineDialogHost } from "../components/AddProjectToMachineDialog";
@@ -250,24 +251,27 @@ function RootRouteBranch() {
       {primaryEnvironmentAuthenticated || localEnvironmentDisabled ? (
         <DesktopAppActivationCoordinator />
       ) : null}
-      {isWelcome ? (
-        <>
-          {appHosts}
-          {appShell}
-        </>
-      ) : (
-        <FirstRunGate
-          enabled={primaryEnvironmentAuthenticated}
-          hostedStatic={authGateState.status === "hosted-static"}
-        >
-          {appHosts}
-          {primaryEnvironmentAuthenticated ? (
-            <EventRouter skipInitialBootstrapNavigation={returningFromWelcome || fromPolifenol} />
-          ) : null}
-          {appShell}
-          {fromPolifenol && pathname === "/" ? <PolifenolSessionLaunch /> : null}
-        </FirstRunGate>
-      )}
+      {/* Before setup and the app: a server needs its organization, and an invited member their name. */}
+      <OrganizationGate>
+        {isWelcome ? (
+          <>
+            {appHosts}
+            {appShell}
+          </>
+        ) : (
+          <FirstRunGate
+            enabled={primaryEnvironmentAuthenticated}
+            hostedStatic={authGateState.status === "hosted-static"}
+          >
+            {appHosts}
+            {primaryEnvironmentAuthenticated ? (
+              <EventRouter skipInitialBootstrapNavigation={returningFromWelcome || fromPolifenol} />
+            ) : null}
+            {appShell}
+            {fromPolifenol && pathname === "/" ? <PolifenolSessionLaunch /> : null}
+          </FirstRunGate>
+        )}
+      </OrganizationGate>
       {/* Above both shells and the router, so drafts survive navigation, including to /welcome. */}
       <ThemeEditorHost />
     </>

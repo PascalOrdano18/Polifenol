@@ -23342,5 +23342,28 @@
       }
     ]
   ],
-  "b3d14fe0d5a4e374": ["Besvarad av ", ["name"]]
+  "b3d14fe0d5a4e374": ["Besvarad av ", ["name"]],
+  "727f283bbb9a6abe": "Skapa din organisation",
+  "44d173f151131470": "Alla du bjuder in till den här servern går med i den. Du är dess första administratör.",
+  "9ec20e752d6701f7": "Skapa organisation",
+  "8c0a17d4f4f56147": ["Du är inbjuden till ", ["organization"]],
+  "9913bba1877e9ee9": "Kontrollera namnet som din administratör gav dig. Andra ser det på dina meddelanden, och du kan ändra det senare i Inställningar.",
+  "907323dee2b35458": "Går med…",
+  "ebe9e7b6852f5674": ["Gå med i ", ["organization"]],
+  "d5f09c96dcea5770": "Organisationens namn",
+  "e2328b3735cd1dbd": "Ditt namn",
+  "4f80e9a14ab57550": "Din profil",
+  "16fb0978a5fa0488": "Visas på dina meddelanden och svar, även dem du redan skickat.",
+  "ba8341d11497781a": "Roll",
+  "90937c01ca32afe8": ["Din roll i ", ["organization"], ". Administratörer ändrar roller."],
+  "cc96d546aafd5c3e": "Välj en PNG-, JPEG-, WebP- eller GIF-bild på högst 512 KB.",
+  "bf1ad9db209a506e": "Alla som loggar in på den här servern ser det.",
+  "da4322cd004fd20e": "Organisationens namn",
+  "2a47b3f658111d0a": "Logotyp",
+  "ecb02f394442a1e2": "Ladda upp",
+  "44b35526644a4fe0": "Ersätt",
+  "73183af38d972cb3": "Anslut till den här datorns server för att se dess organisation.",
+  "f0192b4bb4a6addd": "mitt namn visningsnamn roll konto jag byt namn",
+  "81fdd98a66258a6c": "företag team namn logotyp byt namn varumärke",
+  "b595d2952bfe8693": "personer bjud in team administratör medlem roll ta bort användare"
 }

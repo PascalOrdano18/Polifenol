@@ -23501,5 +23501,28 @@
       }
     ]
   ],
-  "b3d14fe0d5a4e374": ["Respondida por ", ["name"]]
+  "b3d14fe0d5a4e374": ["Respondida por ", ["name"]],
+  "727f283bbb9a6abe": "Crea tu organización",
+  "44d173f151131470": "Todas las personas que invites a este servidor se unen a ella. Eres su primer administrador.",
+  "9ec20e752d6701f7": "Crear organización",
+  "8c0a17d4f4f56147": ["Te invitaron a ", ["organization"]],
+  "9913bba1877e9ee9": "Revisa el nombre que te puso tu administrador. Los demás lo ven en tus mensajes, y puedes cambiarlo después en Ajustes.",
+  "907323dee2b35458": "Uniéndote…",
+  "ebe9e7b6852f5674": ["Unirme a ", ["organization"]],
+  "d5f09c96dcea5770": "Nombre de la organización",
+  "e2328b3735cd1dbd": "Tu nombre",
+  "4f80e9a14ab57550": "Tu perfil",
+  "16fb0978a5fa0488": "Aparece en tus mensajes y respuestas, también en los que ya enviaste.",
+  "ba8341d11497781a": "Rol",
+  "90937c01ca32afe8": ["Tu rol en ", ["organization"], ". Los administradores cambian los roles."],
+  "cc96d546aafd5c3e": "Elige una imagen PNG, JPEG, WebP o GIF de hasta 512 KB.",
+  "bf1ad9db209a506e": "Lo ven todas las personas que inician sesión en este servidor.",
+  "da4322cd004fd20e": "Nombre de la organización",
+  "2a47b3f658111d0a": "Logo",
+  "ecb02f394442a1e2": "Subir",
+  "44b35526644a4fe0": "Reemplazar",
+  "73183af38d972cb3": "Conéctate al servidor de esta computadora para ver su organización.",
+  "f0192b4bb4a6addd": "mi nombre nombre visible rol cuenta yo renombrar",
+  "81fdd98a66258a6c": "empresa equipo nombre logo renombrar marca",
+  "b595d2952bfe8693": "personas invitar equipo administrador miembro rol quitar usuarios"
 }

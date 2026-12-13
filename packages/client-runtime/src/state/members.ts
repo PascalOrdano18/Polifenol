@@ -14,7 +14,7 @@ import {
   createEnvironmentRpcSubscriptionAtomFamily,
 } from "./runtime.ts";
 
-/** The people of an environment's organization and which of them this client signs in as. */
+/** An environment's organization, its people, and which of them this client signs in as. */
 export function createMemberEnvironmentAtoms<R, E>(
   runtime: Atom.AtomRuntime<EnvironmentRegistry | R, E>,
 ) {
@@ -34,6 +34,18 @@ export function createMemberEnvironmentAtoms<R, E>(
     remove: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:members:remove",
       tag: WS_METHODS.membersRemove,
+    }),
+    updateMe: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:members:update-me",
+      tag: WS_METHODS.membersUpdateMe,
+    }),
+    createOrganization: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:organization:create",
+      tag: WS_METHODS.organizationCreate,
+    }),
+    updateOrganization: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:organization:update",
+      tag: WS_METHODS.organizationUpdate,
     }),
   };
 }

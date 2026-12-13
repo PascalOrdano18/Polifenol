@@ -58,6 +58,11 @@ value a command carries ([`withCreationProvenance`](../../apps/server/src/orches
   ([`scopesForMemberRole`](../../packages/contracts/src/members.ts)), so a role change
   applies at the session's next use without reissuing it. A live socket keeps the scopes it was
   opened with until it reconnects.
+- **The organization is the server.** One `organization` row at most, enforced by the table, so
+  a second one is refused rather than merged. A new server has none until its first admin creates
+  it, which renames the owner instead of adding an admin; a server people had signed in to got a
+  default name in the migration. Renaming the organization or its logo needs `access:write`; a
+  member renames only themselves (`members.updateMe`), which also marks an invite as accepted.
 - **Removing a member ends their access.** It revokes their sessions and unspent links, and a
   session whose member was removed fails verification even before it is revoked. The owner can
   be neither removed nor demoted, because unattributed sessions fall back to it.
