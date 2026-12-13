@@ -1,6 +1,8 @@
 import {
   IssueOperationError,
+  OrchestratorMcpFailure,
   threadIssueKeysEqual,
+  type AgentIssueAction,
   type IssueDetail,
   type IssueRef,
   type OrchestrationV2ThreadShell,
@@ -11,6 +13,8 @@ import * as Cause from "effect/Cause";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 
+import { agentAllowsIssue } from "../../../agents/agentAccess.ts";
+import * as AgentDefinitions from "../../../agents/AgentDefinitions.ts";
 import * as IssueService from "../../../issue/IssueService.ts";
 import * as Orchestrator from "../../../orchestration-v2/Orchestrator.ts";
 import * as ThreadIssueService from "../../../orchestration-v2/ThreadIssueService.ts";
@@ -56,10 +60,40 @@ function listThreadIssues(
   };
 }
 
+const ACTION_PHRASES: Record<AgentIssueAction, string> = {
+  read: "read issues",
+  create: "create issues",
+  comment: "comment on issues",
+  status: "change an issue's status",
+};
+
 const make = Effect.gen(function* () {
   const engine = yield* Orchestrator.OrchestratorV2;
   const issues = yield* IssueService.IssueService;
   const threadIssues = yield* ThreadIssueService.ThreadIssueService;
+  // Optional so the issue tools run without agents; with them, a thread's agent limits each call.
+  const agentDefinitions = yield* Effect.serviceOption(AgentDefinitions.AgentDefinitions);
+
+  /** The calling thread's agent, or none for a thread that is no agent's and so unrestricted. */
+  const callerAgent = Effect.gen(function* () {
+    const invocation = yield* McpInvocationContext.McpInvocationContext;
+    return invocation.thread === undefined || Option.isNone(agentDefinitions)
+      ? Option.none()
+      : yield* agentDefinitions.value.forThread(invocation.thread.threadId);
+  });
+
+  const requireAgentAccess = Effect.fn("IssuesToolkit.requireAgentAccess")(function* (
+    target: { readonly tracker: string; readonly scope: string },
+    action: AgentIssueAction,
+  ) {
+    const agent = yield* callerAgent;
+    if (Option.isNone(agent) || agentAllowsIssue(agent.value, target.tracker, target.scope, action))
+      return;
+    return yield* new OrchestratorMcpFailure({
+      code: "capability_denied",
+      message: `The agent ${agent.value.name} is not allowed to ${ACTION_PHRASES[action]} in ${target.scope}. The user sets its access in Settings, under Integrations.`,
+    });
+  });
 
   /** The caller's own thread, read when a tool defaults to it. */
   const callerThread = Effect.fn("IssuesToolkit.callerThread")(function* () {
@@ -171,8 +205,15 @@ const make = Effect.gen(function* () {
           ...(input.limit === undefined ? {} : { limit: input.limit }),
           ...(input.cursors === undefined ? {} : { cursors: input.cursors }),
         });
+        // A project can span several teams; an agent sees only the ones it may read.
+        const agent = yield* callerAgent;
+        const visible = Option.isNone(agent)
+          ? result.entries
+          : result.entries.filter((entry) =>
+              agentAllowsIssue(agent.value, entry.tracker, entry.scope, "read"),
+            );
         return {
-          issues: result.entries.map((entry) => ({
+          issues: visible.map((entry) => ({
             projectId: entry.projectId,
             tracker: entry.tracker,
             host: entry.host,
@@ -199,6 +240,7 @@ const make = Effect.gen(function* () {
     read_issue: McpToolAccess.reads((input) =>
       Effect.gen(function* () {
         const target = yield* resolveTarget(input);
+        yield* requireAgentAccess(target, "read");
         const detail = yield* readIssue(target);
         return {
           ...identityOf(target),
@@ -236,6 +278,7 @@ const make = Effect.gen(function* () {
     create_issue: McpToolAccess.writesWithCapability((input) =>
       Effect.gen(function* () {
         const scope = yield* requireProjectScope(input.projectId, { scope: input.scope });
+        yield* requireAgentAccess(scope, "create");
         const created = yield* issues.create({
           ...scope,
           title: input.title,
@@ -254,6 +297,7 @@ const make = Effect.gen(function* () {
     comment_on_issue: McpToolAccess.writesWithCapability((input) =>
       Effect.gen(function* () {
         const target = yield* resolveTarget(input);
+        yield* requireAgentAccess(target, "comment");
         yield* issues.comment({ ...refOf(target), body: input.body, audience: input.audience });
         return identityOf(target);
       }),
@@ -261,6 +305,7 @@ const make = Effect.gen(function* () {
     set_issue_state: McpToolAccess.writesWithCapability((input) =>
       Effect.gen(function* () {
         const target = yield* resolveTarget(input);
+        yield* requireAgentAccess(target, "status");
         yield* issues.setState({
           ...refOf(target),
           state: input.state,
@@ -273,6 +318,7 @@ const make = Effect.gen(function* () {
         const thread = yield* requireThread(input.threadId);
         const projectId = input.projectId ?? thread.projectId;
         const target: ResolvedTarget = yield* resolveTarget({ ...input, projectId });
+        yield* requireAgentAccess(target, "read");
         // A project that only lent its tracker to read the issue does not own the link: the
         // asked-for project's issues would never show it.
         if (!target.writable && target.projectId !== projectId) {

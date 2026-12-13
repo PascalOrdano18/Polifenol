@@ -55,6 +55,7 @@ import * as ThreadLaunchService from "../orchestration-v2/ThreadLaunchService.ts
 import * as ManagedProjectFolders from "../project/ManagedProjectFolders.ts";
 import * as Metrics from "../observability/Metrics.ts";
 import * as ProcessRunner from "../processRunner.ts";
+import * as AgentDefinitions from "../agents/AgentDefinitions.ts";
 import * as ThreadManagementService from "../orchestration-v2/ThreadManagementService.ts";
 import {
   OrchestratorDispatchError,
@@ -331,6 +332,26 @@ export class ScheduledTaskService extends Context.Service<
     readonly triggerWebhook: (
       request: WebhookTriggerRequest,
     ) => Effect.Effect<WebhookTriggerResult, ScheduledTaskError>;
+    /**
+     * Runs a webhook task for one conversation of its own: in `threadId` when given, else in a new
+     * thread, which is returned and never bound to the task. For a source such as Slack, where
+     * each of its threads keeps a separate agent thread. Skips the delivery log and dedupe.
+     */
+    readonly runConversation: (input: {
+      readonly taskId: ScheduledTaskId;
+      readonly bodyText: string;
+      /** Unique per event; a repeat of the same event is not run twice. */
+      readonly eventId: string;
+      readonly threadId: ThreadId | null;
+    }) => Effect.Effect<ThreadId, ScheduledTaskError>;
+    /**
+     * Delivers an event this server received itself, such as a Slack mention, to a webhook task as
+     * if it had been posted to its URL. The task's filters, dedupe and delivery log all apply.
+     */
+    readonly deliverEvent: (input: {
+      readonly taskId: ScheduledTaskId;
+      readonly bodyText: string;
+    }) => Effect.Effect<WebhookTriggerResult, ScheduledTaskError>;
   }
 >()("t3/scheduledTasks/ScheduledTaskService") {}
 
@@ -531,6 +552,12 @@ export const layer = Layer.effect(
     const mac = yield* Mac.Mac;
     const threadLaunch = yield* ThreadLaunchService.ThreadLaunchService;
     const threadManagement = yield* ThreadManagementService.ThreadManagementService;
+    // Optional so the scheduler runs without agents; with them, a thread a task starts is its agent's.
+    const agentDefinitions = yield* Effect.serviceOption(AgentDefinitions.AgentDefinitions);
+    const recordOrigin = (threadId: ThreadId, taskId: ScheduledTaskId) =>
+      Option.isNone(agentDefinitions)
+        ? Effect.void
+        : agentDefinitions.value.recordOrigin(threadId, taskId);
     const serviceScope = yield* Effect.scope;
     const managedFolders = yield* ManagedProjectFolders.ManagedProjectFolders;
     const secretRequests = yield* SecretRequests.SecretRequests;
@@ -1397,6 +1424,7 @@ export const layer = Layer.effect(
         const lastRunStatus = runSucceeded ? ("succeeded" as const) : ("failed" as const);
         const lastRunError = runSucceeded ? null : dispatchErrorMessage(result.cause);
         const threadId = runSucceeded ? result.value : null;
+        if (threadId !== null) yield* recordOrigin(threadId, active.id);
         const moved = result._tag === "Failure" && threadMovedAway(result.cause);
         // One transaction, so an edit cannot land between reading the schedule and
         // writing the next run computed from it. The origin is read first: it reads
@@ -2490,6 +2518,93 @@ export const layer = Layer.effect(
         }),
       );
 
+    const runConversation: ScheduledTaskService["Service"]["runConversation"] = Effect.fn(
+      "ScheduledTaskService.runConversation",
+    )(function* (input) {
+      const task = yield* loadTask(input.taskId);
+      if (task.schedule.type !== "webhook" || !task.enabled || webhookPolicyBlock !== undefined)
+        return yield* taskError("This task does not take events right now.", {
+          taskId: input.taskId,
+        });
+      const failed = (cause: unknown) =>
+        taskError("Could not start the run.", { taskId: task.id, cause });
+      const frameId = Buffer.from(
+        yield* random.randomBytes(6).pipe(Effect.mapError((cause) => failed(cause))),
+      ).toString("hex");
+      const { prompt } = renderWebhookPrompt(
+        task.prompt,
+        { method: "POST", path: "", query: "", headers: {}, bodyText: input.bodyText },
+        frameId,
+      );
+      const commandId = CommandId.make(`scheduled-task:${task.id}:conversation:${input.eventId}`);
+      const messageId = MessageId.make(
+        `scheduled-task-message:${task.id}:conversation:${input.eventId}`,
+      );
+      const launch = resolveWorkspaceStrategy(task.projectId, task.workspaceStrategy).pipe(
+        Effect.flatMap((workspaceStrategy) =>
+          threadLaunch.launch({
+            commandId,
+            projectId: task.projectId,
+            title: task.title,
+            titleRenamed: true,
+            modelSelection: task.modelSelection,
+            runtimeMode: task.runtimeMode,
+            interactionMode: task.interactionMode,
+            workspaceStrategy,
+            initialMessage: { messageId, scheduledTaskId: task.id, text: prompt, attachments: [] },
+            createdBy: task.createdBy,
+            creationSource: task.creationSource,
+          }),
+        ),
+        Effect.map((launched) => launched.threadId),
+        Effect.mapError(failed),
+        Effect.tap((threadId) => recordOrigin(threadId, task.id)),
+      );
+      if (input.threadId === null) return yield* launch;
+      const threadId = input.threadId;
+      // A conversation whose thread was deleted starts over in a new one.
+      return yield* threadManagement
+        .sendToThread({
+          projectId: task.projectId,
+          commandId,
+          threadId,
+          messageId,
+          scheduledTaskId: task.id,
+          text: prompt,
+          attachments: [],
+          mode: "queue",
+          createdBy: task.createdBy,
+          creationSource: task.creationSource,
+        })
+        .pipe(
+          Effect.as(threadId),
+          Effect.catchTags({ ThreadManagementThreadNotFoundError: () => launch }),
+          Effect.mapError((cause) => (isScheduledTaskError(cause) ? cause : failed(cause))),
+        );
+    });
+
+    const deliverEvent: ScheduledTaskService["Service"]["deliverEvent"] = Effect.fn(
+      "ScheduledTaskService.deliverEvent",
+    )(function* (input) {
+      const rows = yield* getRows(input.taskId).pipe(
+        Effect.mapError((cause) =>
+          taskError("Could not load schedule task.", { taskId: input.taskId, cause }),
+        ),
+      );
+      const token = rows[0]?.webhook_token;
+      if (token === undefined || token === null) return { _tag: "not_found" as const };
+      return yield* triggerWebhook({
+        hookId: input.taskId,
+        token,
+        method: "POST",
+        path: "",
+        query: "",
+        headers: { "content-type": "application/json" },
+        bodyText: input.bodyText,
+        body: new TextEncoder().encode(input.bodyText),
+      });
+    });
+
     // triggerWebhook owns the operation span and its task-id annotation.
     const triggerWebhookUnobserved = Effect.fnUntraced(function* (request: WebhookTriggerRequest) {
       // Refused before any lookup or log, so a blocked hook neither runs nor records a delivery.
@@ -3015,6 +3130,8 @@ export const layer = Layer.effect(
       listWebhookDeliveries,
       getWebhookDelivery,
       triggerWebhook,
+      deliverEvent,
+      runConversation,
     });
   }),
 );

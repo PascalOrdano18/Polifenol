@@ -167,6 +167,12 @@ export interface McpInvocationScope {
   readonly agentFeedback?: AgentFeedbackMode;
   /** The broadest runtime mode an administrator lets a thread run in here. Unset is full access. */
   readonly runtimeModeCeiling?: RuntimeMode | undefined;
+  /** True while a Slack app is connected here; `/mcp` reads it per request. Unset is off. */
+  readonly slack?: boolean;
+  /** True while a Vercel token is saved here; `/mcp` reads it per request. Unset is off. */
+  readonly vercel?: boolean;
+  /** True while an email account is saved here; `/mcp` reads it per request. Unset is off. */
+  readonly email?: boolean;
   /** True while Labs → Workflows is on here; `/mcp` reads it per request. Unset is off. */
   readonly workflows?: boolean;
   /** True while Labs → Thread groups is on here; `/mcp` reads it per request. Unset is off. */
@@ -273,6 +279,27 @@ export const hiddenWhileFeedbackOff = (): boolean => {
   const fiber = Fiber.getCurrent();
   const scope = fiber && Context.getOrUndefined(fiber.context, McpInvocationContext);
   return scope?.agentFeedback !== undefined && scope.agentFeedback !== "off";
+};
+
+/** `McpSchema.EnabledWhen` for the Slack tools: listed only while a Slack app is connected. */
+export const hiddenWhileSlackOff = (): boolean => {
+  const fiber = Fiber.getCurrent();
+  const scope = fiber && Context.getOrUndefined(fiber.context, McpInvocationContext);
+  return scope?.slack === true;
+};
+
+/** `McpSchema.EnabledWhen` for the Vercel tools: listed only while Vercel is connected. */
+export const hiddenWhileVercelOff = (): boolean => {
+  const fiber = Fiber.getCurrent();
+  const scope = fiber && Context.getOrUndefined(fiber.context, McpInvocationContext);
+  return scope?.vercel === true;
+};
+
+/** `McpSchema.EnabledWhen` for the email tools: listed only while email is connected. */
+export const hiddenWhileEmailOff = (): boolean => {
+  const fiber = Fiber.getCurrent();
+  const scope = fiber && Context.getOrUndefined(fiber.context, McpInvocationContext);
+  return scope?.email === true;
 };
 
 /** `McpSchema.EnabledWhen` for workflow event types: outside clients only, while Workflows is on. */

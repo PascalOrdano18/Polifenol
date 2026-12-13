@@ -84,6 +84,15 @@ import { FeedbackToolkit } from "./toolkits/feedback/tools.ts";
 import * as Feedback from "../feedback/FeedbackService.ts";
 import { EnvironmentToolkit } from "./toolkits/environment/tools.ts";
 import * as EnvironmentHandlers from "./toolkits/environment/handlers.ts";
+import * as EmailApp from "../integrations/EmailApp.ts";
+import * as SlackApp from "../integrations/SlackApp.ts";
+import * as VercelApp from "../integrations/VercelApp.ts";
+import { EmailToolkit } from "./toolkits/email/tools.ts";
+import * as EmailHandlers from "./toolkits/email/handlers.ts";
+import { VercelToolkit } from "./toolkits/vercel/tools.ts";
+import * as VercelHandlers from "./toolkits/vercel/handlers.ts";
+import { SlackToolkit } from "./toolkits/slack/tools.ts";
+import * as SlackHandlers from "./toolkits/slack/handlers.ts";
 import { ThemeToolkit } from "./toolkits/theme/tools.ts";
 import * as ThemeHandlers from "./toolkits/theme/handlers.ts";
 import { ProjectToolkit } from "./toolkits/project/tools.ts";
@@ -343,6 +352,9 @@ const makeMcpAuthMiddleware = Effect.gen(function* () {
     })),
   );
   const pullRequests = yield* Effect.serviceOption(PullRequestService.PullRequestService);
+  const slackApp = yield* Effect.serviceOption(SlackApp.SlackApp);
+  const vercelApp = yield* Effect.serviceOption(VercelApp.VercelApp);
+  const emailApp = yield* Effect.serviceOption(EmailApp.EmailApp);
   const projections = yield* Effect.serviceOption(ProjectionStore.ProjectionStoreV2);
   const sessions = yield* Effect.serviceOption(SessionStore.SessionStore);
   // Auth runs once per request, so a response that streams on ends when the outside client's
@@ -441,6 +453,9 @@ const makeMcpAuthMiddleware = Effect.gen(function* () {
       agentFeedback,
       workflows,
       threadGroups,
+      slack: Option.isSome(slackApp) && (yield* slackApp.value.connected),
+      vercel: Option.isSome(vercelApp) && (yield* vercelApp.value.connected),
+      email: Option.isSome(emailApp) && (yield* emailApp.value.connected),
       origin,
       ...(forge === undefined ? {} : { forge }),
       ...(toolExposure === undefined ? {} : { toolExposure }),
@@ -1596,6 +1611,10 @@ const layerThemeToolkit = toolkitRegistration(ThemeToolkit, ThemeHandlers.layer)
   Layer.provide(ThreadCommandExecutor.layer),
 );
 
+const layerSlackToolkit = toolkitRegistration(SlackToolkit, SlackHandlers.layer);
+const layerVercelToolkit = toolkitRegistration(VercelToolkit, VercelHandlers.layer);
+const layerEmailToolkit = toolkitRegistration(EmailToolkit, EmailHandlers.layer);
+
 export const layerProjectRegistration = toolkitRegistration(ProjectToolkit, ProjectHandlers.layer);
 
 // Reports may name any tool this server advertises, read when a report arrives.
@@ -1683,6 +1702,9 @@ export const layerTools = Layer.mergeAll(
   layerDeviceToolkit,
   layerHtmlToolkit,
   layerMessageToolkit,
+  layerSlackToolkit,
+  layerVercelToolkit,
+  layerEmailToolkit,
 );
 
 const enabledWhenFallbackClient = {

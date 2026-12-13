@@ -187,6 +187,13 @@ import * as NativeTelemetryClient from "../src/resourceTelemetry/NativeTelemetry
 import * as ResourceAttribution from "../src/resourceTelemetry/ResourceAttribution.ts";
 import * as ResourceTelemetry from "../src/resourceTelemetry/ResourceTelemetry.ts";
 import * as ReviewService from "../src/review/ReviewService.ts";
+import * as AgentDefinitions from "../src/agents/AgentDefinitions.ts";
+import * as EgressProxy from "../src/integrations/EgressProxy.ts";
+import * as GitHubApps from "../src/integrations/GitHubApps.ts";
+import * as LinearApp from "../src/integrations/LinearApp.ts";
+import * as EmailApp from "../src/integrations/EmailApp.ts";
+import * as SlackApp from "../src/integrations/SlackApp.ts";
+import * as VercelApp from "../src/integrations/VercelApp.ts";
 import * as ScheduledTasks from "../src/scheduledTasks/ScheduledTaskService.ts";
 import * as SecretCheck from "../src/secrets/SecretCheck.ts";
 import * as SecretRequests from "../src/secrets/SecretRequests.ts";
@@ -1382,6 +1389,13 @@ const runModeBenchmark = Effect.fn("wireBench.runModeBenchmark")(function* (
           getDiffPreview: () => Effect.succeed(reviewDiffFixture),
         }),
         Layer.mock(ScheduledTasks.ScheduledTaskService)({}),
+        Layer.mock(GitHubApps.GitHubApps)({}),
+        Layer.mock(EgressProxy.EgressProxy)({}),
+        Layer.mock(SlackApp.SlackApp)({}),
+        Layer.mock(VercelApp.VercelApp)({}),
+        Layer.mock(EmailApp.EmailApp)({}),
+        Layer.mock(AgentDefinitions.AgentDefinitions)({}),
+        Layer.mock(LinearApp.LinearApp)({}),
         Workflows.layerDisabled,
         Layer.mock(WorkflowRuntime.WorkflowDefinitions)({}),
         Layer.mock(Factory.Factory)({}),

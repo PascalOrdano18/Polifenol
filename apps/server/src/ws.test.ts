@@ -181,6 +181,13 @@ import * as RemoteOpenTargets from "./environment/RemoteOpenTargets.ts";
 import * as RepositoryIdentityResolver from "./project/RepositoryIdentityResolver.ts";
 import * as ResourceTelemetry from "./resourceTelemetry/ResourceTelemetry.ts";
 import * as ReviewService from "./review/ReviewService.ts";
+import * as AgentDefinitions from "./agents/AgentDefinitions.ts";
+import * as EgressProxy from "./integrations/EgressProxy.ts";
+import * as GitHubApps from "./integrations/GitHubApps.ts";
+import * as LinearApp from "./integrations/LinearApp.ts";
+import * as EmailApp from "./integrations/EmailApp.ts";
+import * as SlackApp from "./integrations/SlackApp.ts";
+import * as VercelApp from "./integrations/VercelApp.ts";
 import * as ScheduledTasks from "./scheduledTasks/ScheduledTaskService.ts";
 import * as Workflows from "./workflows/Workflows.ts";
 import * as Factory from "./factory/Factory.ts";
@@ -1680,6 +1687,13 @@ const layerUnusedConfigRpcServices = Layer.mergeAll(
   Layer.mock(ResourceTelemetry.ResourceTelemetry)({}),
   Layer.mock(ReviewService.ReviewService)({}),
   Layer.mock(ScheduledTasks.ScheduledTaskService)({}),
+  Layer.mock(GitHubApps.GitHubApps)({}),
+  Layer.mock(EgressProxy.EgressProxy)({}),
+  Layer.mock(SlackApp.SlackApp)({}),
+  Layer.mock(VercelApp.VercelApp)({}),
+  Layer.mock(EmailApp.EmailApp)({}),
+  Layer.mock(AgentDefinitions.AgentDefinitions)({}),
+  Layer.mock(LinearApp.LinearApp)({}),
   Workflows.layerDisabled,
   Layer.mock(WorkflowRuntime.WorkflowDefinitions)({}),
   Layer.mock(Factory.Factory)({}),

@@ -66,6 +66,11 @@ export interface McpProviderSessionConfig {
   readonly browserToolsAvailable: boolean;
   readonly capabilities?: ReadonlySet<string>;
   readonly agentDeviceEnvironment?: Readonly<Record<string, string>>;
+  /**
+   * Routes what the agent runs through T3's credential proxy. Absent while no service is
+   * connected. A process started before one was connected keeps running unrouted.
+   */
+  readonly egressEnvironment?: Readonly<Record<string, string>> | undefined;
   /** True while a delegated task this thread started will wake it with its result. */
   readonly hasPendingWake?: Effect.Effect<boolean>;
   /** The user's servers and skill switches; absent means none. */
