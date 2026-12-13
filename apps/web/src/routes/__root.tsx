@@ -15,6 +15,8 @@ import { CheckIcon, CopyIcon } from "lucide-react";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 
 import { APP_DISPLAY_NAME, APP_VERSION } from "../branding";
+import { openCommandPalette } from "../commandPaletteBus";
+import { fromPolifenol } from "../polifenolSession";
 import { AppSidebarLayout } from "../components/AppSidebarLayout";
 import { CommandPalette } from "../components/CommandPalette";
 import { CustomSnoozeDialogHost, UseInAnotherAppDialogHost } from "../components/LazyRootDialogs";
@@ -167,6 +169,14 @@ function RootRouteView() {
   );
 }
 
+function PolifenolSessionLaunch() {
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- deliver the launch URL to the imperative palette only after its mount effect, past pairing and onboarding
+  useEffect(() => {
+    openCommandPalette({ open: "new-thread-in" });
+  }, []);
+  return null;
+}
+
 function RootRouteBranch() {
   const pathname = useLocation({ select: (location) => location.pathname });
   const { authGateState } = Route.useRouteContext();
@@ -252,9 +262,10 @@ function RootRouteBranch() {
         >
           {appHosts}
           {primaryEnvironmentAuthenticated ? (
-            <EventRouter skipInitialBootstrapNavigation={returningFromWelcome} />
+            <EventRouter skipInitialBootstrapNavigation={returningFromWelcome || fromPolifenol} />
           ) : null}
           {appShell}
+          {fromPolifenol && pathname === "/" ? <PolifenolSessionLaunch /> : null}
         </FirstRunGate>
       )}
       {/* Above both shells and the router, so drafts survive navigation, including to /welcome. */}

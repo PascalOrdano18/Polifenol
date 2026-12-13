@@ -1,4 +1,9 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { GTProvider, useGT } from "gt-react";
+import { initializeI18n } from "../src/i18n/initializeI18n";
+import { resolveWebLocaleSelection } from "../src/i18n/locales";
+import { newSessionUrl } from "../src/polifenolSession";
+import { isHostedStaticApp } from "../src/hostedPairing";
 import { createRoot } from "react-dom/client";
 import {
   Activity,
@@ -8,6 +13,7 @@ import {
   Hand,
   Layers,
   Network,
+  Plus,
   Unplug,
   Sun,
   Moon,
@@ -30,7 +36,7 @@ import {
 } from "./factory";
 import { providerNames, type Access, type Provider, type PermissionId } from "./permissions";
 import { Connections } from "./Connections";
-import { FactoryMap, type Filters } from "./Map";
+import { FactoryMap, initialView, type Filters } from "./Map";
 import { IntegrationIcon } from "./Identity";
 import { PullRequestGlyph } from "../src/components/pullRequest/pullRequestIcons";
 import { Avatar, type Chats, Directory, Inspector } from "./Inspector";
@@ -79,6 +85,31 @@ type Page = {
 };
 const home: Page = { directory: null, selected: null, tab: "Chat", query: "", expanded: false };
 
+type GraphSnapshot = {
+  viewer: Person;
+  scope: Node | null;
+  filters: Filters;
+  camera: typeof initialView;
+  layouts: Record<string, Record<string, { x: number; y: number }>>;
+  access: Access;
+  decisions: Decisions;
+  history: Page[];
+  chats: Chats;
+  drafts: Record<string, string>;
+};
+
+// The T3 shell is a separate document. Restore this tab's graph only on the trip back.
+const snapshotKey = "polifenol.graph.v1";
+function takeSnapshot(): GraphSnapshot | null {
+  try {
+    const saved = window.sessionStorage.getItem(snapshotKey);
+    window.sessionStorage.removeItem(snapshotKey);
+    return saved ? JSON.parse(saved) : null;
+  } catch {
+    return null;
+  }
+}
+
 const themeKey = "polifenol.theme";
 function initialTheme() {
   try {
@@ -90,7 +121,9 @@ function initialTheme() {
   return window.matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark";
 }
 
-function App() {
+function App({ restored }: { restored: GraphSnapshot | null }) {
+  const gt = useGT();
+  const newSession = gt`New session`;
   const [theme, setTheme] = useState<"light" | "dark">(initialTheme);
   const nextTheme = theme === "light" ? "dark" : "light";
   function toggleTheme() {
@@ -104,26 +137,55 @@ function App() {
   useEffect(() => {
     document.title = "Polifenol · Flode Labs";
   }, []);
-  const [viewer, setViewer] = useState<Person>("Pascal");
-  const [history, setHistory] = useState<Page[]>([]);
+  const [viewer, setViewer] = useState<Person>(restored?.viewer ?? "Pascal");
+  const [history, setHistory] = useState<Page[]>(restored?.history ?? []);
   const page = history.at(-1) ?? home;
   const { directory, selected, expanded } = page;
   const connectionsPage = history.findLast((entry) => entry.service);
-  const [drafts, setDrafts] = useState<Record<string, string>>({});
+  const [drafts, setDrafts] = useState<Record<string, string>>(restored?.drafts ?? {});
   const draftKey = viewer + "/" + (selected && "node" in selected ? selected.node.name : "");
-  const [scope, setScope] = useState<Node | null>(null);
-  const [filters, setFilters] = useState(defaults);
-  const [popup, setPopup] = useState<"team" | "filters" | "scope" | null>(null);
-  const [chats, setChats] = useState<Chats>({});
-  const [access, setAccess] = useState<Access>({});
-  const [decisions, setDecisions] = useState<Decisions>({});
+  const [scope, setScope] = useState<Node | null>(restored?.scope ?? null);
+  const [filters, setFilters] = useState(restored?.filters ?? defaults);
+  const [popup, setPopup] = useState<"team" | "filters" | "scope" | "offline" | null>(null);
+  const [chats, setChats] = useState<Chats>(restored?.chats ?? {});
+  const [access, setAccess] = useState<Access>(restored?.access ?? {});
+  const [decisions, setDecisions] = useState<Decisions>(restored?.decisions ?? {});
+  const camera = useRef(restored?.camera ?? initialView);
   const [reset, setReset] = useState(0);
-  const [layouts, setLayouts] = useState<Record<string, Record<string, { x: number; y: number }>>>(
-    {},
-  );
+  const [layouts, setLayouts] = useState<GraphSnapshot["layouts"]>(restored?.layouts ?? {});
   const layoutKey = scope?.name ?? "organization";
   const count = factory.flatMap((node) => pending(node, decisions, viewer)).length;
 
+  async function launchSession() {
+    // The standalone graph preview can run on Vite without T3's API proxy.
+    if (!desktop && !isHostedStaticApp()) {
+      const response = await fetch("/api/auth/session", {
+        signal: AbortSignal.timeout(5000),
+      }).catch(() => null);
+      if (!response?.headers.get("content-type")?.includes("application/json")) {
+        setPopup("offline");
+        return;
+      }
+    }
+    try {
+      const snapshot: GraphSnapshot = {
+        viewer,
+        scope,
+        filters,
+        camera: camera.current,
+        layouts,
+        access,
+        decisions,
+        history,
+        chats,
+        drafts,
+      };
+      window.sessionStorage.setItem(snapshotKey, JSON.stringify(snapshot));
+    } catch {
+      // A full or disabled session store shouldn't block launching T3.
+    }
+    location.assign(newSessionUrl);
+  }
   function changeAccess(agent: string, ids: PermissionId[]) {
     setAccess((current) => ({ ...current, [agent]: ids }));
   }
@@ -142,6 +204,7 @@ function App() {
     setPopup(null);
   }
   function enter(node: Node | null) {
+    camera.current = initialView;
     setScope(node);
     setReset((current) => current + 1);
     select(null);
@@ -354,12 +417,12 @@ function App() {
             )}
             {filters.integration && (
               <button
-                className="chip ml-auto gap-2 py-1.5"
+                className="chip ml-auto min-w-0 shrink gap-2 py-1.5"
                 aria-label="Clear service filter"
                 onClick={() => setFilters({ ...filters, integration: null })}
               >
                 <IntegrationIcon name={filters.integration} />
-                {filters.integration} <span aria-hidden>×</span>
+                <span className="truncate">{filters.integration}</span> <span aria-hidden>×</span>
               </button>
             )}
             <div data-menu className={filters.integration ? "relative" : "relative ml-auto"}>
@@ -415,9 +478,28 @@ function App() {
                 </div>
               )}
             </div>
+            <div data-menu className="relative ml-1 shrink-0 @[540px]:ml-2">
+              <button
+                className="flex h-8 items-center justify-center gap-1.5 rounded-lg bg-accent px-2 font-semibold text-panel hover:brightness-110 @[540px]:px-3"
+                aria-label={newSession}
+                onClick={() => void launchSession()}
+              >
+                <Plus size={16} strokeWidth={2.4} />
+                <span className="hidden @[540px]:inline">{newSession}</span>
+              </button>
+              {popup === "offline" && (
+                <div className="menu right-0 w-60 p-3" role="status">
+                  {gt`You're not connected to a server yet.`}
+                </div>
+              )}
+            </div>
           </div>
           <FactoryMap
             key={reset}
+            startView={reset === 0 && restored ? restored.camera : initialView}
+            onViewChange={(next) => {
+              camera.current = next;
+            }}
             focusedPull={page.pull ?? null}
             openPull={openPull}
             offsets={layouts[layoutKey] ?? {}}
@@ -504,4 +586,14 @@ function App() {
   );
 }
 
-createRoot(document.getElementById("root")!).render(<App />);
+initializeI18n();
+const { catalogLocale } = resolveWebLocaleSelection(
+  "system",
+  navigator.languages,
+  window.desktopBridge?.getPreferredSystemLanguages(),
+);
+createRoot(document.getElementById("root")!).render(
+  <GTProvider locale={catalogLocale}>
+    <App restored={takeSnapshot()} />
+  </GTProvider>,
+);

@@ -59,6 +59,8 @@ export type Filters = {
 type Point = { x: number; y: number };
 type Placed = Node & { size: number; visibility: number };
 type MapProps = {
+  startView?: typeof initialView;
+  onViewChange: (view: typeof initialView) => void;
   access: Access;
   focusedPull: PullRequest | null;
   openPull: (pr: PullRequest) => void;
@@ -74,7 +76,7 @@ type MapProps = {
   filters: Filters;
 };
 
-const initialView = { x: 0, y: 0, zoom: 1 };
+export const initialView = { x: 0, y: 0, zoom: 1 };
 
 function expansion(zoom: number) {
   const t = Math.min(1, Math.max(0, (zoom - 1.14) / 0.42));
@@ -494,6 +496,8 @@ function Cursor({ person, node }: { person: Person; node: Placed }) {
 }
 
 export function FactoryMap({
+  startView = initialView,
+  onViewChange,
   access,
   offsets,
   focusedPull,
@@ -513,13 +517,14 @@ export function FactoryMap({
   const moved = useRef(false);
   const dragging = useRef<string | null>(null);
   const [bounds, setBounds] = useState({ width: 1200, height: 760 });
-  const [view, setView] = useState(initialView);
-  const target = useRef(initialView);
+  const [view, setView] = useState(startView);
+  const target = useRef(startView);
   const frame = useRef(0);
   useEffect(() => () => cancelAnimationFrame(frame.current), []);
 
   function moveCamera(next: typeof initialView, animate = false) {
     target.current = next;
+    onViewChange(next);
     if (!animate || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
       cancelAnimationFrame(frame.current);
       frame.current = 0;
