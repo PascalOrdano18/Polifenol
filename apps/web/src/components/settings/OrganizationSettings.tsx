@@ -196,7 +196,7 @@ function GeneralSection({
   );
 }
 
-export function OrganizationLogo({
+function OrganizationLogo({
   environmentId,
   organization,
 }: {

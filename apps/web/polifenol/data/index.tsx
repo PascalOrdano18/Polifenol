@@ -11,6 +11,8 @@ import { primaryEnvironmentIdAtom } from "../../src/state/primaryEnvironment";
 import { people, type Person } from "../factory";
 import { applyPeople, toPeople } from "./people";
 
+// Not shown in the graph yet; ready for when its agents are real threads.
+/** @public */
 export { useGraphThreads, type GraphThread } from "./threads";
 
 /**

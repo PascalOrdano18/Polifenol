@@ -26,6 +26,7 @@ const ACTIVE_RUN_STATUSES: ReadonlySet<string> = new Set([
 ]);
 
 /**
+ * @public
  * The server's unarchived threads, live. Agents in the graph are still the sample's; turning each
  * of these into an agent needs a node to put it in (a project, say) and its tools.
  */

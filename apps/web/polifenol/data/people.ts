@@ -86,7 +86,7 @@ const sample = {
  * Who owns each sample agent and whom it asks: the sample's own people, or real people dealt out
  * in order so every member gets agents and requests.
  */
-export function assignAgents(
+function assignAgents(
   realPeople: ReadonlyArray<string> | null,
 ): ReadonlyArray<{ readonly owner: string; readonly request: string | undefined }> {
   if (realPeople === null || realPeople.length === 0) return sample.agents;
