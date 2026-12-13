@@ -7,7 +7,8 @@ import { isHostedStaticApp } from "../src/hostedPairing";
 import { createRoot } from "react-dom/client";
 import {
   Workflow,
-  ArrowRight,
+  ChevronRight,
+  MessageSquare,
   Bot,
   Check,
   ChevronDown,
@@ -22,6 +23,7 @@ import {
   SlidersHorizontal,
 } from "lucide-react";
 import {
+  type Agent,
   type Decisions,
   type Node,
   type Person,
@@ -41,7 +43,7 @@ import { providerNames, type Access, type Provider, type PermissionId } from "./
 import { Connections } from "./Connections";
 import { Automations, describeRule, examples, newRule, type Automation } from "./Automations";
 import { FactoryMap, initialView, type Filters } from "./Map";
-import { IntegrationIcon } from "./Identity";
+import { Identity, IntegrationIcon } from "./Identity";
 import { PullRequestGlyph } from "../src/components/pullRequest/pullRequestIcons";
 import { Avatar, type Chats, Directory, Inspector } from "./Inspector";
 import "@fontsource-variable/inter";
@@ -56,6 +58,27 @@ const defaults: Filters = {
   cursors: false,
   labels: false,
 };
+
+function RequestSummary({ agent }: { agent: Agent }) {
+  const group = groupOf(agent.name);
+  return (
+    <span className="flex min-w-0 items-center gap-2 text-left">
+      <Identity node={group} size={28} />
+      <span>
+        <span className="flex flex-wrap items-center gap-x-1 text-xs font-semibold">
+          {group.name !== agent.name && (
+            <>
+              <span style={{ color: group.color }}>{group.name}</span>
+              <ChevronRight size={12} className="text-muted" />
+            </>
+          )}
+          {agent.name}
+        </span>
+        <span className="block leading-5">{agent.request?.text}</span>
+      </span>
+    </span>
+  );
+}
 
 function Brand() {
   return (
@@ -470,10 +493,7 @@ function App({ restored }: { restored: GraphSnapshot | null }) {
                   <h3>{gt`Waiting for ${{ viewer }}`}</h3>
                   {queue.map((agent) => (
                     <button className="row" key={agent.name} onClick={() => review(agent.name)}>
-                      <span>
-                        <span className="block font-semibold">{agent.name}</span>
-                        <span className="muted mt-1 block leading-5">{agent.request?.text}</span>
-                      </span>
+                      <RequestSummary agent={agent} />
                     </button>
                   ))}
                   {!next && <p className="p-2 text-muted">{gt`No decisions pending`}</p>}
@@ -497,18 +517,16 @@ function App({ restored }: { restored: GraphSnapshot | null }) {
               </button>
             )}
             {next && (
-              <>
-                <button
-                  className="order-last min-w-0 basis-full px-2 text-left leading-5 hover:text-accent @[850px]:order-none @[850px]:max-w-[50%] @[850px]:basis-auto @[850px]:pl-1"
-                  onClick={() => review(next.name)}
-                >
-                  <span className="mr-2 font-semibold">{next.name}</span>
-                  <span aria-live="polite">{next.request?.text}</span>
-                </button>
-                <button className="primary h-8 text-xs" onClick={() => review(next.name)}>
-                  {gt`Review`} <ArrowRight size={14} />
-                </button>
-              </>
+              <button
+                className="order-last flex min-w-0 basis-full items-center justify-between gap-2 rounded-lg py-1 hover:bg-hover @[850px]:order-none @[850px]:max-w-[55%] @[850px]:basis-auto @[850px]:gap-4 @[850px]:py-0"
+                onClick={() => review(next.name)}
+                aria-live="polite"
+              >
+                <RequestSummary agent={next} />
+                <span className="primary h-8 text-xs">
+                  <MessageSquare size={14} /> {gt`Open chat`}
+                </span>
+              </button>
             )}
             {filters.integration && (
               <button
@@ -601,6 +619,7 @@ function App({ restored }: { restored: GraphSnapshot | null }) {
             onViewChange={(next) => {
               if (!preview) camera.current = next;
             }}
+            nextRequest={next?.name}
             focusedPull={page.pull ?? null}
             openPull={openPull}
             offsets={layouts[layoutKey] ?? {}}

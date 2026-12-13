@@ -61,6 +61,7 @@ type Point = { x: number; y: number };
 type Placed = Node & { size: number; visibility: number };
 type MapProps = {
   preview: Flow | null;
+  nextRequest: string | undefined;
   startView?: typeof initialView;
   onViewChange: (view: typeof initialView) => void;
   access: Access;
@@ -339,6 +340,7 @@ function GraphNode({
   viewer,
   zoom,
   compact,
+  nextRequest,
   focusedPull,
   openPull,
   select,
@@ -352,6 +354,7 @@ function GraphNode({
   viewer: Person;
   zoom: number;
   compact: boolean;
+  nextRequest: MapProps["nextRequest"];
   select: MapProps["select"];
   access: Access;
   focusedPull: PullRequest | null;
@@ -361,6 +364,7 @@ function GraphNode({
   const { size, members } = node;
   const cluster = members.length > 1;
   const mine = pending(node, decisions, viewer)[0];
+  const isNext = mine && mine.name === nextRequest;
   const status = nodeStatus(node, decisions);
   const logos = integrations(node, access).filter(
     (tool) =>
@@ -437,11 +441,12 @@ function GraphNode({
       </button>
       {mine && (
         <button
-          className="absolute -top-3 right-1 flex items-center gap-1 rounded-md border border-warning/30 bg-notice px-2 py-1 text-[10px] font-semibold text-warning hover:brightness-95"
+          aria-current={isNext}
+          className="absolute -top-3 right-1 flex items-center gap-1 rounded-md border border-warning/30 bg-notice px-2 py-1 text-[10px] font-semibold text-warning hover:brightness-95 aria-[current=true]:border-warning aria-[current=true]:bg-warning aria-[current=true]:text-panel"
           aria-label={gt`Review request from ${{ agent: mine.name }}`}
           onClick={() => select({ node: nodeFor(mine.name) }, "Chat")}
         >
-          <Hand size={11} /> You
+          <Hand size={11} /> {cluster && isNext ? mine.name : "You"}
         </button>
       )}
       {working && (
@@ -510,6 +515,7 @@ function Cursor({ person, node }: { person: Person; node: Placed }) {
 
 export function FactoryMap({
   preview,
+  nextRequest,
   startView = initialView,
   onViewChange,
   access,
@@ -774,6 +780,7 @@ export function FactoryMap({
               viewer={viewer}
               zoom={zoom}
               compact={!landscape && !scope}
+              nextRequest={nextRequest}
               focusedPull={focusedPull}
               openPull={openPull}
               select={select}
