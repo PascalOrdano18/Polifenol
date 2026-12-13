@@ -260,12 +260,16 @@ function RootRouteBranch() {
           </>
         ) : (
           <FirstRunGate
-            enabled={primaryEnvironmentAuthenticated}
+            enabled={primaryEnvironmentAuthenticated && !(isElectron && isGraphPage(pathname))}
             hostedStatic={authGateState.status === "hosted-static"}
           >
             {appHosts}
             {primaryEnvironmentAuthenticated ? (
-              <EventRouter skipInitialBootstrapNavigation={returningFromWelcome || fromPolifenol} />
+              <EventRouter
+                skipInitialBootstrapNavigation={
+                  returningFromWelcome || fromPolifenol || isGraphPage(pathname)
+                }
+              />
             ) : null}
             {appShell}
             {fromPolifenol && !showLiveGraph && pathname === "/" ? (

@@ -3,6 +3,8 @@ import * as Config from "effect/Config";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
+import * as FileSystem from "effect/FileSystem";
+import * as Path from "effect/Path";
 import * as Option from "effect/Option";
 import * as Ref from "effect/Ref";
 import * as Schema from "effect/Schema";
@@ -202,6 +204,23 @@ const restartOnFeatureFlagChange = Effect.fn("desktop.restartOnFeatureFlagChange
   );
 });
 
+const seedFlodeLabs = Effect.fn("desktop.seedFlodeLabs")(function* () {
+  const environment = yield* DesktopEnvironment.DesktopEnvironment;
+  if (!environment.isPackaged) return;
+  const path = yield* Path.Path;
+  const fs = yield* FileSystem.FileSystem;
+  const home = environment.baseDir;
+  if (home !== path.join(environment.homeDirectory, ".polifenol")) return;
+  const factory = path.join(home, "factory");
+  if (yield* fs.exists(factory)) return;
+  if (yield* fs.exists(path.join(environment.stateDir, "statev2.sqlite"))) return;
+  yield* fs.makeDirectory(home, { recursive: true });
+  const temp = yield* fs.makeTempDirectoryScoped({ directory: home, prefix: ".flode-" });
+  const staged = path.join(temp, "factory");
+  yield* fs.copy(path.join(environment.resourcesPath, "flode-labs"), staged);
+  yield* fs.rename(staged, factory);
+});
+
 const startLocalBackend = Effect.gen(function* () {
   const state = yield* DesktopState.DesktopState;
   const environment = yield* DesktopEnvironment.DesktopEnvironment;
@@ -257,6 +276,7 @@ const startLocalBackend = Effect.gen(function* () {
     return false;
   }
 
+  yield* Effect.scoped(seedFlodeLabs());
   const backendPortSelection = yield* resolveDesktopBackendPort(environment.configuredBackendPort);
   const backendPort = backendPortSelection.port;
   yield* logBootstrapInfo(
@@ -333,7 +353,9 @@ const bootstrap = Effect.fn("desktop.bootstrap")(function* (backendStarted: bool
   );
   // Only the user's own login shell PATH shows every t3 a new terminal runs; a fresh install has
   // no cached one. Without it, the command is left to Settings.
-  const installCli = (yield* DesktopCliCommand.DesktopCliCommand).installOnFirstLaunch;
+  const installCli = environment.isPackaged
+    ? Effect.void
+    : (yield* DesktopCliCommand.DesktopCliCommand).installOnFirstLaunch;
   yield* Effect.forkScoped(
     (yield* DesktopShellEnvironment.DesktopShellEnvironment).awaitUserShellDiscovery.pipe(
       Effect.flatMap((found) =>

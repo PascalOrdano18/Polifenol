@@ -1,0 +1,45 @@
+agent.slack-intake:
+  x: 0.098
+  y: 0.49
+team.product:
+  x: 0.298
+  y: 0.58
+agent.git-hub-sync:
+  x: 0.098
+  y: 0.78
+team.engineering:
+  x: 0.298
+  y: 0.825
+agent.orchestrator:
+  x: 0.476
+  y: 0.39
+team.cyber-security:
+  x: 0.702
+  y: 0.535
+agent.qa-agent:
+  x: 0.902
+  y: 0.46
+team.infrastructure:
+  x: 0.5
+  y: 0.78
+agent.release-manager:
+  x: 0.902
+  y: 0.78
+team.support:
+  x: 0.098
+  y: 0.155
+team.commerce:
+  x: 0.298
+  y: 0.21
+team.finance:
+  x: 0.5
+  y: 0.145
+team.data:
+  x: 0.702
+  y: 0.21
+team.growth:
+  x: 0.902
+  y: 0.155
+team.reliability:
+  x: 0.702
+  y: 0.825

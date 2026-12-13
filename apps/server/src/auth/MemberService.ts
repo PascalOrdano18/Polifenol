@@ -132,7 +132,7 @@ const make = Effect.gen(function* () {
   const repository = yield* Members.MemberRepository;
   const organizations = yield* OrganizationStore.OrganizationRepository;
   const fileSystem = yield* FileSystem.FileSystem;
-  const { stateDir } = yield* ServerConfig.ServerConfig;
+  const { stateDir, mode, factoryDir } = yield* ServerConfig.ServerConfig;
   const auth = yield* EnvironmentAuth.EnvironmentAuth;
   const sessions = yield* SessionStore.SessionStore;
   const pairingLinks = yield* PairingGrantStore.PairingGrantStore;
@@ -376,6 +376,16 @@ const make = Effect.gen(function* () {
       ),
     ),
   );
+
+  if (
+    mode === "desktop" &&
+    (yield* fileSystem.exists(`${factoryDir}/flode-demo`).pipe(Effect.orDie)) &&
+    (yield* organization.pipe(Effect.orDie)) === null
+  ) {
+    yield* createOrganization({ name: "Flode Labs", displayName: "Alex" }, OWNER_MEMBER_ID).pipe(
+      Effect.orDie,
+    );
+  }
 
   return MemberService.of({
     list,

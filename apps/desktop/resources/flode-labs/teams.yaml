@@ -1,0 +1,30 @@
+product:
+  name: Product
+  color: "light-dark(#7239d0, #bb95ff)"
+engineering:
+  name: Engineering
+  color: "light-dark(#235fd4, #72aaff)"
+cyber-security:
+  name: Cyber Security
+  color: "light-dark(#c45120, #ff955e)"
+infrastructure:
+  name: Infrastructure
+  color: "light-dark(#007b82, #48d5dc)"
+support:
+  name: Support
+  color: "light-dark(#c44359, #ff7d94)"
+commerce:
+  name: Commerce
+  color: "light-dark(#96601e, #eaba83)"
+finance:
+  name: Finance
+  color: "light-dark(#158158, #5cdaa1)"
+data:
+  name: Data
+  color: "light-dark(#13778b, #79cce8)"
+growth:
+  name: Growth
+  color: "light-dark(#9741ba, #e698ff)"
+reliability:
+  name: Reliability
+  color: "light-dark(#5650c8, #afa0ff)"

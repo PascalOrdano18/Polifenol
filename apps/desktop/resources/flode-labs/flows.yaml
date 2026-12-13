@@ -1,0 +1,270 @@
+inbox-triage-to-support-writer:
+  from: inbox-triage
+  to: support-writer
+  type: handoff
+  when: PAY-91 documented
+  message: Clarify pending holds in the payment guide.
+support-writer-to-customer-reply:
+  from: support-writer
+  to: customer-reply
+  type: message
+  when: "Help article ready · #844"
+  message: Use the new explanation in the reply draft.
+inbox-triage-to-payments:
+  from: inbox-triage
+  to: payments
+  type: trigger
+  when: Intercom · 14 new reports
+  message: Check whether the duplicate holds correspond to actual charges.
+slack-intake-to-inbox-triage:
+  from: slack-intake
+  to: inbox-triage
+  type: message
+  when: Support escalation
+  message: Customers report two attempts after a retry.
+payments-to-checkout-dev:
+  from: payments
+  to: checkout-dev
+  type: handoff
+  when: Temporary decline identified
+  message: Show a retry hint only on recoverable declines.
+payments-to-order-watch:
+  from: payments
+  to: order-watch
+  type: trigger
+  when: Order reconciliation requested
+  message: Tag any paid orders still pending confirmation.
+order-watch-to-reconciliation:
+  from: order-watch
+  to: reconciliation
+  type: message
+  when: Shopify · orders updated
+  message: Seven orders require matching against Stripe.
+checkout-dev-to-designer:
+  from: checkout-dev
+  to: designer
+  type: handoff
+  when: Checkout preview ready
+  message: Review the copy and spacing in the new hint.
+credit-monitor-to-reconciliation:
+  from: credit-monitor
+  to: reconciliation
+  type: webhook
+  when: Stripe · credit_note.created
+  message: Include 42 credit notes in the next reconciliation.
+reconciliation-to-revenue-ops:
+  from: reconciliation
+  to: revenue-ops
+  type: handoff
+  when: Daily close ready
+  message: Publish the matched totals for today.
+reconciliation-to-orchestrator:
+  from: reconciliation
+  to: orchestrator
+  type: message
+  when: Close awaiting approval
+  message: Hold the final report until both credits have been checked.
+data-quality-to-reconciliation:
+  from: data-quality
+  to: reconciliation
+  type: handoff
+  when: EU orders verified
+  message: Use the reconciled order totals for the daily close.
+analytics-engineer-to-data-quality:
+  from: analytics-engineer
+  to: data-quality
+  type: trigger
+  when: BigQuery · refresh completed
+  message: Compare the new order rollup to the store.
+data-quality-to-bi-publisher:
+  from: data-quality
+  to: bi-publisher
+  type: handoff
+  when: Warehouse checks passed
+  message: Refresh the Looker revenue dashboard.
+bi-publisher-to-experiment-lead:
+  from: bi-publisher
+  to: experiment-lead
+  type: message
+  when: Activation report updated
+  message: The onboarding changes improved activation by 4.2 points.
+audience-sync-to-lifecycle:
+  from: audience-sync
+  to: lifecycle
+  type: webhook
+  when: HubSpot · list refreshed
+  message: 960 active trials are eligible for the next send.
+experiment-lead-to-lifecycle:
+  from: experiment-lead
+  to: lifecycle
+  type: trigger
+  when: Cohort updated
+  message: Use the approved checklist for the day three email.
+lifecycle-to-qa-agent:
+  from: lifecycle
+  to: qa-agent
+  type: summon
+  when: Email draft ready
+  message: Check the link to the report preview.
+incident-lead-to-edge-ops:
+  from: incident-lead
+  to: edge-ops
+  type: summon
+  when: PagerDuty · checkout incident
+  message: Compare regional delivery times before and after the release.
+edge-ops-to-regression-watch:
+  from: edge-ops
+  to: regression-watch
+  type: handoff
+  when: Edge preview updated
+  message: Verify the checkout regression in staging.
+observability-to-incident-lead:
+  from: observability
+  to: incident-lead
+  type: trigger
+  when: Datadog · checkout alert
+  message: Investigate elevated checkout errors in Europe.
+regression-watch-to-release-manager:
+  from: regression-watch
+  to: release-manager
+  type: message
+  when: Preview verified
+  message: Checkout is ready for the next release window.
+regression-watch-to-incident-lead:
+  from: regression-watch
+  to: incident-lead
+  type: handoff
+  when: Vercel · preview verified
+  message: Preview logs are clean. Check the incident timeline before closing.
+policy-agent-to-release-manager:
+  from: policy-agent
+  to: release-manager
+  type: message
+  when: Review requested · POL-184
+  message: Hold the rollout until the export columns are approved.
+observability-to-release-manager:
+  from: observability
+  to: release-manager
+  type: handoff
+  when: Staging checks completed
+  message: Staging looks healthy. The release window can be scheduled.
+build-agent-to-observability:
+  from: build-agent
+  to: observability
+  type: trigger
+  when: Preview published
+  message: Check the latency of report downloads in staging.
+cost-monitor-to-build-agent:
+  from: cost-monitor
+  to: build-agent
+  type: message
+  when: Weekly budget check
+  message: "Preview budget available for build #842."
+qa-agent-to-release-manager:
+  from: qa-agent
+  to: release-manager
+  type: trigger
+  when: QA suite passed
+  message: Prepare the release notes for v2.8.0.
+orchestrator-to-qa-agent:
+  from: orchestrator
+  to: qa-agent
+  type: summon
+  when: "Review completed · #842"
+  message: Run export scenarios against the latest preview.
+compliance-to-audit-log:
+  from: compliance
+  to: audit-log
+  type: message
+  when: Policy review completed
+  message: Record the export review in the audit log.
+compliance-to-policy-agent:
+  from: compliance
+  to: policy-agent
+  type: handoff
+  when: Column list reviewed
+  message: Confirm whether team names can appear in exported reports.
+orchestrator-to-policy-agent:
+  from: orchestrator
+  to: policy-agent
+  type: trigger
+  when: Export schema changed
+  message: Review the new report columns for POL-184.
+policy-agent-to-qa-agent:
+  from: policy-agent
+  to: qa-agent
+  type: message
+  when: Column policy updated
+  message: Include a scenario for hiding team names.
+orchestrator-to-build-agent:
+  from: orchestrator
+  to: build-agent
+  type: summon
+  when: "Ready for staging · #842"
+  message: Build a release candidate from the approved changes.
+code-review-to-orchestrator:
+  from: code-review
+  to: orchestrator
+  type: handoff
+  when: Pull request reviewed
+  message: "Review is complete. Start QA and staging for #842."
+frontend-to-code-review:
+  from: frontend
+  to: code-review
+  type: trigger
+  when: "Release notes ready · #843"
+  message: "Please check that #843 describes the new Export button and links to the right guide."
+backend-to-frontend:
+  from: backend
+  to: frontend
+  type: message
+  when: Endpoint ready
+  message: The reports endpoint accepts a date range and returns a CSV.
+github-sync-to-backend:
+  from: git-hub-sync
+  to: backend
+  type: webhook
+  when: GitHub · issues.assigned
+  message: POL-184 assigned. Implement the CSV export endpoint.
+github-sync-to-orchestrator:
+  from: git-hub-sync
+  to: orchestrator
+  type: webhook
+  when: GitHub · issues.opened
+  message: Track the engineering work for POL-184.
+designer-to-frontend:
+  from: designer
+  to: frontend
+  type: handoff
+  when: Design ready in Figma
+  message: Use the download interaction from the reports toolbar.
+planner-to-orchestrator:
+  from: planner
+  to: orchestrator
+  type: handoff
+  when: Linear · POL-184 planned
+  message: Coordinate implementation of filtered CSV exports.
+planner-to-designer:
+  from: planner
+  to: designer
+  type: summon
+  when: Task created · POL-185
+  message: Draft the export interaction for the reports toolbar.
+researcher-to-planner:
+  from: researcher
+  to: planner
+  type: message
+  when: Customer feedback collected
+  message: Three teams use date filters before exporting.
+slack-intake-to-planner:
+  from: slack-intake
+  to: planner
+  type: webhook
+  when: "Slack · #product · app_mention"
+  message: Can we export the current reports view as CSV?
+slack-intake-to-orchestrator:
+  from: slack-intake
+  to: orchestrator
+  type: message
+  when: Linear · issue created
+  message: "New request POL-184 from #product."

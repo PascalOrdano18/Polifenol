@@ -1,0 +1,392 @@
+git-hub:
+  name: GitHub
+  category: Engineering
+  account: flode
+  permissions:
+    read-pulls:
+      action: Read PRs and checks
+      resource: "flode/reports · #842, #843"
+      purpose: Inspect changes and check results.
+    edit-web:
+      action: Update web files
+      resource: "flode/reports · #842 · web/reports/"
+      purpose: Implement the export button.
+    edit-api:
+      action: Update API files
+      resource: "flode/reports · #842 · api/reports/"
+      purpose: Implement the CSV endpoint.
+    edit-tests:
+      action: Update export tests
+      resource: "flode/reports · #842 · tests/"
+      purpose: Cover empty reports and date filters.
+    review:
+      action: Submit reviews
+      resource: "flode/reports · #842, #843"
+      purpose: Report review findings on the submitted changes.
+    read-columns:
+      action: Read column rules
+      resource: "flode/reports · #842 · columns.ts"
+      purpose: Check how the export handles team names.
+    comment-pull:
+      action: Comment on PR
+      resource: "flode/reports · #842"
+      purpose: Post the export test results on the PR.
+    release-notes:
+      action: Edit release notes
+      resource: "flode/reports · #843 · docs & changelog"
+      purpose: Prepare the v2.8.0 release notes.
+    stage-release:
+      action: Stage draft release
+      resource: flode/reports · v2.8.0
+      purpose: Prepare the release for approval.
+    support-docs:
+      action: Edit help articles
+      resource: "flode/help · #844 · billing/"
+      purpose: Update the invoice retry guide.
+    onboarding:
+      action: Update email template
+      resource: "flode/growth · #845 · emails/"
+      purpose: Update the day three activation email.
+    sql:
+      action: Update order model
+      resource: "flode/data · #846 · models/"
+      purpose: Fix the order rollup.
+    reconcile:
+      action: Update reconciliation
+      resource: "flode/finance · #847 · jobs/"
+      purpose: Match credits on the billing export.
+    checkout:
+      action: Update checkout
+      resource: "flode/storefront · #848 · checkout/"
+      purpose: Show a recoverable decline message.
+    edge:
+      action: Update cache settings
+      resource: "flode/edge · #849 · rules/"
+      purpose: Reduce cache duration for checkout assets.
+git-hub-actions:
+  name: GitHub Actions
+  category: Engineering
+  account: flode / CI
+  permissions:
+    run-preview:
+      action: Run preview build
+      resource: "flode/reports · #842"
+      purpose: Build and publish a preview for QA.
+linear:
+  name: Linear
+  category: Engineering
+  account: Flode Labs
+  permissions:
+    create-issues:
+      action: Create issues
+      resource: POL · Reports
+      purpose: Turn incoming requests into tracked issues.
+    create-subtasks:
+      action: Create subtasks
+      resource: POL-184
+      purpose: Split the export work into deliverables.
+    link-pulls:
+      action: Link pull requests
+      resource: POL-184
+      purpose: Attach the matching PRs to the issue.
+    update-status:
+      action: Change status
+      resource: POL-184
+      purpose: Track handoffs between teams.
+    comment-issue:
+      action: Comment on issue
+      resource: POL-184
+      purpose: Share decisions and implementation notes.
+    billing-case:
+      action: Create issues
+      resource: PAY · Checkout
+      purpose: Escalate reproducible payment errors.
+figma:
+  name: Figma
+  category: Engineering
+  account: Flode Design
+  permissions:
+    edit-design:
+      action: Edit frames
+      resource: Reports / Toolbar
+      purpose: Design the export interaction.
+    read-design:
+      action: Inspect frames
+      resource: Reports / Toolbar
+      purpose: Match the approved button design.
+playwright:
+  name: Playwright
+  category: Engineering
+  account: Preview runners
+  permissions:
+    run-tests:
+      action: Run export tests
+      resource: "Preview · flode/reports #842"
+      purpose: Verify CSV filters and column visibility.
+slack:
+  name: Slack
+  category: Workspace
+  account: flode.slack.com
+  permissions:
+    read-requests:
+      action: Read messages
+      resource: "#product"
+      purpose: Pick up requests for report changes.
+    read-feedback:
+      action: Read messages
+      resource: "#customer-feedback"
+      purpose: Check how customers use report filters.
+    post-updates:
+      action: Post updates
+      resource: "#reports"
+      purpose: Share progress on the export rollout.
+    announce-release:
+      action: Post release notes
+      resource: "#releases"
+      purpose: Announce the approved release window.
+    billing-slack:
+      action: Post updates
+      resource: "#finance"
+      purpose: Share the daily reconciliation report.
+notion:
+  name: Notion
+  category: Workspace
+  account: Flode Wiki
+  permissions:
+    read-spec:
+      action: Read page
+      resource: Reports / Export spec
+      purpose: Check the export requirements.
+    read-research:
+      action: Read page
+      resource: Reports / Interviews
+      purpose: Compare requests across teams.
+    read-policy:
+      action: Read page
+      resource: Data policy / Exports
+      purpose: Verify which columns can be exported.
+    help-page:
+      action: Edit help page
+      resource: Help center / Payment retries
+      purpose: Explain when an invoice will be retried.
+intercom:
+  name: Intercom
+  category: Customers
+  account: Flode Inbox
+  permissions:
+    read-tickets:
+      action: Read conversations
+      resource: Inbox · Payments
+      purpose: Find checkout issues reported by customers.
+    reply-tickets:
+      action: Draft replies
+      resource: Inbox · Payments
+      purpose: Prepare a customer response for human review.
+    tag-tickets:
+      action: Tag conversations
+      resource: Inbox · Payments
+      purpose: Route repeat checkout issues to the payments team.
+hub-spot:
+  name: HubSpot
+  category: Customers
+  account: Flode CRM
+  permissions:
+    deals:
+      action: Read deals
+      resource: Pipeline · Europe
+      purpose: Check which renewals are approaching.
+    add-note:
+      action: Add notes
+      resource: EU · Renewals
+      purpose: Record a renewal follow-up on the deal.
+    segments:
+      action: Read lists
+      resource: Lifecycle · Trial
+      purpose: Identify trials eligible for onboarding.
+mailchimp:
+  name: Mailchimp
+  category: Customers
+  account: Lifecycle
+  permissions:
+    draft-campaign:
+      action: Edit campaign
+      resource: Trial · Day 3
+      purpose: Prepare the third day activation email.
+    campaign-stats:
+      action: Read results
+      resource: Trial · Day 3
+      purpose: Measure trial activation after the send.
+stripe:
+  name: Stripe
+  category: Commerce
+  account: Flode EU
+  permissions:
+    invoices:
+      action: Read invoices
+      resource: EU accounts
+      purpose: Reconcile open invoices for European accounts.
+    payments:
+      action: Read payment events
+      resource: Checkout · EU
+      purpose: Identify retryable declines at checkout.
+    credits:
+      action: Read credit notes
+      resource: EU accounts
+      purpose: Match credit notes against the original invoices.
+shopify:
+  name: Shopify
+  category: Commerce
+  account: flode-store
+  permissions:
+    orders:
+      action: Read orders
+      resource: EU store
+      purpose: Find orders pending confirmation.
+    write-order:
+      action: Add order tags
+      resource: EU store · Review
+      purpose: Flag an order for manual reconciliation.
+    storefront:
+      action: Edit theme
+      resource: Checkout · Preview only
+      purpose: Preview the retry message on the payment form.
+post-hog:
+  name: PostHog
+  category: Data
+  account: Product analytics
+  permissions:
+    funnel:
+      action: Read funnel
+      resource: Trial → Activation
+      purpose: Compare activation with the previous week.
+    checkout-events:
+      action: Read events
+      resource: Checkout · payment_failed
+      purpose: Estimate how often payments fail.
+    experiment:
+      action: Edit feature flag
+      resource: Trial · onboarding-v2
+      purpose: Configure the approved onboarding cohort.
+big-query:
+  name: BigQuery
+  category: Data
+  account: flode-analytics
+  permissions:
+    warehouse:
+      action: Read table
+      resource: analytics.orders_daily
+      purpose: Reconcile order totals by region.
+    transform:
+      action: Run scheduled query
+      resource: analytics.refresh_orders
+      purpose: Refresh the daily orders view.
+looker:
+  name: Looker
+  category: Data
+  account: Flode BI
+  permissions:
+    dashboard:
+      action: Refresh dashboard
+      resource: Revenue / Orders
+      purpose: Publish reconciled daily totals.
+vercel:
+  name: Vercel
+  category: Infrastructure
+  account: flode-web
+  permissions:
+    publish:
+      action: Deploy preview
+      resource: flode/storefront · Preview
+      purpose: Publish a preview of the checkout fix.
+    build-logs:
+      action: Read build logs
+      resource: flode/storefront · Preview
+      purpose: Check whether the preview compiled successfully.
+cloudflare:
+  name: Cloudflare
+  category: Infrastructure
+  account: flode.app
+  permissions:
+    cache:
+      action: Purge files
+      resource: flode.app /checkout.js
+      purpose: Refresh the checkout bundle at the edge.
+    traffic:
+      action: Read analytics
+      resource: flode.app · /checkout
+      purpose: Inspect regional delivery metrics.
+datadog:
+  name: Datadog
+  category: Infrastructure
+  account: Flode staging
+  permissions:
+    read-metrics:
+      action: Read latency metrics
+      resource: Reports API · staging
+      purpose: Compare response times after the export change.
+sentry:
+  name: Sentry
+  category: Infrastructure
+  account: Flode production
+  permissions:
+    errors:
+      action: Read issues
+      resource: storefront · production
+      purpose: Check checkout error rates by release.
+    resolve:
+      action: Resolve issues
+      resource: storefront · staging
+      purpose: Mark verified regressions as resolved.
+pager-duty:
+  name: PagerDuty
+  category: Infrastructure
+  account: On-call
+  permissions:
+    incidents:
+      action: Read incidents
+      resource: Checkout on-call
+      purpose: Review open checkout incidents.
+    escalate:
+      action: Create incidents
+      resource: Checkout on-call
+      purpose: Route checkout alerts to the on-call engineer.
+cloud-billing:
+  name: Cloud billing
+  category: Infrastructure
+  account: Flode Cloud
+  permissions:
+    read-costs:
+      action: Read costs
+      resource: Reports · preview builds
+      purpose: Check the weekly budget for preview builds.
+anthropic:
+  name: Anthropic
+  category: AI models
+  account: Flode workspace
+  permissions:
+    sonnet:
+      action: Run inference
+      resource: Claude Sonnet 4.6
+      purpose: Run assigned tasks with the configured model.
+    opus:
+      action: Run inference
+      resource: Claude Opus 4.6
+      purpose: Run assigned tasks with the configured model.
+open-ai:
+  name: OpenAI
+  category: AI models
+  account: Flode project
+  permissions:
+    codex:
+      action: Run inference
+      resource: GPT-5.3 Codex
+      purpose: Run assigned tasks with the configured model.
+agents:
+  name: Agents
+  category: Internal
+  account: Flode Labs
+  permissions:
+    delegate:
+      action: Assign tasks
+      resource: QA Agent · Build Agent
+      purpose: Coordinate testing and staging.

@@ -1,0 +1,564 @@
+slack-intake:
+  name: Slack Intake
+  color: "light-dark(#0c859a, #70d4ee)"
+  owner: sofia
+  runs_on: main-server
+  provider: claudeAgent
+  model: claude-sonnet-4-6
+  permissions: approval-required
+  tasks:
+    - name: Capture product requests
+      needs:
+        - slack.read-requests
+        - anthropic.sonnet
+    - name: Open a tracking issue
+      needs:
+        - linear.create-issues
+        - anthropic.sonnet
+planner:
+  name: Planner
+  team: product
+  owner: julia
+  runs_on: main-server
+  provider: claudeAgent
+  model: claude-opus-4-6
+  permissions: approval-required
+  tasks:
+    - name: Read the export spec
+      needs:
+        - notion.read-spec
+        - anthropic.opus
+    - name: Break work into subtasks
+      needs:
+        - linear.create-subtasks
+        - anthropic.opus
+researcher:
+  name: Researcher
+  team: product
+  owner: sofia
+  runs_on: main-server
+  provider: claudeAgent
+  model: claude-sonnet-4-6
+  permissions: approval-required
+  tasks:
+    - name: Review interviews
+      needs:
+        - notion.read-research
+        - anthropic.sonnet
+    - name: Collect customer feedback
+      needs:
+        - slack.read-feedback
+        - anthropic.sonnet
+designer:
+  name: Designer
+  team: product
+  owner: julia
+  runs_on: main-server
+  provider: claudeAgent
+  model: claude-sonnet-4-6
+  permissions: approval-required
+  tasks:
+    - name: Design the export button
+      needs:
+        - figma.edit-design
+        - anthropic.sonnet
+    - name: Share the design
+      needs:
+        - linear.comment-issue
+        - anthropic.sonnet
+git-hub-sync:
+  name: GitHub Sync
+  color: "light-dark(#48587b, #afc1ef)"
+  owner: mateo
+  runs_on: main-server
+  provider: claudeAgent
+  model: claude-sonnet-4-6
+  permissions: approval-required
+  tasks:
+    - name: Sync check results
+      needs:
+        - git-hub.read-pulls
+        - anthropic.sonnet
+    - name: Link PRs to the issue
+      needs:
+        - git-hub.read-pulls
+        - linear.link-pulls
+        - anthropic.sonnet
+frontend:
+  name: Frontend
+  team: engineering
+  owner: julia
+  runs_on: main-server
+  provider: codex
+  model: gpt-5.3-codex
+  permissions: approval-required
+  tasks:
+    - name: Inspect toolbar designs
+      needs:
+        - figma.read-design
+        - open-ai.codex
+    - name: Build the export button
+      needs:
+        - git-hub.edit-web
+        - open-ai.codex
+backend:
+  name: Backend
+  team: engineering
+  owner: mateo
+  runs_on: main-server
+  provider: codex
+  model: gpt-5.3-codex
+  permissions: approval-required
+  tasks:
+    - name: Implement CSV export
+      needs:
+        - git-hub.edit-api
+        - open-ai.codex
+    - name: Cover export edge cases
+      needs:
+        - git-hub.edit-tests
+        - open-ai.codex
+    - name: Post API updates
+      needs:
+        - linear.comment-issue
+        - open-ai.codex
+code-review:
+  name: Code Review
+  team: engineering
+  owner: owner
+  runs_on: main-server
+  provider: claudeAgent
+  model: claude-opus-4-6
+  permissions: approval-required
+  tasks:
+    - name: Inspect PR changes
+      needs:
+        - git-hub.read-pulls
+        - anthropic.opus
+    - name: Review submitted changes
+      needs:
+        - git-hub.read-pulls
+        - git-hub.review
+        - anthropic.opus
+orchestrator:
+  name: Orchestrator
+  color: "light-dark(#00785a, #57e0b1)"
+  owner: owner
+  runs_on: main-server
+  provider: claudeAgent
+  model: claude-opus-4-6
+  permissions: approval-required
+  tasks:
+    - name: Update delivery status
+      needs:
+        - linear.update-status
+        - anthropic.opus
+    - name: Send progress updates
+      needs:
+        - slack.post-updates
+        - anthropic.opus
+    - name: Coordinate QA and staging
+      needs:
+        - agents.delegate
+        - anthropic.opus
+policy-agent:
+  name: Policy Agent
+  team: cyber-security
+  owner: owner
+  runs_on: main-server
+  provider: claudeAgent
+  model: claude-opus-4-6
+  permissions: approval-required
+  tasks:
+    - name: Verify export columns
+      needs:
+        - git-hub.read-columns
+        - anthropic.opus
+    - name: Report the policy decision
+      needs:
+        - linear.comment-issue
+        - anthropic.opus
+compliance:
+  name: Compliance
+  team: cyber-security
+  owner: sofia
+  runs_on: main-server
+  provider: claudeAgent
+  model: claude-sonnet-4-6
+  permissions: approval-required
+  tasks:
+    - name: Compare export requirements
+      needs:
+        - notion.read-policy
+        - notion.read-spec
+        - anthropic.sonnet
+audit-log:
+  name: Audit Log
+  team: cyber-security
+  owner: mateo
+  runs_on: main-server
+  provider: claudeAgent
+  model: claude-sonnet-4-6
+  permissions: approval-required
+  tasks:
+    - name: Record the review decision
+      needs:
+        - linear.comment-issue
+        - anthropic.sonnet
+qa-agent:
+  name: QA Agent
+  color: "light-dark(#b7296a, #ff83bb)"
+  owner: julia
+  runs_on: main-server
+  provider: codex
+  model: gpt-5.3-codex
+  permissions: approval-required
+  tasks:
+    - name: Verify PR previews
+      needs:
+        - playwright.run-tests
+        - open-ai.codex
+    - name: Report test results
+      needs:
+        - git-hub.comment-pull
+        - open-ai.codex
+build-agent:
+  name: Build Agent
+  team: infrastructure
+  owner: mateo
+  runs_on: main-server
+  provider: codex
+  model: gpt-5.3-codex
+  permissions: approval-required
+  tasks:
+    - name: Build a release preview
+      needs:
+        - git-hub-actions.run-preview
+        - open-ai.codex
+observability:
+  name: Observability
+  team: infrastructure
+  owner: mateo
+  runs_on: main-server
+  provider: claudeAgent
+  model: claude-sonnet-4-6
+  permissions: approval-required
+  tasks:
+    - name: Check staging latency
+      needs:
+        - datadog.read-metrics
+        - anthropic.sonnet
+cost-monitor:
+  name: Cost Monitor
+  team: infrastructure
+  owner: owner
+  runs_on: main-server
+  provider: claudeAgent
+  model: claude-sonnet-4-6
+  permissions: approval-required
+  tasks:
+    - name: Track preview spend
+      needs:
+        - cloud-billing.read-costs
+        - anthropic.sonnet
+release-manager:
+  name: Release Manager
+  color: "light-dark(#996009, #ffcc53)"
+  owner: mateo
+  runs_on: main-server
+  provider: claudeAgent
+  model: claude-sonnet-4-6
+  permissions: approval-required
+  tasks:
+    - name: Write release notes
+      needs:
+        - git-hub.release-notes
+        - anthropic.sonnet
+    - name: Prepare the draft release
+      needs:
+        - git-hub.stage-release
+        - anthropic.sonnet
+    - name: Announce the rollout
+      needs:
+        - slack.announce-release
+        - anthropic.sonnet
+inbox-triage:
+  name: Inbox Triage
+  team: support
+  owner: sofia
+  runs_on: main-server
+  provider: claudeAgent
+  model: claude-sonnet-4-6
+  permissions: approval-required
+  tasks:
+    - name: Triage checkout reports
+      needs:
+        - intercom.read-tickets
+        - intercom.tag-tickets
+        - anthropic.sonnet
+    - name: Escalate checkout issues
+      needs:
+        - linear.billing-case
+        - anthropic.sonnet
+support-writer:
+  name: Support Writer
+  team: support
+  owner: julia
+  runs_on: main-server
+  provider: codex
+  model: gpt-5.3-codex
+  permissions: approval-required
+  tasks:
+    - name: Update payment help
+      needs:
+        - notion.help-page
+        - git-hub.support-docs
+        - open-ai.codex
+customer-reply:
+  name: Customer Reply
+  team: support
+  owner: sofia
+  runs_on: main-server
+  provider: claudeAgent
+  model: claude-sonnet-4-6
+  permissions: approval-required
+  tasks:
+    - name: Prepare customer replies
+      needs:
+        - intercom.read-tickets
+        - intercom.reply-tickets
+        - anthropic.sonnet
+checkout-dev:
+  name: Checkout Dev
+  team: commerce
+  owner: julia
+  runs_on: main-server
+  provider: codex
+  model: gpt-5.3-codex
+  permissions: approval-required
+  tasks:
+    - name: Build retry interaction
+      needs:
+        - git-hub.checkout
+        - shopify.storefront
+        - open-ai.codex
+    - name: Publish the preview
+      needs:
+        - vercel.publish
+        - open-ai.codex
+order-watch:
+  name: Order Watch
+  team: commerce
+  owner: mateo
+  runs_on: main-server
+  provider: claudeAgent
+  model: claude-sonnet-4-6
+  permissions: approval-required
+  tasks:
+    - name: Flag unresolved orders
+      needs:
+        - shopify.orders
+        - shopify.write-order
+        - anthropic.sonnet
+payments:
+  name: Payments
+  team: commerce
+  owner: mateo
+  runs_on: main-server
+  provider: claudeAgent
+  model: claude-opus-4-6
+  permissions: approval-required
+  tasks:
+    - name: Diagnose card declines
+      needs:
+        - stripe.payments
+        - post-hog.checkout-events
+        - anthropic.opus
+reconciliation:
+  name: Reconciliation
+  team: finance
+  owner: owner
+  runs_on: main-server
+  provider: codex
+  model: gpt-5.3-codex
+  permissions: approval-required
+  tasks:
+    - name: Match orders to invoices
+      needs:
+        - stripe.invoices
+        - big-query.warehouse
+        - open-ai.codex
+    - name: Correct the matching job
+      needs:
+        - git-hub.reconcile
+        - open-ai.codex
+credit-monitor:
+  name: Credit Monitor
+  team: finance
+  owner: mateo
+  runs_on: main-server
+  provider: claudeAgent
+  model: claude-sonnet-4-6
+  permissions: approval-required
+  tasks:
+    - name: Check credit notes
+      needs:
+        - stripe.credits
+        - stripe.invoices
+        - anthropic.sonnet
+revenue-ops:
+  name: Revenue Ops
+  team: finance
+  owner: sofia
+  runs_on: main-server
+  provider: claudeAgent
+  model: claude-sonnet-4-6
+  permissions: approval-required
+  tasks:
+    - name: Share the daily close
+      needs:
+        - looker.dashboard
+        - slack.billing-slack
+        - anthropic.sonnet
+    - name: Update renewal notes
+      needs:
+        - hub-spot.deals
+        - hub-spot.add-note
+        - anthropic.sonnet
+analytics-engineer:
+  name: Analytics Engineer
+  team: data
+  owner: mateo
+  runs_on: main-server
+  provider: codex
+  model: gpt-5.3-codex
+  permissions: approval-required
+  tasks:
+    - name: Fix daily order totals
+      needs:
+        - git-hub.sql
+        - big-query.transform
+        - open-ai.codex
+data-quality:
+  name: Data Quality
+  team: data
+  owner: owner
+  runs_on: main-server
+  provider: claudeAgent
+  model: claude-opus-4-6
+  permissions: approval-required
+  tasks:
+    - name: Compare EU order counts
+      needs:
+        - big-query.warehouse
+        - shopify.orders
+        - anthropic.opus
+bi-publisher:
+  name: BI Publisher
+  team: data
+  owner: julia
+  runs_on: main-server
+  provider: claudeAgent
+  model: claude-sonnet-4-6
+  permissions: approval-required
+  tasks:
+    - name: Refresh the revenue board
+      needs:
+        - looker.dashboard
+        - anthropic.sonnet
+    - name: Compare activation rates
+      needs:
+        - post-hog.funnel
+        - anthropic.sonnet
+lifecycle:
+  name: Lifecycle
+  team: growth
+  owner: sofia
+  runs_on: main-server
+  provider: codex
+  model: gpt-5.3-codex
+  permissions: approval-required
+  tasks:
+    - name: Update trial sequence
+      needs:
+        - git-hub.onboarding
+        - mailchimp.draft-campaign
+        - open-ai.codex
+experiment-lead:
+  name: Experiment Lead
+  team: growth
+  owner: julia
+  runs_on: main-server
+  provider: claudeAgent
+  model: claude-opus-4-6
+  permissions: approval-required
+  tasks:
+    - name: Manage onboarding rollout
+      needs:
+        - post-hog.funnel
+        - post-hog.experiment
+        - anthropic.opus
+audience-sync:
+  name: Audience Sync
+  team: growth
+  owner: sofia
+  runs_on: main-server
+  provider: claudeAgent
+  model: claude-sonnet-4-6
+  permissions: approval-required
+  tasks:
+    - name: Compare campaign reach
+      needs:
+        - hub-spot.segments
+        - mailchimp.campaign-stats
+        - anthropic.sonnet
+incident-lead:
+  name: Incident Lead
+  team: reliability
+  owner: mateo
+  runs_on: main-server
+  provider: claudeAgent
+  model: claude-opus-4-6
+  permissions: approval-required
+  tasks:
+    - name: Escalate checkout spikes
+      needs:
+        - sentry.errors
+        - pager-duty.escalate
+        - anthropic.opus
+edge-ops:
+  name: Edge Ops
+  team: reliability
+  owner: owner
+  runs_on: main-server
+  provider: codex
+  model: gpt-5.3-codex
+  permissions: approval-required
+  tasks:
+    - name: Review regional delivery
+      needs:
+        - cloudflare.traffic
+        - open-ai.codex
+    - name: Refresh checkout assets
+      needs:
+        - git-hub.edge
+        - cloudflare.cache
+        - open-ai.codex
+regression-watch:
+  name: Regression Watch
+  team: reliability
+  owner: mateo
+  runs_on: main-server
+  provider: claudeAgent
+  model: claude-sonnet-4-6
+  permissions: approval-required
+  tasks:
+    - name: Check the latest preview
+      needs:
+        - vercel.build-logs
+        - pager-duty.incidents
+        - anthropic.sonnet
+    - name: Close staging regressions
+      needs:
+        - sentry.resolve
+        - anthropic.sonnet

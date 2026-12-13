@@ -1,0 +1,16 @@
+julia:
+  name: Julia Reyes
+  color: "#ccbbfa"
+  photo: /polifenol/julia.jpg
+mateo:
+  name: Mateo Costa
+  color: "#9fc8f8"
+  photo: /polifenol/mateo.jpg
+sofia:
+  name: Sofia Díaz
+  color: "#ffbfa7"
+  photo: /polifenol/sofia.jpg
+owner:
+  name: Alex
+  member: owner
+  color: "#d8e3ff"

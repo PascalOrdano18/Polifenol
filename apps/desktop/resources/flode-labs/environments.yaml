@@ -1,0 +1,4 @@
+main-server:
+  type: t3
+  name: Flode Labs
+  main: true
