@@ -8,6 +8,7 @@ import {
   type ChatAttachment,
   type MessageId,
   type ModelSelection,
+  type MemberId,
   type OrchestrationV2Actor,
   type OrchestrationV2CreationSource,
   type OrchestrationV2DelegatedFrom,
@@ -132,6 +133,8 @@ export interface ThreadLaunchInput {
   };
   readonly createdBy: OrchestrationV2Actor;
   readonly creationSource: OrchestrationV2CreationSource;
+  /** The member whose session launched the thread, stamped by the server. */
+  readonly senderMemberId?: MemberId;
   /** The linked environment this launch is for, if one asked for it. */
   readonly linkOrigin?: OrchestrationV2LinkOrigin;
   /** The parent there, when that environment's agent delegated this as a task. */
@@ -1681,6 +1684,9 @@ const make = Effect.gen(function* () {
               ...(input.workflowRun === undefined ? {} : { workflowRun: input.workflowRun }),
               createdBy: input.createdBy,
               creationSource: input.creationSource,
+              ...(input.senderMemberId === undefined
+                ? {}
+                : { senderMemberId: input.senderMemberId }),
               ...(initialMessage === undefined
                 ? {}
                 : { initialMessage: { ...initialMessage, workspaceStrategy } }),
@@ -1724,6 +1730,9 @@ const make = Effect.gen(function* () {
               dispatchMode: { type: "defer_start", workspaceStrategy },
               createdBy: input.createdBy,
               creationSource: input.creationSource,
+              ...(input.senderMemberId === undefined
+                ? {}
+                : { senderMemberId: input.senderMemberId }),
             })
             .pipe(
               // An agent's launch can land on a thread that a replay, or a concurrent

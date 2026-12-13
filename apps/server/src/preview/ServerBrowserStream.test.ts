@@ -10,6 +10,7 @@ import {
   PREVIEW_STREAM_HOST_SETUP_CLOSE_CODE,
   PreviewStreamHostSetup,
   type AuthEnvironmentScope,
+  OWNER_MEMBER_ID,
 } from "@t3tools/contracts";
 import * as Context from "effect/Context";
 import * as Deferred from "effect/Deferred";
@@ -43,6 +44,7 @@ const makeAuth = (
         : Effect.succeed({
             sessionId: AuthSessionId.make("stream-test"),
             subject: "stream-test",
+            memberId: OWNER_MEMBER_ID,
             method: "bearer-access-token",
             scopes,
           });

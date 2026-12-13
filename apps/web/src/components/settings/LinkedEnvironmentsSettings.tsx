@@ -40,6 +40,9 @@ import {
   useLinkThroughRoutes,
 } from "~/state/peerLinks";
 import { useEnvironments } from "~/state/environments";
+import { useEnvironmentSettings, useUpdateEnvironmentSettings } from "~/hooks/useSettings";
+import { cn } from "~/lib/utils";
+import { serverEnvironment } from "~/state/server";
 import { useEnvironmentQuery } from "~/state/query";
 import {
   useEnvironmentScope,
@@ -63,6 +66,7 @@ import {
   DialogTrigger,
 } from "../ui/dialog";
 import { Input } from "../ui/input";
+import { Switch } from "../ui/switch";
 import { stackedThreadToast, toastManager } from "../ui/toast";
 import { ITEM_ROW_CLASSNAME, ITEM_ROW_INNER_CLASSNAME } from "./itemRows";
 import { LinkAccessPicker } from "./LinkAccessPicker";
@@ -231,7 +235,48 @@ function LinkedEnvironmentRow({
           </div>
         ) : null}
       </div>
+      <ShareRunsSwitch environmentId={environmentId} link={link} className="mt-3" />
     </div>
+  );
+}
+
+/** Whether the environment holding a link tells the linked one what runs on it, for its graph. */
+export function ShareRunsSwitch({
+  environmentId,
+  link,
+  className,
+}: {
+  readonly environmentId: EnvironmentId;
+  readonly link: PeerLinkSummary;
+  readonly className?: string;
+}) {
+  const gt = useGT();
+  const descriptionId = useId();
+  const supported =
+    useAtomValue(serverEnvironment.configValueAtom(environmentId))?.environment.capabilities
+      .factory === true;
+  const canChange = useAtomValue(serverEnvironment.updateSettings.permissionAtom(environmentId));
+  const sharedWith = useEnvironmentSettings(environmentId, (settings) => settings.factoryReportsTo);
+  const updateSettings = useUpdateEnvironmentSettings(environmentId);
+  if (!supported) return null;
+  return (
+    <label className={cn("flex max-w-2xl items-start gap-2.5 text-xs", className)}>
+      <Switch
+        size="sm"
+        checked={sharedWith === link.environmentId}
+        disabled={!canChange}
+        aria-describedby={descriptionId}
+        onCheckedChange={(checked) =>
+          updateSettings({ factoryReportsTo: checked ? link.environmentId : null })
+        }
+      />
+      <span>
+        <span className="block font-medium text-foreground">{gt`Share what runs here`}</span>
+        <span id={descriptionId} className="text-muted-foreground">
+          {gt`Everyone who can open its agent graph sees the chats and Claude Code sessions open on this machine: title, project, model and state. Messages stay here.`}
+        </span>
+      </span>
+    </label>
   );
 }
 

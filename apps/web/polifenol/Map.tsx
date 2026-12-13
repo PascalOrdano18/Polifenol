@@ -38,6 +38,7 @@ import {
 import type { Access, Provider } from "./permissions";
 import { PullRequestGlyph } from "../src/components/pullRequest/pullRequestIcons";
 import { Identity, IntegrationIcon, PullButton } from "./Identity";
+import { useOrganization } from "./data";
 
 export const eventIcons = {
   Webhook,
@@ -581,6 +582,7 @@ export function FactoryMap({
   decisions,
   filters,
 }: MapProps) {
+  const organization = useOrganization();
   const canvas = useRef<HTMLDivElement>(null);
   const pointers = useRef(new Map<number, Point>());
   const moved = useRef(false);
@@ -948,7 +950,7 @@ export function FactoryMap({
           className="floating absolute top-4 left-4 flex items-center gap-2 px-3 py-2"
           onClick={() => enter(null)}
         >
-          <ArrowLeft size={15} /> Flode Labs <ChevronRight size={13} />
+          <ArrowLeft size={15} /> {organization.name} <ChevronRight size={13} />
           {scope.name}
         </button>
       )}

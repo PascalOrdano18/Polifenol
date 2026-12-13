@@ -7,9 +7,11 @@ import { msg } from "gt-react-native";
 import { m } from "../i18n/messages";
 
 import type {
+  MemberId,
   ModelCapabilities,
   ModelSelection,
   ProjectId,
+  ProviderInstanceId,
   RuntimeMode,
   ServerConfig as T3ServerConfig,
 } from "@t3tools/contracts";
@@ -25,6 +27,7 @@ import {
 import { resolveModelShortName } from "@t3tools/client-runtime/provider-clients";
 import { resolveProvidersForCwd } from "@t3tools/client-runtime/providerSkills";
 import { resolveUnstartedThreadModelSelection } from "@t3tools/client-runtime/state/unstarted-thread-model";
+import { canChooseProviderInstance } from "@t3tools/client-runtime/state/members";
 
 /** The contracts `disallowedProviderMessage` English, as translatable sentences. */
 function disallowedProviderText(organization: string | undefined, label: string): string {
@@ -630,4 +633,18 @@ export function groupByProvider(options: ReadonlyArray<ModelOption>): ReadonlyAr
     ...(group.updateRequired ? { updateRequired: group.updateRequired } : {}),
     ...(group.subProviders ? { subProviders: group.subProviders } : {}),
   }));
+}
+
+/** The options `me` may pick: instances on their own account, and the one the thread runs on. */
+export function choosableModelOptions(
+  options: ReadonlyArray<ModelOption>,
+  config: T3ServerConfig | null | undefined,
+  me: MemberId | undefined,
+  threadInstanceId?: ProviderInstanceId,
+): ReadonlyArray<ModelOption> {
+  const instances = config?.settings?.providerInstances;
+  if (me === undefined || instances === undefined) return options;
+  return options.filter((option) =>
+    canChooseProviderInstance(me, instances, option.selection.instanceId, threadInstanceId),
+  );
 }

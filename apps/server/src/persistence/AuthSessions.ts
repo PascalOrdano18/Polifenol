@@ -11,6 +11,9 @@ import {
   AuthClientMetadataDeviceType,
   AuthEnvironmentScopes,
   AuthSessionId,
+  MemberId,
+  MemberRole,
+  OWNER_MEMBER_ID,
   ServerAuthSessionMethod,
 } from "@t3tools/contracts";
 
@@ -41,6 +44,13 @@ export const AuthSessionRecord = Schema.Struct({
   expiresAt: Schema.DateTimeUtcFromString,
   lastConnectedAt: Schema.NullOr(Schema.DateTimeUtcFromString),
   revokedAt: Schema.NullOr(Schema.DateTimeUtcFromString),
+  /** The member the session acts for; sessions issued without one act for the owner. */
+  member: Schema.Struct({
+    id: MemberId,
+    /** Null when the member row is missing, which grants only what a member holds. */
+    role: Schema.NullOr(MemberRole),
+    removedAt: Schema.NullOr(Schema.DateTimeUtcFromString),
+  }),
 });
 export type AuthSessionRecord = typeof AuthSessionRecord.Type;
 
@@ -53,6 +63,7 @@ export const CreateAuthSessionInput = Schema.Struct({
   issuedAt: Schema.DateTimeUtcFromString,
   expiresAt: Schema.DateTimeUtcFromString,
   proofKeyThumbprint: Schema.optionalKey(Schema.String),
+  memberId: Schema.optionalKey(MemberId),
 });
 export type CreateAuthSessionInput = typeof CreateAuthSessionInput.Type;
 
@@ -108,6 +119,12 @@ export const SetAuthSessionLastConnectedAtInput = Schema.Struct({
 });
 export type SetAuthSessionLastConnectedAtInput = typeof SetAuthSessionLastConnectedAtInput.Type;
 
+export const RevokeAuthSessionsByMemberInput = Schema.Struct({
+  memberId: MemberId,
+  revokedAt: Schema.DateTimeUtcFromString,
+});
+export type RevokeAuthSessionsByMemberInput = typeof RevokeAuthSessionsByMemberInput.Type;
+
 export class AuthSessionRepository extends Context.Service<
   AuthSessionRepository,
   {
@@ -145,6 +162,9 @@ export class AuthSessionRepository extends Context.Service<
     readonly revokeByProofKey: (
       input: RevokeAuthSessionsByProofKeyInput,
     ) => Effect.Effect<ReadonlyArray<AuthSessionId>, AuthSessionRepositoryError>;
+    readonly revokeByMember: (
+      input: RevokeAuthSessionsByMemberInput,
+    ) => Effect.Effect<ReadonlyArray<AuthSessionId>, AuthSessionRepositoryError>;
   }
 >()("t3/persistence/AuthSessions/AuthSessionRepository") {}
 
@@ -163,6 +183,9 @@ const AuthSessionDbRow = Schema.Struct({
   expiresAt: Schema.DateTimeUtcFromString,
   lastConnectedAt: Schema.NullOr(Schema.DateTimeUtcFromString),
   revokedAt: Schema.NullOr(Schema.DateTimeUtcFromString),
+  memberId: MemberId,
+  memberRole: Schema.NullOr(MemberRole),
+  memberRemovedAt: Schema.NullOr(Schema.DateTimeUtcFromString),
 });
 
 const AuthSessionRawDbRow = Schema.Struct({
@@ -180,6 +203,9 @@ const AuthSessionRawDbRow = Schema.Struct({
   expiresAt: Schema.Unknown,
   lastConnectedAt: Schema.Unknown,
   revokedAt: Schema.Unknown,
+  memberId: Schema.Unknown,
+  memberRole: Schema.Unknown,
+  memberRemovedAt: Schema.Unknown,
 });
 
 const decodeAuthSessionDbRow = Schema.decodeUnknownEffect(AuthSessionDbRow);
@@ -202,6 +228,7 @@ function toAuthSessionRecord(row: typeof AuthSessionDbRow.Type): AuthSessionReco
     expiresAt: row.expiresAt,
     lastConnectedAt: row.lastConnectedAt,
     revokedAt: row.revokedAt,
+    member: { id: row.memberId, role: row.memberRole, removedAt: row.memberRemovedAt },
   };
 }
 
@@ -224,6 +251,15 @@ function toPersistenceSqlOrDecodeError(
 export const make = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
 
+  const memberColumns = sql`
+    COALESCE(auth_sessions.member_id, ${OWNER_MEMBER_ID}) AS "memberId",
+    members.role AS "memberRole",
+    members.removed_at AS "memberRemovedAt"
+  `;
+  const memberJoin = sql`
+    LEFT JOIN members ON members.id = COALESCE(auth_sessions.member_id, ${OWNER_MEMBER_ID})
+  `;
+
   const insertSessionRow = (ignoreExisting: boolean) =>
     SqlSchema.void({
       Request: CreateAuthSessionInput,
@@ -243,7 +279,8 @@ export const make = Effect.gen(function* () {
           issued_at,
           expires_at,
           revoked_at,
-          proof_key_thumbprint
+          proof_key_thumbprint,
+          member_id
         )
         VALUES (
           ${input.sessionId},
@@ -259,7 +296,8 @@ export const make = Effect.gen(function* () {
           ${input.issuedAt},
           ${input.expiresAt},
           NULL,
-          ${input.proofKeyThumbprint ?? null}
+          ${input.proofKeyThumbprint ?? null},
+          ${input.memberId ?? OWNER_MEMBER_ID}
         )
         ${ignoreExisting ? sql`ON CONFLICT(session_id) DO NOTHING` : sql``}
       `,
@@ -286,8 +324,10 @@ export const make = Effect.gen(function* () {
           issued_at AS "issuedAt",
           expires_at AS "expiresAt",
           last_connected_at AS "lastConnectedAt",
-          revoked_at AS "revokedAt"
+          revoked_at AS "revokedAt",
+          ${memberColumns}
         FROM auth_sessions
+        ${memberJoin}
         WHERE session_id = ${sessionId}
       `,
   });
@@ -330,8 +370,10 @@ export const make = Effect.gen(function* () {
           issued_at AS "issuedAt",
           expires_at AS "expiresAt",
           last_connected_at AS "lastConnectedAt",
-          revoked_at AS "revokedAt"
+          revoked_at AS "revokedAt",
+          ${memberColumns}
         FROM auth_sessions
+        ${memberJoin}
         WHERE revoked_at IS NULL
           AND (expires_at > ${now} OR ${sql.in("session_id", connectedSessionIds)})
         ORDER BY issued_at DESC, session_id DESC
@@ -397,6 +439,19 @@ export const make = Effect.gen(function* () {
         UPDATE auth_sessions
         SET revoked_at = ${revokedAt}
         WHERE proof_key_thumbprint = ${proofKeyThumbprint}
+          AND revoked_at IS NULL
+        RETURNING session_id AS "sessionId"
+      `,
+  });
+
+  const revokeByMemberRows = SqlSchema.findAll({
+    Request: RevokeAuthSessionsByMemberInput,
+    Result: Schema.Struct({ sessionId: AuthSessionId }),
+    execute: ({ memberId, revokedAt }) =>
+      sql`
+        UPDATE auth_sessions
+        SET revoked_at = ${revokedAt}
+        WHERE COALESCE(member_id, ${OWNER_MEMBER_ID}) = ${memberId}
           AND revoked_at IS NULL
         RETURNING session_id AS "sessionId"
       `,
@@ -586,6 +641,17 @@ export const make = Effect.gen(function* () {
       Effect.map((rows) => rows.map((row) => row.sessionId)),
     );
 
+  const revokeByMember: AuthSessionRepository["Service"]["revokeByMember"] = (input) =>
+    revokeByMemberRows(input).pipe(
+      Effect.mapError(
+        toPersistenceSqlOrDecodeError(
+          "AuthSessionRepository.revokeByMember:query",
+          "AuthSessionRepository.revokeByMember:decodeRows",
+        ),
+      ),
+      Effect.map((rows) => rows.map((row) => row.sessionId)),
+    );
+
   return {
     create,
     createReplacingActive,
@@ -598,6 +664,7 @@ export const make = Effect.gen(function* () {
     setLastConnectedAt,
     getProofKeyThumbprint,
     revokeByProofKey,
+    revokeByMember,
   } satisfies AuthSessionRepository["Service"];
 });
 

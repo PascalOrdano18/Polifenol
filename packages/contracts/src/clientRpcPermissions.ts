@@ -19,7 +19,14 @@ import { WS_METHODS } from "./rpc.ts";
 
 /** Incremental client enforcement; the server still authorizes every request. */
 export const CLIENT_GUARDED_RPC_SCOPES = {
-  [WS_METHODS.providerAuthRemoveMethod]: AuthProvidersManageScope,
+  [WS_METHODS.membersInvite]: AuthAccessWriteScope,
+  [WS_METHODS.membersUpdate]: AuthAccessWriteScope,
+  [WS_METHODS.membersRemove]: AuthAccessWriteScope,
+  [WS_METHODS.membersUpdateMe]: AuthSettingsWriteScope,
+  [WS_METHODS.organizationCreate]: AuthAccessWriteScope,
+  [WS_METHODS.organizationUpdate]: AuthAccessWriteScope,
+  // On an instance on the caller's own account; the server checks whose it is.
+  [WS_METHODS.providerAuthRemoveMethod]: AuthSettingsWriteScope,
   // An MCP sign-in stores a credential for the agent, as an account sign-in does.
   [WS_METHODS.providerMcpSignInStart]: AuthProvidersManageScope,
   [WS_METHODS.mcpGatewaySignInStart]: AuthProvidersManageScope,
@@ -107,6 +114,9 @@ export const CLIENT_GUARDED_RPC_SCOPES = {
   // The server runs this file: saving it is running code there, as a terminal does.
   [WS_METHODS.workflowsSaveDefinition]: AuthTerminalOperateScope,
   [WS_METHODS.workflowsDeleteDefinition]: AuthTerminalOperateScope,
+  // An agent's entry sets what it may do once started, so writing one takes the bar of starting it.
+  [WS_METHODS.factoryEdit]: AuthOrchestrationOperateScope,
+  [WS_METHODS.factoryStart]: AuthOrchestrationOperateScope,
   // Force stop kills agent processes, as Stop on a terminal does.
   [ORCHESTRATION_V2_WS_METHODS.forceStopThread]: AuthOrchestrationOperateScope,
   // A guest link hands thread access to someone outside, like a pairing link.

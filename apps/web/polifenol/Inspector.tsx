@@ -36,6 +36,7 @@ import { eventIcons, statusColors } from "./Map";
 import { Identity, IntegrationIcon } from "./Identity";
 import { ToolAccess } from "./ToolAccess";
 import { granted, permissions, type Provider, type Access, type PermissionId } from "./permissions";
+import { initials } from "./data/people";
 
 export function Avatar({ person }: { person: Person }) {
   const { color, photo } = team[person];
@@ -46,7 +47,7 @@ export function Avatar({ person }: { person: Person }) {
       className="grid size-7 place-items-center rounded-full text-xs font-semibold text-[#123a35]"
       style={{ background: color }}
     >
-      PO
+      {initials(team[person].name)}
     </span>
   );
 }

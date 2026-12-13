@@ -13628,7 +13628,14 @@
   "3399ff8d8652ca56": "Les fils restent dans leurs listes actuelles.",
   "4ae50f4e814f3569": "Garde ensemble dans la liste des fils les fils liés d'une machine, avec des fils d'autres projets et machines. Ses agents peuvent lire et modifier les groupes. Activez-le pour chaque machine. Appuyez longuement sur un fil pour l'ajouter à un groupe, ou sur l'en-tête d'un groupe pour le renommer ou le dégrouper.",
   "47cd1f3aafc890ef": [
-    ["count", "plural", { "one": [["shown"], " fil"], "other": [["shown"], " fils"] }]
+    [
+      "count",
+      "plural",
+      {
+        "one": [["shown"], " fil"],
+        "other": [["shown"], " fils"]
+      }
+    ]
   ],
   "079c938b15263152": [
     [
@@ -14216,5 +14223,12 @@
   "0c4be7438a3bdded": "Ces fonctionnalités peuvent changer ou disparaître à chaque mise à jour.",
   "7d2f836f6eff012a": "Des choses peuvent casser",
   "a5c40a364c408a84": "Certaines agissent sur vos fils et vos machines : attendez-vous à quelques imperfections.",
-  "d0a912f64f4ba86f": "Vous gardez la main"
+  "d0a912f64f4ba86f": "Vous gardez la main",
+  "3719e4ffbc0829ba": ["Utilise le compte de ", ["name"]],
+  "5496ee8e7e867ea0": ["Compte de ", ["name"]],
+  "b3d14fe0d5a4e374": ["Répondu par ", ["name"]],
+  "479399190a553894": "Organisation",
+  "aa1af718da80d030": "Administrateur",
+  "7ee3d5dc2efd354b": "Membre",
+  "f6edcb17e2af24fe": "Votre nom"
 }

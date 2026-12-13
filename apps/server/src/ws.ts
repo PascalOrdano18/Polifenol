@@ -48,6 +48,12 @@ import {
   AuthOrchestrationOperateScope,
   AuthTerminalOperateScope,
   AuthProvidersManageScope,
+  type MemberId,
+  OWNER_MEMBER_ID,
+  type ProviderInstanceId,
+  type ProviderInstanceMutation,
+  providerInstanceOwner,
+  type ServerSettingsPatch,
   type AuthEnvironmentScope,
   ProviderDriverKind,
   type ScheduledTaskListResult,
@@ -163,6 +169,7 @@ import * as ThreadLaunchService from "./orchestration-v2/ThreadLaunchService.ts"
 import * as ThreadMessageIntake from "./orchestration-v2/ThreadMessageIntake.ts";
 import * as DocumentText from "./provider/DocumentText.ts";
 import * as ScheduledTasks from "./scheduledTasks/ScheduledTaskService.ts";
+import * as Factory from "./factory/Factory.ts";
 import * as Workflows from "./workflows/Workflows.ts";
 import * as WorkflowRuntime from "./workflows/WorkflowRuntime.ts";
 import * as SecretRequests from "./secrets/SecretRequests.ts";
@@ -229,6 +236,7 @@ import * as ProviderRegistry from "./provider/ProviderRegistry.ts";
 import * as SecretCheck from "./secrets/SecretCheck.ts";
 import * as AcpRegistrySessions from "./provider/AcpRegistrySessions.ts";
 import * as ProviderInstanceRegistry from "./provider/ProviderInstanceRegistry.ts";
+import * as ProviderInstanceOwnership from "./provider/ProviderInstanceOwnership.ts";
 import * as AcpRegistrySupport from "@t3tools/provider-acp-registry/server/AcpRegistrySupport";
 import * as AcpRegistryRuntimeCoordinator from "@t3tools/provider-acp-registry/server/AcpRegistryRuntimeCoordinator";
 import * as ProviderMaintenanceRunner from "./provider/providerMaintenanceRunner.ts";
@@ -294,6 +302,7 @@ import * as DefectReporter from "./observability/DefectReporter.ts";
 import * as EventLoopMonitor from "./observability/EventLoopMonitor.ts";
 import * as BackgroundPolicy from "./background/BackgroundPolicy.ts";
 import * as EnvironmentAuth from "./auth/EnvironmentAuth.ts";
+import * as MemberService from "./auth/MemberService.ts";
 import { requiredScopeForDeviceList, rpcAuthorizationError } from "./auth/RpcAuthorization.ts";
 import * as RpcAuthorization from "./auth/RpcAuthorization.ts";
 import { RpcInstrumentation, rpcInstrumentationLayer } from "./observability/RpcInstrumentation.ts";
@@ -2100,6 +2109,7 @@ export const layerWsRpc = (
       const linearApp = yield* LinearApp.LinearApp;
       const workflows = yield* Workflows.Workflows;
       const workflowDefinitions = yield* WorkflowRuntime.WorkflowDefinitions;
+      const factory = yield* Factory.Factory;
       // The service's messages are built from its own attributes, so they are safe to send.
       const toWorkflowRequestError = (error: Workflows.WorkflowError) =>
         new WorkflowRequestError({ message: error.message });
@@ -2178,6 +2188,38 @@ export const layerWsRpc = (
       const databaseStorage = yield* DatabaseStorage.DatabaseStorage;
       const serverSettings = yield* ServerSettings.ServerSettingsService;
       const hostEnvironment = yield* HostProcess.Environment;
+      const hostPath = yield* Path.Path;
+      const hostFileSystem = yield* FileSystem.FileSystem;
+      const providerInstanceActor: ProviderInstanceOwnership.ProviderInstanceActor = {
+        memberId: currentSession.memberId,
+        managesProviders: canManageProviders,
+        signInHome: (owner, instanceId) =>
+          hostPath.join(config.stateDir, "members", owner, instanceId),
+      };
+      // The owner and sign-in directory come from this session; Codex needs the directory to exist.
+      const updateProviderInstance = Effect.fnUntraced(function* (
+        mutation: ProviderInstanceMutation,
+        patch: ServerSettingsPatch,
+      ) {
+        const home = ProviderInstanceOwnership.ownSignInHome(
+          ProviderInstanceOwnership.withProviderInstanceOwner(
+            yield* serverSettings.getSettings,
+            mutation,
+            providerInstanceActor,
+          ),
+          providerInstanceActor,
+        );
+        if (home !== undefined) {
+          yield* hostFileSystem.makeDirectory(home, { recursive: true, mode: 0o700 }).pipe(
+            Effect.catchCause((cause) =>
+              Effect.logWarning("Failed to create a member's provider sign-in directory", {
+                cause,
+              }),
+            ),
+          );
+        }
+        return yield* serverSettings.updateProviderInstance(mutation, patch, providerInstanceActor);
+      });
       const secretResolver = yield* SecretResolver.SecretResolver;
       const peerLinks = yield* PeerLinks.PeerLinks;
       const peerLinkRequests = yield* PeerLinkRequests.PeerLinkRequests;
@@ -2209,6 +2251,7 @@ export const layerWsRpc = (
         ),
       );
       const serverAuth = yield* EnvironmentAuth.EnvironmentAuth;
+      const members = yield* MemberService.MemberService;
       const sourceControlDiscovery = yield* SourceControlDiscovery.SourceControlDiscovery;
       const secretCheck = yield* SecretCheck.SecretCheck;
       const otlpEndpointCheck = yield* OtlpEndpointCheck.OtlpEndpointCheck;
@@ -2785,10 +2828,12 @@ export const layerWsRpc = (
                           creationSource:
                             ("creationSource" in command ? command.creationSource : undefined) ??
                             "web",
+                          senderMemberId: currentSession.memberId,
                         }),
                         {
                           managesProviders:
                             currentSession.scopes.includes(AuthProvidersManageScope),
+                          memberId: currentSession.memberId,
                         },
                       )
                   ).pipe(Effect.provide(intakeContext)),
@@ -3108,6 +3153,7 @@ export const layerWsRpc = (
                           }),
                       createdBy: "user",
                       creationSource: input.creationSource ?? "web",
+                      senderMemberId: currentSession.memberId,
                     });
                   }).pipe(Effect.provide(intakeContext)),
                 )
@@ -3274,6 +3320,14 @@ export const layerWsRpc = (
         [WS_METHODS.workflowsSaveDefinition]: (input) =>
           workflowDefinitions.save(input.name, input.source),
         [WS_METHODS.workflowsDeleteDefinition]: (input) => workflowDefinitions.remove(input.name),
+        [WS_METHODS.factorySubscribe]: (_input) => factory.changes,
+        [WS_METHODS.factoryEdit]: (input) =>
+          Effect.option(members.get(currentSession.memberId)).pipe(
+            Effect.flatMap((member) =>
+              factory.edit(input, Option.getOrUndefined(member)?.displayName),
+            ),
+          ),
+        [WS_METHODS.factoryStart]: (input) => factory.start(input, currentSession.memberId),
         [WS_METHODS.scheduledTasksSubscribe]: (_input) =>
           scheduledTasks.subscribeList().pipe(Stream.map(withVisibleWebhookUrls)),
         [WS_METHODS.scheduledTasksUpsert]: (input) => scheduledTasks.upsert(input),
@@ -3681,6 +3735,23 @@ export const layerWsRpc = (
         [WS_METHODS.serverReclaimDatabaseSpace]: () => databaseStorage.requestReclaim,
         [WS_METHODS.peerLinksList]: (_input) =>
           peerLinks.list.pipe(Effect.map((links) => ({ links }))),
+        [WS_METHODS.membersList]: (_input) =>
+          Effect.all({ organization: members.organization, members: members.list }).pipe(
+            Effect.map((snapshot) => ({ ...snapshot, me: currentSession.memberId })),
+          ),
+        [WS_METHODS.membersMe]: (_input) => members.get(currentSession.memberId),
+        [WS_METHODS.membersInvite]: (input) => members.invite(input, currentSession.scopes),
+        [WS_METHODS.membersUpdate]: (input) => members.update(input),
+        [WS_METHODS.membersRemove]: ({ memberId }) => members.remove(memberId),
+        [WS_METHODS.membersUpdateMe]: ({ displayName }) =>
+          members.updateMe(currentSession.memberId, displayName),
+        [WS_METHODS.organizationCreate]: (input) =>
+          members.createOrganization(input, currentSession.memberId),
+        [WS_METHODS.organizationUpdate]: (input) => members.updateOrganization(input),
+        [WS_METHODS.subscribeMembers]: (_input) =>
+          members.snapshots.pipe(
+            Stream.map((snapshot) => ({ ...snapshot, me: currentSession.memberId })),
+          ),
         [WS_METHODS.peerLinksNames]: (_input) =>
           peerLinks.names.pipe(Effect.map((links) => ({ links }))),
         [WS_METHODS.peerLinksLink]: (input) => peerLinks.link(input),
@@ -3790,7 +3861,7 @@ export const layerWsRpc = (
             const nextPatch = { ...patch, ...(deviceHosts ? { deviceHosts } : {}) };
             const settings = yield* providerInstanceMutation === undefined
               ? serverSettings.updateSettings(nextPatch)
-              : serverSettings.updateProviderInstance(providerInstanceMutation, nextPatch);
+              : updateProviderInstance(providerInstanceMutation, nextPatch);
             const redacted = ServerSettings.redactServerSettingsForClient(settings, settingsClient);
             return sparseResult === true &&
               settingsDefaultsDigest === SERVER_SETTINGS_DEFAULTS_DIGEST
@@ -4159,6 +4230,7 @@ export const layerWsRpc = (
               input.resource._tag === "attachment" ||
               input.resource._tag === "native-app-icon" ||
               input.resource._tag === "environment-theme-background" ||
+              input.resource._tag === "organization-logo" ||
               input.resource._tag === "tool-output-image" ||
               input.resource._tag === SOURCE_CONTROL_MEDIA_ASSET ||
               // A network path is served only from the thread's project, looked up below.
@@ -4831,6 +4903,21 @@ export const layer = Layer.unwrap(
     const peerClientPairing = yield* PeerClientPairing.PeerClientPairing;
     const threadHandoff = yield* ThreadHandoff.ThreadHandoff;
     const sql = yield* SqlClient.SqlClient;
+    const serverSettings = yield* ServerSettings.ServerSettingsService;
+    const providerInstances = yield* ProviderInstanceRegistry.ProviderInstanceRegistry;
+    // A built-in default not saved in settings still runs on the owner's sign-in.
+    const ownerOfProviderInstance = (instanceId: ProviderInstanceId) =>
+      serverSettings.getSettings.pipe(
+        Effect.flatMap((settings) => {
+          const saved = settings.providerInstances[instanceId];
+          return saved !== undefined
+            ? Effect.succeed<MemberId | undefined>(providerInstanceOwner(saved))
+            : Effect.map(providerInstances.getInstance(instanceId), (live) =>
+                live === undefined ? undefined : OWNER_MEMBER_ID,
+              );
+        }),
+        Effect.orElseSucceed(() => OWNER_MEMBER_ID),
+      );
     return HttpRouter.add(
       "GET",
       "/ws",
@@ -4880,21 +4967,25 @@ export const layer = Layer.unwrap(
             Effect.provideService(RpcServer.Protocol, withOutputWindow(protocol, { ackWindow })),
             Effect.provide(
               Layer.merge(
-                RpcAuthorization.layer(session.scopes, (method, payload) => {
-                  // Anonymous product signal: the feature and its enum variant,
-                  // credited to the connecting client's surface only.
-                  const usage = featureUsage(method, payload);
-                  return usage === undefined
-                    ? Effect.void
-                    : analytics
-                        .record("feature.used", {
-                          ...usage,
-                          ...(clientAnalyticsProps.surface === undefined
-                            ? {}
-                            : { surface: clientAnalyticsProps.surface }),
-                        })
-                        .pipe(Effect.ignore);
-                }),
+                RpcAuthorization.layer(
+                  session.scopes,
+                  (method, payload) => {
+                    // Anonymous product signal: the feature and its enum variant,
+                    // credited to the connecting client's surface only.
+                    const usage = featureUsage(method, payload);
+                    return usage === undefined
+                      ? Effect.void
+                      : analytics
+                          .record("feature.used", {
+                            ...usage,
+                            ...(clientAnalyticsProps.surface === undefined
+                              ? {}
+                              : { surface: clientAnalyticsProps.surface }),
+                          })
+                          .pipe(Effect.ignore);
+                  },
+                  { memberId: session.memberId, ownerOf: ownerOfProviderInstance },
+                ),
                 rpcInstrumentationLayer,
               ),
             ),

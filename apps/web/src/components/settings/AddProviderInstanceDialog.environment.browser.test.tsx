@@ -39,7 +39,9 @@ vi.mock(import("../../hooks/useSettings"), async (original) => ({
 }));
 vi.mock(import("../../state/session"), async (original) => {
   const hasScope = (environmentId: EnvironmentId, scope: string) =>
-    environmentId === "remote-device" && scope === "providers:manage" && actions.canManageProviders;
+    environmentId === "remote-device" &&
+    (scope === "providers:manage" || scope === "settings:write") &&
+    actions.canManageProviders;
   return {
     ...(await original()),
     useEnvironmentScope: hasScope as never,

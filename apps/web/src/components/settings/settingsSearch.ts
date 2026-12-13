@@ -38,6 +38,7 @@ export type SettingsPath =
   | "/settings/worktrees"
   | "/settings/connections"
   | "/settings/access"
+  | "/settings/organization"
   | "/settings/secrets"
   | "/settings/maintenance"
   | "/settings/labs"
@@ -121,6 +122,7 @@ export const SETTINGS_SECTION_LABELS: Readonly<Record<SettingsPath, string>> = {
   "/settings/worktrees": msg("Worktrees"),
   "/settings/connections": msg("Environments"),
   "/settings/access": msg("Sharing & access"),
+  "/settings/organization": msg("Organization"),
   "/settings/secrets": msg("Secrets"),
   "/settings/maintenance": msg("Maintenance"),
   "/settings/labs": msg("Labs"),
@@ -175,7 +177,12 @@ const ALL_SETTINGS_NAV_GROUPS: ReadonlyArray<SettingsNavGroup> = [
   },
   {
     heading: msg("Connections"),
-    paths: ["/settings/connections", "/settings/access", "/settings/secrets"],
+    paths: [
+      "/settings/organization",
+      "/settings/connections",
+      "/settings/access",
+      "/settings/secrets",
+    ],
   },
   {
     heading: msg("More"),
@@ -1665,6 +1672,24 @@ const SETTINGS_SEARCH_ITEMS = [
     ],
   },
   {
+    id: "profile",
+    title: msg("Your profile"),
+    to: "/settings/organization",
+    searchTerms: [msg("my name display name role account me rename")],
+  },
+  {
+    id: "organization-general",
+    title: msg("Organization"),
+    to: "/settings/organization",
+    searchTerms: [msg("company team name logo rename brand")],
+  },
+  {
+    id: "members",
+    title: msg("Members"),
+    to: "/settings/organization",
+    searchTerms: [msg("people invite team admin member role remove users")],
+  },
+  {
     id: "connections-environment",
     title: msg("This machine"),
     to: "/settings/access",
@@ -1680,7 +1705,10 @@ const SETTINGS_SEARCH_ITEMS = [
     title: msg("Linked environments"),
     to: "/settings/connections",
     targetId: "linked-environments",
-    searchTerms: [msg("link peer another machine vps agents work there handoff pairing code")],
+    searchTerms: [
+      msg("link peer another machine vps agents work there handoff pairing code"),
+      msg("share what runs here agent graph"),
+    ],
   },
   {
     id: "remote-environments",
@@ -1751,6 +1779,7 @@ const SETTINGS_CATEGORY_SCOPES: Readonly<Record<SettingsPath, SettingsSearchScop
   "/settings/worktrees": "project-defaults",
   "/settings/connections": "connections",
   "/settings/access": "connections",
+  "/settings/organization": null,
   "/settings/secrets": null,
   "/settings/scheduled-tasks": null,
   "/settings/agent-integrations": null,

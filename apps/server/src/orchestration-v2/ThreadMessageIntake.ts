@@ -2,8 +2,14 @@ import { remapComposerContextAttachments } from "@t3tools/shared/composerContext
 import { appendUserInputAttachmentPaths } from "../provider/userInputAttachments.ts";
 import {
   AuthProvidersManageScope,
+  authScopeRequiredResponse,
   type ChatAttachment,
+  EnvironmentAuthorizationError,
+  type MemberId,
   type OrchestrationV2Command,
+  type ProviderInstanceId,
+  providerInstanceOwner,
+  type ThreadId,
 } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -12,6 +18,7 @@ import { extractedTextPath } from "../attachmentPaths.ts";
 import { resolveAttachmentPath } from "../attachmentStore.ts";
 import { rpcAuthorizationError } from "../auth/RpcAuthorization.ts";
 import * as ServerConfig from "../config.ts";
+import * as ServerSettings from "../serverSettings.ts";
 import * as Orchestrator from "./Orchestrator.ts";
 
 import * as AttachmentClaims from "./AttachmentClaims.ts";
@@ -133,15 +140,68 @@ export const withQueuedAttachmentsOnSignOutText = Effect.fn(
   return { ...command, attachments };
 });
 
+/** The instance a command picks to run on, and the thread whose own instance it may keep. */
+const chosenProviderInstance = (
+  command: OrchestrationV2Command,
+): { readonly instanceId: ProviderInstanceId; readonly threadId?: ThreadId } | undefined => {
+  switch (command.type) {
+    case "thread.create":
+      return { instanceId: command.modelSelection.instanceId };
+    case "thread.model-selection.set":
+    case "provider.switch":
+      return { instanceId: command.modelSelection.instanceId, threadId: command.threadId };
+    case "message.dispatch":
+    case "queued-run.edit":
+      return command.modelSelection === undefined
+        ? undefined
+        : { instanceId: command.modelSelection.instanceId, threadId: command.threadId };
+    case "delegated_task.request":
+      return { instanceId: command.modelSelection.instanceId, threadId: command.parentThreadId };
+    default:
+      return undefined;
+  }
+};
+
+/**
+ * Members run new work only on their own accounts. A thread stays on the instance it runs on,
+ * whoever writes in it, so keeping that one is always allowed.
+ */
+const ensureOwnProviderInstance = Effect.fn("ThreadMessageIntake.ensureOwnProviderInstance")(
+  function* (
+    choice: { readonly instanceId: ProviderInstanceId; readonly threadId?: ThreadId | undefined },
+    memberId: MemberId,
+  ) {
+    const settings = yield* (yield* ServerSettings.ServerSettingsService).getSettings.pipe(
+      Effect.orDie,
+    );
+    if (providerInstanceOwner(settings.providerInstances[choice.instanceId]) === memberId) return;
+    if (choice.threadId !== undefined) {
+      const threads = yield* ThreadManagement.ThreadManagementService;
+      const current = yield* threads.getThreadRecords(choice.threadId, []).pipe(
+        Effect.map(({ thread }) => thread.modelSelection.instanceId),
+        Effect.orElseSucceed(() => undefined),
+      );
+      if (current === choice.instanceId) return;
+    }
+    return yield* new EnvironmentAuthorizationError({
+      message:
+        "This model runs on another member's account. Choose one of yours, or connect your account in Settings → Providers.",
+      ...authScopeRequiredResponse(AuthProvidersManageScope),
+    });
+  },
+);
+
 /**
  * `sender.managesProviders` is whether the caller holds `providers:manage`. RPC authorization
  * has already checked every command whose payload shows a provider sign-out; a queued edit
- * that keeps its attachments is the one case decided here.
+ * that keeps its attachments is the one case decided here. `sender.memberId` is who sent it.
  */
 export const dispatchCommand = Effect.fn("ThreadMessageIntake.dispatchCommand")(function* (
   incoming: OrchestrationV2Command,
-  sender: { readonly managesProviders: boolean },
+  sender: { readonly managesProviders: boolean; readonly memberId: MemberId },
 ) {
+  const choice = chosenProviderInstance(incoming);
+  if (choice !== undefined) yield* ensureOwnProviderInstance(choice, sender.memberId);
   const command =
     incoming.type === "message.dispatch"
       ? yield* withGuestAttachments(incoming)
@@ -309,6 +369,15 @@ export const launchThread = Effect.fn("ThreadMessageIntake.launchThread")(functi
   input: ThreadLaunch.ThreadLaunchInput,
 ) {
   const launches = yield* ThreadLaunch.ThreadLaunchService;
+  if (input.senderMemberId !== undefined) {
+    yield* ensureOwnProviderInstance(
+      {
+        instanceId: input.modelSelection.instanceId,
+        threadId: input.reuseExistingThread === true ? input.threadId : undefined,
+      },
+      input.senderMemberId,
+    );
+  }
   yield* AttachmentClaims.validateAttachmentLimits(input.initialMessage?.attachments ?? []);
   if (!input.initialMessage?.attachments.some(AttachmentClaims.attachmentIsPendingUpload)) {
     return yield* launches.launch(input);

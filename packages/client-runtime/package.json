@@ -270,6 +270,10 @@
       "types": "./src/state/auth.ts",
       "default": "./src/state/auth.ts"
     },
+    "./state/members": {
+      "types": "./src/state/members.ts",
+      "default": "./src/state/members.ts"
+    },
     "./state/assets": {
       "types": "./src/state/assets.ts",
       "default": "./src/state/assets.ts"
@@ -453,6 +457,10 @@
     "./state/unstarted-thread-model": {
       "types": "./src/state/unstartedThreadModel.ts",
       "default": "./src/state/unstartedThreadModel.ts"
+    },
+    "./state/factory": {
+      "types": "./src/state/factory.ts",
+      "default": "./src/state/factory.ts"
     },
     "./state/integrations": {
       "types": "./src/state/integrations.ts",

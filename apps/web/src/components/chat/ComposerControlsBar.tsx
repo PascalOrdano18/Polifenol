@@ -13,6 +13,7 @@ import {
 } from "./ComposerFooterControls";
 import {
   type EnvironmentId,
+  type Member,
   type ModelSelection,
   type ProviderDriverKind,
   type ProviderInstanceId,
@@ -88,6 +89,7 @@ export function ComposerControlsBar(props: {
   onModelPickerOpenChange: (open: boolean) => void;
   modelPickerIconClassName: string | undefined;
   getModelDisabledReason: ChatComposerProps["getModelDisabledReason"];
+  accountOwner: Member | undefined;
 }) {
   const {
     environmentId,
@@ -133,6 +135,7 @@ export function ComposerControlsBar(props: {
     onModelPickerOpenChange,
     modelPickerIconClassName,
     getModelDisabledReason,
+    accountOwner,
   } = props;
   const accessMatchesDefault = compatibleRuntimeMode === defaultRuntimeMode;
   const {
@@ -247,6 +250,7 @@ export function ComposerControlsBar(props: {
         : {})}
       onOpenChange={onModelPickerOpenChange}
       getModelDisabledReason={getModelDisabledReason}
+      accountOwner={accountOwner}
       onOpenProviderSetup={onOpenProviderSetup}
       {...(onAddProvider ? { onAddProvider } : {})}
     />

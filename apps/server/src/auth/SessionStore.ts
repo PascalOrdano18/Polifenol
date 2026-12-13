@@ -7,7 +7,10 @@ import {
   type AuthClientSession,
   type AuthEnvironmentScope,
   AuthWebSocketTicketUse,
+  type MemberId,
+  OWNER_MEMBER_ID,
   RuntimeMode,
+  scopesForMemberRole,
   type ServerAuthSessionMethod,
 } from "@t3tools/contracts";
 import * as Context from "effect/Context";
@@ -25,6 +28,7 @@ import * as Option from "effect/Option";
 import * as ServerConfig from "../config.ts";
 import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
 import * as AuthSessions from "../persistence/AuthSessions.ts";
+import * as Members from "../persistence/Members.ts";
 import type {
   ServerAuthInternalError,
   ServerAuthInvalidCredentialError,
@@ -51,6 +55,7 @@ export interface IssuedSession {
   readonly expiresAt: DateTime.DateTime;
   readonly scopes: ReadonlyArray<AuthEnvironmentScope>;
   readonly proofKeyThumbprint?: string;
+  readonly memberId: MemberId;
 }
 
 export interface VerifiedSession {
@@ -60,6 +65,8 @@ export interface VerifiedSession {
   readonly client: AuthClientMetadata;
   readonly expiresAt?: DateTime.DateTime;
   readonly subject: string;
+  /** The person this session acts for; `subject` is only the kind of session. */
+  readonly memberId: MemberId;
   readonly scopes: ReadonlyArray<AuthEnvironmentScope>;
   readonly proofKeyThumbprint?: string;
   readonly runtimeModeCeiling?: RuntimeMode;
@@ -284,6 +291,17 @@ export class SessionClaimsEncodingError extends Schema.TaggedError<SessionClaims
   }
 }
 
+export class SessionMemberUnavailableError extends Schema.TaggedError<SessionMemberUnavailableError>()(
+  "SessionMemberUnavailableError",
+  {
+    memberId: Schema.String,
+  },
+) {
+  override get message(): string {
+    return `Member '${this.memberId}' does not exist or was removed.`;
+  }
+}
+
 export class SessionCredentialIssueError extends Schema.TaggedError<SessionCredentialIssueError>()(
   "SessionCredentialIssueError",
   {
@@ -379,6 +397,18 @@ export class ProofKeySessionsError extends Schema.TaggedError<ProofKeySessionsEr
   }
 }
 
+export class MemberSessionsRevocationError extends Schema.TaggedError<MemberSessionsRevocationError>()(
+  "MemberSessionsRevocationError",
+  {
+    memberId: Schema.String,
+    ...sessionCredentialInternalErrorContext,
+  },
+) {
+  override get message(): string {
+    return `Failed to revoke the sessions of member '${this.memberId}'.`;
+  }
+}
+
 export const SessionCredentialInternalError = Schema.Union([
   SessionClaimsEncodingError,
   SessionCredentialIssueError,
@@ -389,6 +419,7 @@ export const SessionCredentialInternalError = Schema.Union([
   SessionRevocationError,
   OtherSessionsRevocationError,
   ProofKeySessionsError,
+  MemberSessionsRevocationError,
 ]);
 export type SessionCredentialInternalError = typeof SessionCredentialInternalError.Type;
 
@@ -416,6 +447,8 @@ export class SessionStore extends Context.Service<
       readonly replaceSessionId?: AuthSessionId;
       /** Keeps the session alive this long past each renewal; `ttl` then bounds only the token. */
       readonly renewalWindow?: Duration.Duration;
+      /** The person the session acts for; the owner when absent. */
+      readonly memberId?: MemberId;
     }) => Effect.Effect<IssuedSession, SessionCredentialInternalError>;
     /** Trades a renewable token, even an expired one, for a fresh token on the same session. */
     readonly renew: (
@@ -483,10 +516,29 @@ export class SessionStore extends Context.Service<
     readonly revokeByProofKey: (
       proofKeyThumbprint: string,
     ) => Effect.Effect<number, SessionCredentialInternalError>;
+    /**
+     * Publishes this member's live sessions again after their role changed: listings show the new
+     * scopes, and their open sockets close so each reconnects with them.
+     */
+    readonly memberRoleChanged: (
+      memberId: MemberId,
+    ) => Effect.Effect<void, SessionCredentialInternalError>;
+    /** Revokes every session that acts for this member. */
+    readonly revokeByMember: (
+      memberId: MemberId,
+    ) => Effect.Effect<number, SessionCredentialInternalError>;
     readonly markConnected: (sessionId: AuthSessionId) => Effect.Effect<void, never>;
     readonly markDisconnected: (sessionId: AuthSessionId) => Effect.Effect<void, never>;
   }
 >()("t3/auth/SessionStore") {}
+
+/** A removed member's sessions end with the removal, even before they are revoked. */
+const sessionRevokedAt = (row: AuthSessions.AuthSessionRecord) =>
+  row.revokedAt ?? row.member.removedAt;
+
+/** A member's session holds only a member's scopes, so a role change applies at its next use. */
+const memberScopes = (row: AuthSessions.AuthSessionRecord) =>
+  scopesForMemberRole(row.member.role ?? "member", row.scopes);
 
 const SIGNING_SECRET_NAME = "server-signing-key";
 const DEFAULT_SESSION_TTL = Duration.days(30);
@@ -561,6 +613,7 @@ const make = Effect.gen(function* () {
   const serverEnvironment = yield* ServerEnvironment.ServerEnvironmentIdentity;
   const secretStore = yield* ServerSecretStore.ServerSecretStore;
   const authSessions = yield* AuthSessions.AuthSessionRepository;
+  const members = yield* Members.MemberRepository;
   const signer = yield* PayloadSigner.fromSecret(
     yield* secretStore.getOrCreateRandom(SIGNING_SECRET_NAME, 32),
   );
@@ -621,7 +674,7 @@ const make = Effect.gen(function* () {
     sessionId: AuthSessionId,
   ) {
     const row = yield* authSessions.getById({ sessionId });
-    if (Option.isNone(row) || row.value.revokedAt !== null) {
+    if (Option.isNone(row) || sessionRevokedAt(row.value) !== null) {
       return Option.none<AuthClientSession>();
     }
 
@@ -635,7 +688,8 @@ const make = Effect.gen(function* () {
       toAuthClientSession({
         sessionId: row.value.sessionId,
         subject: row.value.subject,
-        scopes: row.value.scopes,
+        memberId: row.value.member.id,
+        scopes: memberScopes(row.value),
         method: row.value.method,
         client: toClientMetadata(row.value.client),
         issuedAt: row.value.issuedAt,
@@ -753,6 +807,21 @@ const make = Effect.gen(function* () {
         exp: expiresAt.epochMilliseconds,
       };
 
+      const memberId = input?.memberId ?? OWNER_MEMBER_ID;
+      const member = yield* members.getById({ id: memberId }).pipe(
+        Effect.mapError((cause) => new SessionCredentialIssueError({ sessionId, cause })),
+        Effect.flatMap((record) =>
+          Option.isSome(record) && record.value.removedAt === null
+            ? Effect.succeed(record.value)
+            : Effect.fail(
+                new SessionCredentialIssueError({
+                  sessionId,
+                  cause: new SessionMemberUnavailableError({ memberId }),
+                }),
+              ),
+        ),
+      );
+      const scopes = scopesForMemberRole(member.role, claims.scopes);
       const token = yield* signClaims(claims);
       const client = input?.client ?? createDefaultClientMetadata();
       const sessionRecord = {
@@ -771,6 +840,7 @@ const make = Effect.gen(function* () {
         issuedAt,
         expiresAt: sessionExpiresAt,
         ...(claims.jkt ? { proofKeyThumbprint: claims.jkt } : {}),
+        memberId,
       } satisfies AuthSessions.CreateAuthSessionInput;
       const replacedSessionIds = yield* (
         input?.replaceSessionId !== undefined || input?.replaceActiveForSubjectAndMethod
@@ -801,7 +871,8 @@ const make = Effect.gen(function* () {
         toAuthClientSession({
           sessionId,
           subject: claims.sub,
-          scopes: claims.scopes,
+          memberId,
+          scopes,
           method: claims.method,
           client,
           issuedAt,
@@ -817,8 +888,9 @@ const make = Effect.gen(function* () {
         method: claims.method,
         client,
         expiresAt: expiresAt,
-        scopes: claims.scopes,
+        scopes,
         ...(claims.jkt ? { proofKeyThumbprint: claims.jkt } : {}),
+        memberId,
       } satisfies IssuedSession;
     },
   );
@@ -837,10 +909,11 @@ const make = Effect.gen(function* () {
         if (Option.isNone(row)) {
           return yield* new UnknownSessionTokenError({ sessionId: devAuth.sessionId });
         }
-        if (row.value.revokedAt !== null) {
+        const revokedAt = sessionRevokedAt(row.value);
+        if (revokedAt !== null) {
           return yield* new SessionTokenRevokedError({
             sessionId: devAuth.sessionId,
-            revokedAt: row.value.revokedAt,
+            revokedAt,
           });
         }
         const observedAt = yield* DateTime.now;
@@ -858,7 +931,8 @@ const make = Effect.gen(function* () {
           client: toClientMetadata(row.value.client),
           expiresAt: row.value.expiresAt,
           subject: row.value.subject,
-          scopes: row.value.scopes,
+          scopes: memberScopes(row.value),
+          memberId: row.value.member.id,
         } satisfies VerifiedSession;
       }
       const [encodedPayload, signature, extra] = token.split(".");
@@ -896,10 +970,11 @@ const make = Effect.gen(function* () {
       if (Option.isNone(row)) {
         return yield* new UnknownSessionTokenError({ sessionId: claims.sid });
       }
-      if (row.value.revokedAt !== null) {
+      const revokedAt = sessionRevokedAt(row.value);
+      if (revokedAt !== null) {
         return yield* new SessionTokenRevokedError({
           sessionId: claims.sid,
-          revokedAt: row.value.revokedAt,
+          revokedAt,
         });
       }
       if (!rowHoldsDeadline && claims.exp <= observedAt.epochMilliseconds) {
@@ -924,7 +999,8 @@ const make = Effect.gen(function* () {
         client: toClientMetadata(row.value.client),
         expiresAt: rowHoldsDeadline ? row.value.expiresAt : expiresAt.value,
         subject: claims.sub,
-        scopes: row.value.scopes,
+        scopes: memberScopes(row.value),
+        memberId: row.value.member.id,
         ...(claims.jkt ? { proofKeyThumbprint: claims.jkt } : {}),
         ...(claims.rtc ? { runtimeModeCeiling: claims.rtc } : {}),
         ...(claims.plk === 1 ? { peerLink: true as const } : {}),
@@ -988,10 +1064,11 @@ const make = Effect.gen(function* () {
       if (Option.isNone(row)) {
         return yield* new UnknownSessionTokenError({ sessionId: claims.sid });
       }
-      if (row.value.revokedAt !== null) {
+      const revokedAt = sessionRevokedAt(row.value);
+      if (revokedAt !== null) {
         return yield* new SessionTokenRevokedError({
           sessionId: claims.sid,
-          revokedAt: row.value.revokedAt,
+          revokedAt,
         });
       }
       const now = yield* DateTime.now;
@@ -1036,7 +1113,8 @@ const make = Effect.gen(function* () {
         method: claims.method,
         client: toClientMetadata(row.value.client),
         expiresAt,
-        scopes: row.value.scopes,
+        scopes: memberScopes(row.value),
+        memberId: row.value.member.id,
         proofKeyThumbprint: input.proofKeyThumbprint,
       } satisfies IssuedSession;
     },
@@ -1125,10 +1203,11 @@ const make = Effect.gen(function* () {
     if (Option.isNone(row)) {
       return yield* new UnknownWebSocketSessionError({ sessionId: claims.sid });
     }
-    if (row.value.revokedAt !== null) {
+    const revokedAt = sessionRevokedAt(row.value);
+    if (revokedAt !== null) {
       return yield* new WebSocketSessionRevokedError({
         sessionId: claims.sid,
-        revokedAt: row.value.revokedAt,
+        revokedAt,
       });
     }
     if (row.value.expiresAt.epochMilliseconds <= observedAt.epochMilliseconds) {
@@ -1146,7 +1225,8 @@ const make = Effect.gen(function* () {
       client: toClientMetadata(row.value.client),
       expiresAt: row.value.expiresAt,
       subject: row.value.subject,
-      scopes: row.value.scopes,
+      scopes: memberScopes(row.value),
+      memberId: row.value.member.id,
       ...(claims.aud ? { audience: claims.aud } : {}),
       ...(claims.jkt ? { proofKeyThumbprint: claims.jkt } : {}),
     } satisfies VerifiedWebSocketTicket;
@@ -1165,7 +1245,8 @@ const make = Effect.gen(function* () {
         toAuthClientSession({
           sessionId: row.sessionId,
           subject: row.subject,
-          scopes: row.scopes,
+          memberId: row.member.id,
+          scopes: memberScopes(row),
           method: row.method,
           client: toClientMetadata(row.client),
           issuedAt: row.issuedAt,
@@ -1211,6 +1292,33 @@ const make = Effect.gen(function* () {
     const revokedSessionIds = yield* authSessions
       .revokeByProofKey({ proofKeyThumbprint, revokedAt })
       .pipe(Effect.mapError((cause) => new ProofKeySessionsError({ operation: "revoke", cause })));
+    yield* Ref.update(connectedSessionsRef, (current) => {
+      const next = new Map(current);
+      for (const revokedSessionId of revokedSessionIds) next.delete(revokedSessionId);
+      return next;
+    });
+    yield* Effect.forEach(revokedSessionIds, emitRemoved, { discard: true });
+    return revokedSessionIds.length;
+  });
+
+  const memberRoleChanged: SessionStore["Service"]["memberRoleChanged"] = Effect.fn(
+    "SessionStore.memberRoleChanged",
+  )(function* (memberId) {
+    const sessions = yield* listActive();
+    yield* Effect.forEach(
+      sessions.filter((session) => session.memberId === memberId),
+      emitUpsert,
+      { discard: true },
+    );
+  });
+
+  const revokeByMember: SessionStore["Service"]["revokeByMember"] = Effect.fn(
+    "SessionStore.revokeByMember",
+  )(function* (memberId) {
+    const revokedAt = yield* DateTime.now;
+    const revokedSessionIds = yield* authSessions
+      .revokeByMember({ memberId, revokedAt })
+      .pipe(Effect.mapError((cause) => new MemberSessionsRevocationError({ memberId, cause })));
     yield* Ref.update(connectedSessionsRef, (current) => {
       const next = new Map(current);
       for (const revokedSessionId of revokedSessionIds) next.delete(revokedSessionId);
@@ -1284,27 +1392,39 @@ const make = Effect.gen(function* () {
                 ),
               ),
           );
-        // Revoking any session the socket has used closes it. Events only wake this loop
-        // and the rows decide: revocations are written before they are published, and
+        // Revoking any session the socket has used closes it, and so does a change of its
+        // member's role, since the socket keeps the scopes it opened with. Events only wake this
+        // loop and the rows decide: revocations are written before they are published, and
         // clientRemoved also reports an expired session losing its last socket.
         const chain = [sessionId];
-        const nextRemoval = Effect.gen(function* () {
+        const nextChange = Effect.gen(function* () {
           while (true) {
             const change = yield* PubSub.take(subscription);
-            if (change.type === "clientRemoved" && chain.includes(change.sessionId)) return;
+            const changedId =
+              change.type === "clientRemoved" ? change.sessionId : change.clientSession.sessionId;
+            if (chain.includes(changedId)) return;
           }
         });
         let current = original.value;
         while (true) {
           const rows = yield* Effect.forEach(chain, readRow);
-          if (rows.some((row) => Option.isNone(row) || row.value.revokedAt !== null)) return;
+          if (
+            rows.some(
+              (row) =>
+                Option.isNone(row) ||
+                sessionRevokedAt(row.value) !== null ||
+                row.value.member.role !== original.value.member.role,
+            )
+          ) {
+            return;
+          }
           // Renewal moves a session's expiry in place, so the snapshot can be stale.
           const currentRow = rows.at(-1);
           if (currentRow !== undefined && Option.isSome(currentRow)) current = currentRow.value;
           const now = yield* DateTime.now;
           const remaining = current.expiresAt.epochMilliseconds - now.epochMilliseconds;
           if (remaining > 0) {
-            yield* Effect.raceFirst(nextRemoval, Effect.sleep(Duration.millis(remaining)));
+            yield* Effect.raceFirst(nextChange, Effect.sleep(Duration.millis(remaining)));
             continue;
           }
           // A renewal can land between the read above and the clock sample.
@@ -1353,9 +1473,14 @@ const make = Effect.gen(function* () {
     revokeAllExcept,
     proofKeyThumbprintOf,
     revokeByProofKey,
+    memberRoleChanged,
+    revokeByMember,
     markConnected,
     markDisconnected,
   });
 });
 
-export const layer = Layer.effect(SessionStore, make).pipe(Layer.provideMerge(AuthSessions.layer));
+export const layer = Layer.effect(SessionStore, make).pipe(
+  Layer.provideMerge(AuthSessions.layer),
+  Layer.provideMerge(Members.layer),
+);

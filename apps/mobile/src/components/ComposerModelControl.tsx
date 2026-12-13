@@ -1,4 +1,4 @@
-import type { ModelSelection, ProviderDriverKind } from "@t3tools/contracts";
+import type { Member, ModelSelection, ProviderDriverKind } from "@t3tools/contracts";
 import { useGT, useMessages } from "gt-react-native";
 import {
   buildTraitsTriggerDisplay,
@@ -20,6 +20,8 @@ export function ComposerModelControl(props: {
   readonly disabled?: boolean;
   readonly size?: "regular" | "large";
   readonly iconOnly?: boolean;
+  /** The member whose account the selection runs on, when it is not the viewer's. */
+  readonly accountOwner?: Member | undefined;
   readonly onPress: () => void;
 }) {
   const gt = useGT();
@@ -52,6 +54,10 @@ export function ComposerModelControl(props: {
       })
     : null;
   const shortLabel = props.modelOption?.shortName ?? label;
+  const accountLabel = props.accountOwner
+    ? gt`Runs on ${{ name: props.accountOwner.displayName }}'s account`
+    : null;
+  const detail = [summary, props.accountOwner?.displayName].filter(Boolean).join(" · ");
   return (
     <ComposerInlineControl
       accessibilityLabel={[
@@ -59,6 +65,7 @@ export function ComposerModelControl(props: {
         label,
         badge?.showBadge ? badge.displayName : null,
         summary,
+        accountLabel,
       ]
         .filter(Boolean)
         .join(", ")}
@@ -99,9 +106,9 @@ export function ComposerModelControl(props: {
             numberOfLines={1}
           >
             {shortLabel}
-            {summary ? ` · ${summary}` : ""}
+            {detail ? ` · ${detail}` : ""}
           </Text>
-        ) : summary ? (
+        ) : detail ? (
           <Text
             className={
               props.size === "large"
@@ -110,7 +117,7 @@ export function ComposerModelControl(props: {
             }
             numberOfLines={1}
           >
-            {summary}
+            {detail}
           </Text>
         ) : undefined
       }

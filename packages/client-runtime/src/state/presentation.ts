@@ -402,6 +402,14 @@ export function createEnvironmentSummaryAtoms(input: {
         (get(input.presentationAtom(environmentId))?.serverConfig ?? null) !== null,
     ),
   );
+  /** Whether a connected environment keeps the files behind the agent graph. */
+  const factorySupportedAtom = Atom.make((get) =>
+    get(environmentIdsAtom).some(
+      (environmentId) =>
+        get(input.presentationAtom(environmentId))?.serverConfig?.environment.capabilities
+          .factory === true,
+    ),
+  );
   const issuesSupportedAtom = Atom.make((get) =>
     get(environmentIdsAtom).some(
       (environmentId) =>
@@ -416,6 +424,7 @@ export function createEnvironmentSummaryAtoms(input: {
     environmentsAtom,
     machineByIdAtom,
     pullRequestsSupportedAtom,
+    factorySupportedAtom,
     issuesSupportedAtom,
   };
 }

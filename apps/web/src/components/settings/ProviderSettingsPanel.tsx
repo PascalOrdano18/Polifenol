@@ -6,6 +6,8 @@ import {
   AuthOrchestrationReadScope,
 } from "@t3tools/contracts";
 import { useEnvironmentScope, readEnvironmentScope } from "../../state/session";
+import { useEnvironmentMembers } from "../../state/members";
+import { otherProviderInstanceOwner } from "@t3tools/client-runtime/state/members";
 import { RegistryContext, useAtomValue } from "@effect/atom-react";
 import { connectionErrorText, connectionStatusTitle } from "@t3tools/client-runtime/connection";
 import {
@@ -27,6 +29,7 @@ import {
   type ProjectId,
   type ProviderInstanceConfig,
   type ProviderInstanceId,
+  canManageProviderInstance,
   type ServerProvider,
   resolveEnvironmentMachineKind,
   resolveProjectProviderInstanceEnabled,
@@ -581,9 +584,14 @@ export function EnvironmentProviderSettings({
   const registry = useContext(RegistryContext);
   const settings = useEnvironmentSettings(environmentId);
   const managedPolicy = useManagedPolicy(environmentId);
+  // Admins manage every instance and the server's own provider tools; members their own instances.
+  const canManageProviders = useEnvironmentScope(environmentId, AuthProvidersManageScope);
+  const members = useEnvironmentMembers(environmentId);
   // A policy that allows no provider leaves nothing to add.
   const canAddProvider =
-    !readOnly && managedPolicy?.limits?.providers?.allowedDrivers?.length !== 0;
+    !readOnly &&
+    (canManageProviders || members !== null) &&
+    managedPolicy?.limits?.providers?.allowedDrivers?.length !== 0;
   const canWriteSettings = useEnvironmentScope(environmentId, AuthSettingsWriteScope);
   const canRefreshProviders = useEnvironmentScope(environmentId, AuthOrchestrationReadScope);
   const updateSettings = useUpdateEnvironmentSettings(environmentId);
@@ -917,6 +925,8 @@ export function EnvironmentProviderSettings({
 
       if (instance.driver !== ProviderDriverKind.make("acpRegistry")) return;
       if (providerConfigString(instance.config, "source") === "local") return;
+      // Managed binaries are the server's; an admin cleans them up.
+      if (!readEnvironmentScope(environmentId, AuthProvidersManageScope)) return;
       const agentId = providerConfigString(instance.config, "agentId");
       if (agentId === null) return;
 
@@ -998,6 +1008,15 @@ export function EnvironmentProviderSettings({
   const renderProviderInstance = (row: InstanceRow, mode: "list" | "editor") => {
     const showProjectOverride =
       representativeProjectId !== undefined && supportsProjectProviderOverrides;
+    const owner = otherProviderInstanceOwner(members?.members, members?.me, row.explicitInstance);
+    // A server from before members leaves every instance to admins.
+    const canManageInstance =
+      members === null
+        ? canManageProviders
+        : canManageProviderInstance(
+            { memberId: members.me, managesProviders: canManageProviders },
+            row.explicitInstance,
+          );
     return (
       <ProviderInstanceRow
         key={row.instanceId}
@@ -1010,7 +1029,9 @@ export function EnvironmentProviderSettings({
         isDirty={row.isDirty === true}
         mode={mode}
         selected={mode === "list" && selectedRow?.instanceId === row.instanceId}
-        readOnly={readOnly}
+        readOnly={readOnly || !canManageInstance}
+        canManageProviders={canManageProviders}
+        ownerName={owner?.displayName}
         canWriteSettings={canWriteSettings}
         liveProvider={serverProviders.find((candidate) => candidate.instanceId === row.instanceId)}
         isUpdateDispatching={updatingProviderInstanceIds.has(row.instanceId)}
@@ -1163,7 +1184,7 @@ export function EnvironmentProviderSettings({
         environmentId={environmentId}
         environmentLabel={environmentLabel}
         sources={settings.usageLimitSources}
-        readOnly={readOnly}
+        readOnly={readOnly || !canManageProviders}
       />
 
       {/* The server drops text generators under a provider allow-list. */}
@@ -1173,7 +1194,7 @@ export function EnvironmentProviderSettings({
           environmentId={environmentId}
           environmentLabel={environmentLabel}
           providers={serverProviders}
-          readOnly={readOnly}
+          readOnly={readOnly || !canManageProviders}
         />
       ) : null}
 
@@ -1310,6 +1331,8 @@ function ProviderInstanceRow({
   mode,
   selected,
   readOnly,
+  canManageProviders,
+  ownerName,
   canWriteSettings,
   liveProvider,
   isUpdateDispatching,
@@ -1330,6 +1353,8 @@ function ProviderInstanceRow({
   readonly mode: "list" | "editor";
   readonly selected: boolean;
   readonly readOnly: boolean;
+  readonly canManageProviders: boolean;
+  readonly ownerName: string | undefined;
   readonly canWriteSettings: boolean;
   readonly liveProvider: ServerProvider | undefined;
   readonly isUpdateDispatching: boolean;
@@ -1377,6 +1402,7 @@ function ProviderInstanceRow({
   const recommendedVersion = liveProvider?.compatibilityAdvisory?.recommendedVersion;
   const canInstallRecommended =
     !readOnly &&
+    canManageProviders &&
     liveProvider !== undefined &&
     Boolean(liveProvider.compatibilityAdvisory?.message) &&
     Boolean(recommendedVersion) &&
@@ -1399,6 +1425,7 @@ function ProviderInstanceRow({
       selected={selected}
       onSelect={mode === "list" ? () => actions.selectInstance(instanceId) : undefined}
       readOnly={readOnly}
+      ownerName={ownerName}
       runtime={
         mode === "editor" && codexSetupMode === "managed" ? (
           <CodexManagedRuntimeFields
@@ -1446,7 +1473,10 @@ function ProviderInstanceRow({
               })
             }
           />
-        ) : mode === "editor" && !readOnly && liveProvider?.setup?.canInstall ? (
+        ) : mode === "editor" &&
+          !readOnly &&
+          canManageProviders &&
+          liveProvider?.setup?.canInstall ? (
           // The server offers install only for the default command, so no binary path is custom here.
           <ProviderSetupSection
             environmentId={environmentId}
@@ -1488,7 +1518,7 @@ function ProviderInstanceRow({
           : undefined
       }
       headerAction={
-        mode === "editor" && isDefault && isDirty ? (
+        mode === "editor" && isDefault && isDirty && !readOnly ? (
           <SettingResetButton
             ariaLabel={gt`Reset ${{ provider: resetLabel }} provider settings to default`}
             onClick={() => actions.resetDefaultInstance(driver)}
@@ -1533,7 +1563,7 @@ function ProviderInstanceRow({
           : undefined
       }
       onRunUpdate={
-        !readOnly && updateCandidate
+        !readOnly && canManageProviders && updateCandidate
           ? () => {
               if (!isInstanceUpdateRunning) void actions.runProviderUpdate(updateCandidate);
             }

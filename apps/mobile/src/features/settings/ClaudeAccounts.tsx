@@ -21,7 +21,9 @@ import { AppText as Text } from "../../components/ui/AppText";
 import { ControlPill } from "../../components/ui/ControlPill";
 import { ListActionRow } from "../../components/ui/ListActionRow";
 import { Menu } from "../../components/ui/Menu";
+import { useEnvironmentMembers } from "../../state/members";
 import { serverEnvironment } from "../../state/server";
+import { otherProviderInstanceOwner } from "@t3tools/client-runtime/state/members";
 import { useAtomCommand } from "../../state/use-atom-command";
 import {
   claudeConfigDir,
@@ -79,6 +81,8 @@ export function ClaudeAccount({
   const { run, pending, error } = useProviderInstanceMutation(environment);
   const instance = environment.serverConfig.settings.providerInstances[provider.instanceId];
   const configDir = claudeConfigDir(instance);
+  const members = useEnvironmentMembers(environment.environmentId);
+  const owner = otherProviderInstanceOwner(members?.members, members?.me, instance);
   const name = provider.displayName ?? "Claude";
   const status = !provider.enabled
     ? gt`Turned off`
@@ -133,7 +137,12 @@ export function ClaudeAccount({
             {name}
           </Text>
           <Text textRole="footnote" className="text-foreground-muted" numberOfLines={2}>
-            {[name === "Claude" ? null : "Claude", status, configDir || gt`Default config folder`]
+            {[
+              name === "Claude" ? null : "Claude",
+              owner ? gt`${{ name: owner.displayName }}'s account` : null,
+              status,
+              configDir || gt`Default config folder`,
+            ]
               .filter(Boolean)
               .join(" · ")}
           </Text>

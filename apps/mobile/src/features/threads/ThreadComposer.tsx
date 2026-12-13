@@ -89,9 +89,12 @@ import {
 import { composerAttachmentUploadKey } from "../../lib/composerAttachmentUploadQueue";
 import {
   buildModelOptions,
+  choosableModelOptions,
   isModelSelectionUnavailable,
   serverConfigForCwd,
 } from "../../lib/modelOptions";
+import { otherProviderInstanceOwner } from "@t3tools/client-runtime/state/members";
+import { useEnvironmentMembers } from "../../state/members";
 import { useComposerTextRole } from "../settings/appearance/useScaledTextRole";
 import type { RemoteClientConnectionState } from "../../lib/connection";
 import { Menu } from "../../components/ui/Menu";
@@ -424,11 +427,21 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
 
   const mentionableEnvironments = useMentionableEnvironments();
   // Mentions name any model for the agent, so they aren't limited to models this thread can switch to.
-  const mentionModelOptions = buildModelOptions(
+  const members = useEnvironmentMembers(props.environmentId);
+  // A thread on the server keeps its instance whoever writes; new picks stay on one's own account.
+  const threadInstanceId = props.isDraft
+    ? undefined
+    : props.selectedThread.modelSelection.instanceId;
+  const mentionModelOptions = choosableModelOptions(
+    buildModelOptions(
+      props.serverConfig,
+      currentModelSelection,
+      undefined,
+      props.selectedThread.projectId,
+    ),
     props.serverConfig,
-    currentModelSelection,
-    undefined,
-    props.selectedThread.projectId,
+    members?.me,
+    threadInstanceId,
   );
   const composerMenu = useComposerCommandMenu({
     projects,
@@ -677,11 +690,21 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
   const lockedProviderInstanceId = props.canSwitchProvider
     ? undefined
     : currentModelSelection.instanceId;
-  const modelOptions = buildModelOptions(
-    serverConfigForCwd(props.serverConfig, props.projectCwd),
-    currentModelSelection,
-    lockedProviderInstanceId,
-    props.selectedThread.projectId,
+  const modelOptions = choosableModelOptions(
+    buildModelOptions(
+      serverConfigForCwd(props.serverConfig, props.projectCwd),
+      currentModelSelection,
+      lockedProviderInstanceId,
+      props.selectedThread.projectId,
+    ),
+    props.serverConfig,
+    members?.me,
+    threadInstanceId,
+  );
+  const accountOwner = otherProviderInstanceOwner(
+    members?.members,
+    members?.me,
+    props.serverConfig?.settings?.providerInstances[currentModelSelection.instanceId],
   );
   const currentModelOption =
     modelOptions.find(
@@ -772,6 +795,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
         prompt={draftMessage}
         surfaceColor={composerPanel}
         iconOnly={!compactEditor.isExpanded}
+        accountOwner={accountOwner}
         onPress={openSettings}
       />
     </View>

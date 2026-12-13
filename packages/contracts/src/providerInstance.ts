@@ -1,7 +1,8 @@
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import * as SchemaTransformation from "effect/SchemaTransformation";
-import { TrimmedNonEmptyString } from "./baseSchemas.ts";
+import { MemberId, TrimmedNonEmptyString } from "./baseSchemas.ts";
+import { OWNER_MEMBER_ID } from "./members.ts";
 import { SecretReference } from "./secretReference.ts";
 
 const PROVIDER_SLUG_MAX_CHARS = 64;
@@ -84,8 +85,23 @@ export const ProviderInstanceConfig = Schema.Struct({
   enabled: Schema.optionalKey(Schema.Boolean),
   usageAccess: Schema.optionalKey(ProviderUsageAccess),
   config: Schema.optionalKey(Schema.Unknown),
+  /** Whose account the instance signs in with. Only the server sets it, from the saving session. */
+  ownerMemberId: Schema.optional(MemberId),
 });
 export type ProviderInstanceConfig = typeof ProviderInstanceConfig.Type;
+
+/**
+ * Instances without an owner, the built-in defaults on the machine's own sign-in among them,
+ * were set up before members and belong to the owner.
+ */
+export const providerInstanceOwner = (instance: ProviderInstanceConfig | undefined): MemberId =>
+  instance?.ownerMemberId ?? OWNER_MEMBER_ID;
+
+/** Admins manage every instance; anyone else only the ones on their own account. */
+export const canManageProviderInstance = (
+  actor: { readonly memberId: MemberId; readonly managesProviders: boolean },
+  instance: ProviderInstanceConfig | undefined,
+): boolean => actor.managesProviders || providerInstanceOwner(instance) === actor.memberId;
 
 /** The user's answer recorded on an instance; a default instance with no entry gets one. */
 export const withProviderUsageAccess = (

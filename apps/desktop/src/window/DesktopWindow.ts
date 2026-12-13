@@ -482,9 +482,7 @@ export const make = Effect.gen(function* () {
     if (yield* Ref.get(desktopState.quitting)) return Option.none();
     yield* previewManager.getBrowserSession();
     const desktopUrl = getDesktopUrl(environment.isDevelopment);
-    const applicationUrl = environment.polifenol
-      ? new URL("polifenol/index.html", desktopUrl).href
-      : desktopUrl;
+    const applicationUrl = environment.polifenol ? new URL("#/graph", desktopUrl).href : desktopUrl;
     const iconPaths = yield* assets.iconPaths;
     const iconOption = getIconOption(iconPaths, environment.platform);
     shouldUseDarkColors = yield* electronTheme.shouldUseDarkColors;

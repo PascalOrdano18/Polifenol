@@ -5,6 +5,7 @@ import {
   AuthSessionId,
   LOCAL_DEVICE_HOST_ID,
   type AuthEnvironmentScope,
+  OWNER_MEMBER_ID,
 } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -65,6 +66,7 @@ const fixture = (
               : Effect.succeed({
                   sessionId: AuthSessionId.make("test"),
                   subject: "test",
+                  memberId: OWNER_MEMBER_ID,
                   method: "bearer-access-token",
                   scopes,
                 }),
