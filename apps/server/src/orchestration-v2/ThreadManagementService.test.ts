@@ -4,6 +4,7 @@ import {
   CommandId,
   EnvironmentId,
   EventId,
+  MemberId,
   MessageId,
   type OrchestrationV2Command,
   ProjectId,
@@ -108,6 +109,7 @@ it("stamps authoritative provenance on commands that create threads or messages"
     branch: null,
     worktreePath: null,
     linkOrigin: { sessionId: "forged", label: "Somewhere else" },
+    senderMemberId: MemberId.make("forged-member"),
     delegatedFrom: {
       environmentId: EnvironmentId.make("environment:elsewhere"),
       threadId: ThreadId.make("thread:elsewhere"),
@@ -135,6 +137,30 @@ it("stamps authoritative provenance on commands that create threads or messages"
   expect(stamped).not.toHaveProperty("delegatedFrom");
   expect(stamped).not.toHaveProperty("initialMessage");
   expect(stamped).not.toHaveProperty("workflowRun");
+  expect(stamped).not.toHaveProperty("senderMemberId");
+
+  const member = MemberId.make("member:session");
+  const message: OrchestrationV2Command = {
+    type: "message.dispatch",
+    createdBy: "user",
+    creationSource: "web",
+    senderMemberId: MemberId.make("forged-member"),
+    commandId: CommandId.make("command:thread-management:message"),
+    threadId: ThreadId.make("thread:thread-management:create"),
+    messageId: MessageId.make("message:thread-management:message"),
+    text: "Hello",
+    attachments: [],
+    dispatchMode: { type: "queue_after_active" },
+  };
+  for (const forged of [command, message]) {
+    expect(
+      ThreadManagementService.withCreationProvenance(forged, {
+        createdBy: "user",
+        creationSource: "web",
+        senderMemberId: member,
+      }),
+    ).toMatchObject({ senderMemberId: member });
+  }
 });
 
 it.effect(

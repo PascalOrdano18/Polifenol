@@ -2743,6 +2743,7 @@ export const layerWsRpc = (
                           creationSource:
                             ("creationSource" in command ? command.creationSource : undefined) ??
                             "web",
+                          senderMemberId: currentSession.memberId,
                         }),
                         {
                           managesProviders:
@@ -3066,6 +3067,7 @@ export const layerWsRpc = (
                           }),
                       createdBy: "user",
                       creationSource: input.creationSource ?? "web",
+                      senderMemberId: currentSession.memberId,
                     });
                   }).pipe(Effect.provide(intakeContext)),
                 )
