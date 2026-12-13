@@ -72,7 +72,7 @@ function PermissionRow({
   return (
     <div>
       <div
-        className={`flex items-center gap-2 px-3 hover:bg-hover ${inspected ? "bg-accent/5" : ""}`}
+        className={`flex items-center gap-2 px-3 transition-colors hover:bg-hover/55 ${inspected ? "bg-accent/5" : ""}`}
       >
         <button
           className="flex min-w-0 flex-1 items-center gap-1 py-2.5 text-left"
@@ -238,7 +238,7 @@ export function ToolAccess({
         <div className="flex min-w-0 flex-col gap-3 @[840px]:min-h-0 @[840px]:flex-1">
           {!expanded && (
             <button
-              className="flex items-center gap-2 rounded-lg border border-line px-3 py-2 text-left text-xs text-muted hover:bg-hover"
+              className="flex items-center gap-2 rounded-lg border border-line px-3 py-2 text-left text-xs text-muted transition-colors hover:bg-hover/55"
               aria-expanded={showMore}
               onClick={() => {
                 setShowMore(!showMore);

@@ -1,16 +1,15 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useTheme } from "../src/hooks/useTheme";
 import { applyThemePalette, resolveThemeHalf, type ThemeAppearance } from "../src/themePalette";
 import { GTProvider, useGT } from "gt-react";
 import { initializeI18n } from "../src/i18n/initializeI18n";
 import { resolveWebLocaleSelection } from "../src/i18n/locales";
-import { newSessionUrl } from "../src/polifenolSession";
+import { liveUrl, newSessionUrl } from "../src/polifenolSession";
 import { isHostedStaticApp } from "../src/hostedPairing";
 import { createRoot } from "react-dom/client";
 import {
   Workflow,
   ChevronRight,
-  MessageSquare,
   Bot,
   Check,
   ChevronDown,
@@ -43,10 +42,12 @@ import {
 import { providerNames, type Access, type Provider, type PermissionId } from "./permissions";
 import { Connections } from "./Connections";
 import { Automations, describeRule, examples, newRule, type Automation } from "./Automations";
+import { activityAt, initialTick, stepMs, advance, playbackAt, type Playback } from "./activity";
 import { FactoryMap, initialView, type Filters } from "./Map";
 import { Identity, IntegrationIcon } from "./Identity";
 import { PullRequestGlyph } from "../src/components/pullRequest/pullRequestIcons";
-import { Avatar, type Chats, Directory, Inspector } from "./Inspector";
+import type { Chats } from "./conversation";
+import { Avatar, Directory, Inspector } from "./Inspector";
 import "@fontsource-variable/inter";
 import "./theme.css";
 
@@ -63,21 +64,22 @@ const defaults: Filters = {
 function RequestSummary({ agent }: { agent: Agent }) {
   const group = groupOf(agent.name);
   return (
-    <span className="flex min-w-0 items-center gap-2 text-left">
-      <Identity node={group} size={28} />
-      <span>
-        <span className="flex flex-wrap items-center gap-x-1 text-xs font-semibold">
+    <>
+      <Identity node={group} size={30} />
+      <span className="flex min-w-0 flex-1 flex-col gap-1">
+        <span className="text-sm font-medium leading-5 text-ink">{agent.request?.text}</span>
+        <span className="flex flex-wrap items-center gap-x-1 text-xs text-muted">
           {group.name !== agent.name && (
             <>
               <span style={{ color: group.color }}>{group.name}</span>
-              <ChevronRight size={12} className="text-muted" />
+              <ChevronRight size={12} />
             </>
           )}
           {agent.name}
         </span>
-        <span className="block leading-5">{agent.request?.text}</span>
       </span>
-    </span>
+      <ChevronRight size={14} className="shrink-0 text-muted" />
+    </>
   );
 }
 
@@ -115,6 +117,9 @@ type Page = {
 const home: Page = { directory: null, selected: null, tab: "Chat", query: "", expanded: false };
 
 type GraphSnapshot = {
+  playback?: Playback;
+  tick?: number;
+  paused?: boolean;
   rules: Automation[];
   viewer: Person;
   scope: Node | null;
@@ -150,6 +155,18 @@ function takeSnapshot(): GraphSnapshot | null {
       }
     }
     return snapshot;
+  } catch {
+    return null;
+  }
+}
+
+// Demo conversations belong to this tab, including its playback position and decisions.
+const conversationKey = "polifenol.conversations.v1";
+type Conversations = Pick<GraphSnapshot, "chats" | "drafts" | "decisions" | "playback" | "paused">;
+function loadConversations(): Conversations | null {
+  try {
+    const value = window.sessionStorage.getItem(conversationKey);
+    return value ? JSON.parse(value) : null;
   } catch {
     return null;
   }
@@ -194,19 +211,57 @@ function App({ restored }: { restored: GraphSnapshot | null }) {
   const [history, setHistory] = useState<Page[]>(restored?.history ?? []);
   const page = history.at(-1) ?? home;
   const { directory, selected, expanded } = page;
+  const [saved] = useState(() => restored ?? loadConversations());
+  const [playback, setPlayback] = useState(
+    () => saved?.playback ?? playbackAt(restored?.tick ?? initialTick, Date.now()),
+  );
+  const tick = playback.tick;
+  const [paused, setPaused] = useState(
+    () => saved?.paused ?? window.matchMedia("(prefers-reduced-motion: reduce)").matches,
+  );
+  useEffect(() => {
+    if (paused) return;
+    const interval = window.setInterval(() => {
+      if (document.hidden) return;
+      const now = Date.now();
+      setPlayback((previous) => advance(previous, now));
+    }, stepMs);
+    return () => window.clearInterval(interval);
+  }, [paused]);
+  const activity = useMemo(() => activityAt(tick), [tick]);
+  const focusedRun = page.pull && activity.lookup(page.pull.number);
+  const focusedPull = focusedRun?.pr ?? page.pull;
   const connectionsPage = history.findLast((entry) => entry.service);
-  const [drafts, setDrafts] = useState<Record<string, string>>(restored?.drafts ?? {});
+  const [drafts, setDrafts] = useState<Record<string, string>>(saved?.drafts ?? {});
   const draftKey = viewer + "/" + (selected && "node" in selected ? selected.node.name : "");
   const [scope, setScope] = useState<Node | null>(restored?.scope ?? null);
   const [filters, setFilters] = useState(restored?.filters ?? defaults);
   const [popup, setPopup] = useState<"team" | "filters" | "scope" | "offline" | "queue" | null>(
     null,
   );
-  const [chats, setChats] = useState<Chats>(restored?.chats ?? {});
+  const [chats, setChats] = useState<Chats>(saved?.chats ?? {});
   const [access, setAccess] = useState<Access>(restored?.access ?? {});
   const [rules, setRules] = useState(restored?.rules ?? examples);
   const preview = page.rule && describeRule(page.rule, access);
-  const [decisions, setDecisions] = useState<Decisions>(restored?.decisions ?? {});
+  const [decisions, setDecisions] = useState<Decisions>(saved?.decisions ?? {});
+  useEffect(() => {
+    try {
+      window.sessionStorage.setItem(
+        conversationKey,
+        JSON.stringify({ chats, drafts, decisions, playback, paused }),
+      );
+    } catch {
+      // Keep the in-memory history if this browser disallows storage.
+    }
+  }, [chats, drafts, decisions, playback, paused]);
+  function send(name: string, body: string) {
+    const time = new Date().toISOString();
+    setChats((current) => {
+      const thread = current[name] ?? [];
+      const message = { id: thread.length + 1, author: viewer, time, body };
+      return { ...current, [name]: [...thread, message] };
+    });
+  }
   const camera = useRef(restored?.camera ?? initialView);
   const [startView, setStartView] = useState(restored?.camera ?? initialView);
   const [reset, setReset] = useState(0);
@@ -226,7 +281,7 @@ function App({ restored }: { restored: GraphSnapshot | null }) {
     select({ node: nodeFor(name) }, "Chat");
   }
 
-  async function launchSession() {
+  async function launchT3(url: typeof liveUrl | typeof newSessionUrl) {
     // The standalone graph preview can run on Vite without T3's API proxy.
     if (!desktop && !isHostedStaticApp()) {
       const response = await fetch("/api/auth/session", {
@@ -239,6 +294,8 @@ function App({ restored }: { restored: GraphSnapshot | null }) {
     }
     try {
       const snapshot: GraphSnapshot = {
+        playback,
+        paused,
         rules,
         viewer,
         scope,
@@ -255,7 +312,7 @@ function App({ restored }: { restored: GraphSnapshot | null }) {
     } catch {
       // A full or disabled session store shouldn't block launching T3.
     }
-    location.assign(newSessionUrl);
+    location.assign(url);
   }
   function changeAccess(agent: string, ids: PermissionId[]) {
     setAccess((current) => ({ ...current, [agent]: ids }));
@@ -291,7 +348,7 @@ function App({ restored }: { restored: GraphSnapshot | null }) {
     setPopup(null);
   }
   function openPull(pr: PullRequest) {
-    if (page.pull === pr) return;
+    if (page.pull?.number === pr.number) return;
     setHistory((current) => [...current, { ...home, directory: "Open PRs", pull: pr }]);
     setPopup(null);
   }
@@ -353,6 +410,10 @@ function App({ restored }: { restored: GraphSnapshot | null }) {
             </button>
             {popup === "scope" && (
               <div className="menu left-0">
+                <button className="row text-accent" onClick={() => void launchT3(liveUrl)}>
+                  <Network size={18} className="mx-1" />
+                  {gt`T3 Live`}
+                </button>
                 <button className="row" onClick={() => enter(null)}>
                   <Network size={18} className="mx-1 text-accent" /> Organization
                   {!scope && <Check size={14} className="ml-auto text-accent" />}
@@ -401,7 +462,7 @@ function App({ restored }: { restored: GraphSnapshot | null }) {
             />
             PRs
             <span className="hidden text-xs tabular-nums text-muted min-[360px]:inline">
-              {pullRequests.length}
+              {activity.open.length}
             </span>
           </button>
           <button
@@ -453,6 +514,10 @@ function App({ restored }: { restored: GraphSnapshot | null }) {
             </button>
             {popup === "team" && (
               <div className="menu right-0">
+                <button className="row lg:hidden" onClick={() => void launchT3(liveUrl)}>
+                  <Network size={18} />
+                  {gt`T3 Live`}
+                </button>
                 <h3>View as · Demo</h3>
                 {people.map((person) => (
                   <button
@@ -480,64 +545,34 @@ function App({ restored }: { restored: GraphSnapshot | null }) {
           className="@container relative flex min-w-0 flex-1 flex-col"
           aria-label="Agent graph"
         >
-          <div className="relative z-10 flex shrink-0 flex-wrap items-center gap-1 bg-canvas px-2 py-2.5 text-xs font-medium @[640px]:gap-3 @[640px]:px-5 @[920px]:text-sm">
-            <div data-menu className="relative shrink-0">
-              <button
-                className="flex h-8 items-center gap-1 rounded-lg hover:bg-notice px-1.5 font-semibold text-warning hover:brightness-95 @[380px]:gap-1.5 @[380px]:px-2 aria-expanded:ring-1"
-                aria-expanded={popup === "queue"}
-                aria-label={next ? gt`Needs you` : gt`All caught up`}
-                onClick={() => setPopup(popup === "queue" ? null : "queue")}
-              >
-                {next ? (
-                  <Hand size={15} className="text-warning" />
-                ) : (
-                  <Check size={15} className="text-accent" />
+          <div className="relative z-10 flex shrink-0 items-center gap-1 bg-canvas px-2 py-2.5 text-xs font-medium @[640px]:gap-3 @[640px]:px-5 @[920px]:text-sm">
+            {next ? (
+              <div data-menu className="relative min-w-0">
+                <button
+                  className="flex h-8 max-w-full items-center gap-1.5 rounded-md px-2 font-semibold text-warning hover:text-ink aria-expanded:text-ink"
+                  aria-expanded={popup === "queue"}
+                  onClick={() => setPopup(popup === "queue" ? null : "queue")}
+                >
+                  <Hand size={15} className="shrink-0" />
+                  <span className="truncate">{gt`Pending decisions`}</span>
+                  <span className="tabular-nums">{queue.length}</span>
+                  <ChevronDown size={13} className="shrink-0 text-muted" />
+                </button>
+                {popup === "queue" && (
+                  <div className="menu left-0 w-[min(372px,90vw)]">
+                    {queue.map((agent) => (
+                      <button className="row" key={agent.name} onClick={() => review(agent.name)}>
+                        <RequestSummary agent={agent} />
+                      </button>
+                    ))}
+                  </div>
                 )}
-                <span className="hidden @[360px]:inline">
-                  {next ? gt`Your turn` : gt`All caught up`}
-                </span>
-                {next && <span className="text-xs tabular-nums text-warning">{queue.length}</span>}
-                <ChevronDown size={13} className="muted" />
-              </button>
-              {popup === "queue" && (
-                <div className="menu left-0 w-[min(340px,92vw)]">
-                  <h3>{gt`Waiting for ${{ viewer }}`}</h3>
-                  {queue.map((agent) => (
-                    <button className="row" key={agent.name} onClick={() => review(agent.name)}>
-                      <RequestSummary agent={agent} />
-                    </button>
-                  ))}
-                  {!next && <p className="p-2 text-muted">{gt`No decisions pending`}</p>}
-                  {next && (
-                    <button
-                      className="row mt-1 border-t border-line text-accent"
-                      onClick={() => {
-                        setFilters({ ...defaults, mine: !filters.mine });
-                        enter(null);
-                      }}
-                    >
-                      {filters.mine ? gt`Show everyone` : gt`Highlight my requests`}
-                    </button>
-                  )}
-                </div>
-              )}
-            </div>
-            {!next && (
-              <button className="primary h-8" onClick={() => show("Automations")}>
-                <Workflow size={14} /> {gt`Automations`}
-              </button>
-            )}
-            {next && (
-              <button
-                className="order-last flex min-w-0 basis-full items-center justify-between gap-2 rounded-lg py-1 hover:bg-hover @[850px]:order-none @[850px]:max-w-[55%] @[850px]:basis-auto @[850px]:gap-4 @[850px]:py-0"
-                onClick={() => review(next.name)}
-                aria-live="polite"
-              >
-                <RequestSummary agent={next} />
-                <span className="flex shrink-0 items-center gap-1.5 text-xs font-semibold text-accent">
-                  <MessageSquare size={14} /> {gt`Open chat`}
-                </span>
-              </button>
+              </div>
+            ) : (
+              <span className="flex h-8 items-center gap-1.5 px-2 text-muted">
+                <Check size={15} className="text-accent" />
+                {gt`All caught up`}
+              </span>
             )}
             {filters.integration && (
               <button
@@ -556,7 +591,7 @@ function App({ restored }: { restored: GraphSnapshot | null }) {
               }
             >
               <button
-                className="segment px-1.5"
+                className="segment px-2.5"
                 aria-label="Filters"
                 onClick={() => setPopup(popup === "filters" ? null : "filters")}
               >
@@ -566,6 +601,16 @@ function App({ restored }: { restored: GraphSnapshot | null }) {
               </button>
               {popup === "filters" && (
                 <div className="menu right-0">
+                  {next && (
+                    <label className="row cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={filters.mine}
+                        onChange={() => setFilters({ ...filters, mine: !filters.mine })}
+                      />
+                      {gt`Highlight my requests`}
+                    </label>
+                  )}
                   <h3>Highlight integrations</h3>
                   <div className="max-h-52 overflow-y-auto">
                     {[null, ...providerNames].map((integration) => (
@@ -609,9 +654,9 @@ function App({ restored }: { restored: GraphSnapshot | null }) {
             </div>
             <div data-menu className="relative ml-1 shrink-0 @[540px]:ml-2">
               <button
-                className="flex h-8 items-center justify-center gap-1.5 rounded-lg px-2 font-semibold text-ink hover:bg-hover @[540px]:px-3"
+                className="flex h-8 items-center justify-center gap-1.5 rounded-lg px-2 font-semibold text-ink hover:text-accent @[540px]:px-3"
                 aria-label={newSession}
-                onClick={() => void launchSession()}
+                onClick={() => void launchT3(newSessionUrl)}
               >
                 <Plus size={16} strokeWidth={2.4} />
                 <span className="hidden @[540px]:inline">{newSession}</span>
@@ -631,7 +676,10 @@ function App({ restored }: { restored: GraphSnapshot | null }) {
               if (!preview) camera.current = next;
             }}
             nextRequest={next?.name}
-            focusedPull={page.pull ?? null}
+            focusedPull={focusedPull ?? null}
+            activity={activity}
+            paused={paused}
+            togglePaused={() => setPaused((value) => !value)}
             openPull={openPull}
             offsets={layouts[layoutKey] ?? {}}
             move={(name, delta) =>
@@ -688,7 +736,8 @@ function App({ restored }: { restored: GraphSnapshot | null }) {
           directory && (
             <Directory
               key={page.pull?.number ?? directory}
-              pull={page.pull}
+              pull={focusedPull}
+              activity={activity}
               mode={directory}
               back={back}
               query={page.query}
@@ -700,6 +749,7 @@ function App({ restored }: { restored: GraphSnapshot | null }) {
         )}
         {selected && (
           <Inspector
+            pulls={activity.open}
             key={"event" in selected ? selected.event.trigger : selected.node.name}
             {...{
               selected,
@@ -722,14 +772,20 @@ function App({ restored }: { restored: GraphSnapshot | null }) {
             maximize={() => setHistory((current) => [...current, { ...page, expanded: true }])}
             draft={drafts[draftKey] ?? ""}
             setDraft={(draft) => setDrafts((current) => ({ ...current, [draftKey]: draft }))}
-            send={(name, message) =>
-              setChats((current) => ({ ...current, [name]: [...(current[name] ?? []), message] }))
-            }
+            playback={playback}
+            send={send}
             decide={(name, decision) => {
               const next = { ...decisions };
               if (decision) next[name] = decision;
               else delete next[name];
               setDecisions(next);
+              const result =
+                decision === "Approved"
+                  ? gt({ context: "review decision" })`Approved`
+                  : decision === "Changes requested"
+                    ? gt`Changes requested`
+                    : gt`Reopened`;
+              send(name, result + " · " + nodeFor(name).members[0]!.request!.text);
               if (!factory.some((node) => pending(node, next, viewer).length))
                 setFilters({ ...filters, mine: false });
             }}

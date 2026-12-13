@@ -8,7 +8,7 @@ import {
 } from "@tanstack/react-router";
 import { useGT } from "gt-react";
 import { ArrowRight, Check, Hand, Undo2 } from "lucide-react";
-import { useRef, useState } from "react";
+import { useImperativeHandle, useMemo, useRef, useState, type Ref } from "react";
 import {
   ComposerPromptEditorTiptap,
   type ComposerPromptEditorHandle,
@@ -20,25 +20,38 @@ import {
   ComposerSurface,
   composerMainSurfaceClassName,
 } from "../src/components/chat/ComposerSurface";
+import { useStableCallback } from "../src/hooks/useStableCallback";
+import { ScrollToEndButton } from "../src/components/chat/TimelineOverlays";
+import type { TimelineViewport } from "../src/components/chat/timelineViewport";
+import { useTimelineFollow } from "../src/components/chat/useTimelineFollow";
 import { MessagesTimeline } from "../src/components/chat/MessagesTimeline";
 import { ClaudeAI, OpenAI } from "../src/components/Icons";
 import { Button } from "../src/components/ui/button";
 import { TooltipProvider } from "../src/components/ui/tooltip";
 import { AppAtomRegistryProvider } from "../src/rpc/atomRegistry";
 import type { TimelineEntry } from "../src/session-logic";
-import { agents, events, nodeFor, team, type Agent } from "./factory";
+import { conversationHistory } from "./conversation";
+import { agents, nodeFor, type Agent } from "./factory";
 import type { InspectorProps } from "./Inspector";
 
 // T3's message links need a router. Keep demo threads out of the desktop session history.
 const router = createRouter({ routeTree: createRootRoute(), history: createMemoryHistory() });
 const environment = EnvironmentId.make("polifenol");
-const startedAt = new Date().toISOString();
 
 function noop() {}
 
-type ChatProps = { agent: Agent } & Pick<
+type ChatProps = { agent: Agent; historyRef: Ref<() => void> } & Pick<
   InspectorProps,
-  "viewer" | "chats" | "draft" | "setDraft" | "send" | "decide" | "decisions" | "select" | "theme"
+  | "viewer"
+  | "playback"
+  | "chats"
+  | "draft"
+  | "setDraft"
+  | "send"
+  | "decide"
+  | "decisions"
+  | "select"
+  | "theme"
 >;
 
 function entry(
@@ -123,57 +136,70 @@ function Decision({ agent, viewer, decisions, decide, select }: ChatProps) {
 }
 
 function Conversation(props: ChatProps) {
-  const { agent, viewer, chats, draft, setDraft, send, select, theme } = props;
+  const { agent, viewer, chats, playback, draft, setDraft, send, theme } = props;
   const gt = useGT();
   const listRef = useRef<LegendListRef>(null);
   const editorRef = useRef<ComposerPromptEditorHandle>(null);
   const [cursor, setCursor] = useState(draft.length);
   const ModelIcon = agent.model.startsWith("Claude") ? ClaudeAI : OpenAI;
-  const messages = chats[agent.name] ?? [];
-  const incoming = !agent.request && events.find((event) => event.to === agent.name);
-  const entries = [
-    entry("task", "assistant", agent.task, startedAt),
-    ...messages.map((message) =>
-      entry(
-        String(message.id),
-        "user",
-        message.author === viewer
-          ? message.body
-          : `**${team[message.author].name}**\n\n${message.body}`,
-        message.time.includes("T") ? message.time : startedAt,
+  const threadKey = `polifenol-${agent.name}`;
+  const messages = chats[agent.name];
+  const checks = gt`Checks passed`;
+  const merged = gt`Merged`;
+  const entries = useMemo(
+    () =>
+      conversationHistory(agent, viewer, messages ?? [], playback, { checks, merged }).map(
+        ({ id, role, text, createdAt }) => entry(threadKey + "-" + id, role, text, createdAt),
       ),
-    ),
-  ];
+    [agent, viewer, messages, playback, checks, merged, threadKey],
+  );
+  const follow = useTimelineFollow({
+    legendListRef: listRef,
+    composerTimelineInset: 0,
+    routeThreadKey: threadKey,
+    activeThreadKey: threadKey,
+    isServerThread: false,
+    serverProjection: null,
+    threadStatus: "live",
+    activeActivityRun: null,
+    activeRunningTurnId: null,
+    timelineEntries: entries,
+    timelineAnchorMessageId: null,
+    setTimelineAnchor: noop,
+  });
+  const viewportRef = useRef<TimelineViewport | null>(null);
+  const attach = useStableCallback((viewport: TimelineViewport) => {
+    viewportRef.current = viewport;
+    const detach = follow.attachTimelineViewport(viewport);
+    return () => {
+      viewportRef.current = null;
+      detach();
+    };
+  });
+  useImperativeHandle(
+    props.historyRef,
+    () => () => {
+      viewportRef.current?.navigate({ releasesFollow: true });
+      void listRef.current?.scrollToIndex({ index: 0, animated: false });
+    },
+    [],
+  );
   function submit() {
     const body = draft.trim();
     if (!body) return;
-    send(agent.name, {
-      id: messages.length + 1,
-      body,
-      author: viewer,
-      time: new Date().toISOString(),
-    });
+    send(agent.name, body);
+    follow.scrollToEnd();
     setDraft("");
     setCursor(0);
     editorRef.current?.focus();
   }
   return (
     <>
-      {incoming && (
-        <button
-          className="mx-auto flex w-full max-w-(--chat-content-max-width) items-center gap-2 px-4 pt-3 text-left text-xs text-muted-foreground hover:text-foreground"
-          onClick={() => select({ event: incoming })}
-        >
-          <span className="shrink-0 font-medium">{incoming.from}</span>
-          <span className="truncate">{incoming.message}</span>
-          <ArrowRight className="size-3 shrink-0" />
-        </button>
-      )}
       <div className="relative flex min-h-0 flex-1 flex-col">
         <MessagesTimeline
           listRef={listRef}
           timelineEntries={entries}
-          routeThreadKey={`${environment}:${agent.name}`}
+          routeThreadKey={threadKey}
           activeThreadEnvironmentId={environment}
           isWorking={false}
           latestRun={null}
@@ -193,9 +219,18 @@ function Conversation(props: ChatProps) {
           onAnchorSizeChanged={noop}
           contentInsetEndAdjustment={0}
           emptyPlaceholderInset={0}
-          liveFollowEnabled
-          onIsAtEndChange={noop}
+          liveFollowEnabled={follow.timelineLiveFollowEnabled}
+          onIsAtEndChange={follow.onIsAtEndChangeStable}
+          onViewportAttach={attach}
+          onFooterGrow={follow.onTimelineFooterGrowStable}
         />
+        {follow.showScrollToBottom && (
+          <ScrollToEndButton
+            summary={null}
+            bottom={4}
+            onScrollToEnd={() => follow.scrollToEnd(true)}
+          />
+        )}
       </div>
       <form
         className="shrink-0 px-3 pb-4"

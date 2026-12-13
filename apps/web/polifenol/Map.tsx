@@ -1,3 +1,5 @@
+import { ActivityBar, WorkerBranch } from "./ActivityView";
+import type { Activity, Run } from "./activity";
 import { useGT } from "gt-react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
@@ -60,6 +62,9 @@ export type Filters = {
 type Point = { x: number; y: number };
 type Placed = Node & { size: number; visibility: number };
 type MapProps = {
+  activity: Activity;
+  paused: boolean;
+  togglePaused: () => void;
   preview: Flow | null;
   nextRequest: string | undefined;
   startView?: typeof initialView;
@@ -79,6 +84,7 @@ type MapProps = {
   filters: Filters;
 };
 
+const maxZoom = 4.5;
 export const initialView = { x: 0, y: 0, zoom: 1 };
 
 function expansion(zoom: number) {
@@ -86,15 +92,24 @@ function expansion(zoom: number) {
   return t * t * (3 - 2 * t);
 }
 
-function layout(scope: Node | null, width: number, height: number, zoom: number): Placed[] {
+function layout(
+  scope: Node | null,
+  width: number,
+  height: number,
+  zoom: number,
+  pulls: PullRequest[],
+): Placed[] {
   const portrait = width < 950;
   const w = Math.min(portrait ? 620 : 1660, width);
-  const h = Math.min(1060, height);
   const spread = Math.max(1, zoom);
 
   const progress = expansion(zoom);
-  const sizeFor = (node: Node) => 40 + 4 * Math.min(openPulls(node).length, 4);
+  const detail = Math.min(1, Math.max(0, (zoom - 1.6) / 1.4));
+  // Leave enough vertical space for the file and code rows on short displays.
+  const h = Math.min(1060, Math.max(height, 705 + detail * 245));
+  const sizeFor = (node: Node) => 40 + 4 * Math.min(openPulls(node, pulls).length, 4);
   if (scope) {
+    const scopeSpread = 1 + 0.12 * progress + Math.max(0, zoom - 1.6) * 0.42;
     const positions = portrait
       ? ([
           [0, -0.28],
@@ -111,8 +126,8 @@ function layout(scope: Node | null, width: number, height: number, zoom: number)
       const node = nodeFor(member.name);
       return {
         ...node,
-        x: x * w * spread,
-        y: y * h * spread,
+        x: x * w * scopeSpread,
+        y: y * h * scopeSpread,
         size: sizeFor(node),
         visibility: 1,
       };
@@ -133,11 +148,15 @@ function layout(scope: Node | null, width: number, height: number, zoom: number)
     const cluster = group.members.length > 1;
     const lane = lanes.findIndex((pair) => pair.includes(group.name));
     const x = portrait
-      ? (lanes[lane]?.[0] === group.name ? -0.25 : 0.25) * w * (1 + 0.1 * progress)
+      ? (lanes[lane]?.[0] === group.name ? -0.25 - detail * 0.65 : 0.25 * (1 - detail)) *
+        w *
+        (1 + 0.1 * progress)
       : (group.x - 0.5) * w * spread;
     const y =
       (portrait
-        ? ((lane + 0.5) / lanes.length - 0.5) * (h - 80) * (1 + 0.34 * progress) - 36
+        ? ((lane + 0.5) / lanes.length - 0.5) * (h - 140) * (1 + 0.34 * progress + detail * 1.25) -
+          58 +
+          132 * detail
         : (group.y - 0.52) * (h - 70) - 14) * spread;
     const size = sizeFor(group);
     if (!cluster || !progress) return [{ ...group, x, y, size, visibility: 1 }];
@@ -146,7 +165,7 @@ function layout(scope: Node | null, width: number, height: number, zoom: number)
     const children = group.members.map((agent, index) => {
       const dx = portrait ? (index === 1 ? 9 : -9) : (index - 1) * w * 0.051;
       const dy = portrait
-        ? ((index - 1) * (h - 80) * (1 + 0.34 * progress)) / 24
+        ? ((index - 1) * (h - 140) * (1 + 0.34 * progress + detail * 1.25)) / 24
         : (index === 1 ? -1 : 1) * h * 0.06;
       const node = nodeFor(agent.name);
       return {
@@ -242,6 +261,7 @@ function Wire({
   event,
   active,
   muted,
+  transmitting,
   curve,
   width,
   open,
@@ -251,6 +271,7 @@ function Wire({
   event: Flow;
   active: boolean;
   muted: boolean;
+  transmitting: boolean;
   curve: ReturnType<typeof route>;
   width: number;
   open: () => void;
@@ -264,7 +285,8 @@ function Wire({
       className="wire cursor-pointer outline-none"
       data-active={active}
       opacity={
-        (muted ? 0.08 : 0.55) * (groupOf(event.from) === groupOf(event.to) ? a.visibility : 1)
+        (muted ? 0.08 : transmitting ? 1 : 0.55) *
+        (groupOf(event.from) === groupOf(event.to) ? a.visibility : 1)
       }
       onClick={open}
       role="button"
@@ -286,6 +308,20 @@ function Wire({
         fill="none"
         strokeDasharray={event.kind === "Message" ? "5 5" : undefined}
       />
+      {transmitting && !muted && (
+        <>
+          <path d={path} stroke={a.color} strokeWidth="1.6" fill="none" opacity="0.45" />
+          <path
+            className="signal"
+            d={path}
+            pathLength="100"
+            stroke={a.color}
+            strokeWidth="4"
+            strokeLinecap="round"
+            fill="none"
+          />
+        </>
+      )}
       {space > width + 35 && (
         <g
           transform={arrow(Math.abs(a.x - b.x) < Math.abs(a.y - b.y) * 0.45 ? 32 : width / 2 + 12)}
@@ -330,6 +366,8 @@ function Wire({
 }
 
 function GraphNode({
+  pulls,
+  run,
   access,
   node,
   open,
@@ -345,6 +383,8 @@ function GraphNode({
   openPull,
   select,
 }: {
+  pulls: PullRequest[];
+  run: Run | undefined;
   node: Placed;
   open: () => void;
   expand: () => void;
@@ -365,7 +405,7 @@ function GraphNode({
   const cluster = members.length > 1;
   const mine = pending(node, decisions, viewer)[0];
   const isNext = mine && mine.name === nextRequest;
-  const status = nodeStatus(node, decisions);
+  const status = run && !run.merged && !mine ? "Running" : nodeStatus(node, decisions);
   const logos = integrations(node, access).filter(
     (tool) =>
       tool !== "OpenAI" &&
@@ -374,12 +414,16 @@ function GraphNode({
       !(node.name === "Slack Intake" && tool === "Slack") &&
       !(node.name === "GitHub Sync" && tool === "GitHub"),
   );
-  const prs = openPulls(node);
-  const working = members.find((member) => member.name === focusedPull?.activeAgent);
+  const prs = openPulls(node, pulls);
+  const working =
+    focusedPull?.status === "Merged"
+      ? undefined
+      : members.find((member) => member.name === focusedPull?.activeAgent);
   const disabled = node.visibility < 0.5;
   return (
     <div
-      className="graph-node group absolute -translate-x-1/2 -translate-y-1/2 hover:z-10 focus-within:z-10"
+      data-owner={node.name}
+      className="graph-node absolute -translate-x-1/2 -translate-y-1/2 focus-within:z-10"
       style={{
         left: node.x,
         top: node.y,
@@ -387,7 +431,9 @@ function GraphNode({
         height: size + 20,
         color: node.color,
         opacity: (muted ? 0.23 : 1) * node.visibility,
-        scale: (0.4 + 0.6 * node.visibility) * (compact ? 1 - 0.26 * expansion(zoom) : 1),
+        scale:
+          (0.4 + 0.6 * node.visibility) *
+          (compact ? 1 - 0.26 * expansion(zoom) + 0.34 * Math.min(1, Math.max(0, zoom - 2)) : 1),
       }}
       inert={disabled}
     >
@@ -403,10 +449,7 @@ function GraphNode({
           (mine ? ", needs you" : "") +
           (cluster ? ", open cluster details" : "")
         }
-        style={{
-          color: node.color,
-          outlineColor: focusedPull && prs.includes(focusedPull) ? focusedPull.color : undefined,
-        }}
+        style={{ color: node.color, "--node-color": node.color } as React.CSSProperties}
         aria-pressed={selected}
         onClick={open}
         onDoubleClick={expand}
@@ -420,7 +463,7 @@ function GraphNode({
           />
         </span>
         <span className="min-w-0 flex-1">
-          <span className="block text-sm font-semibold leading-5 tracking-tight whitespace-nowrap text-ink">
+          <span className="node-name block text-sm font-semibold leading-5 tracking-tight whitespace-nowrap">
             {node.name}
           </span>
           <span className="mt-1 flex h-4 items-center gap-2">
@@ -437,6 +480,15 @@ function GraphNode({
           </span>
         </span>
       </button>
+      {run && !muted && !disabled && (
+        <WorkerBranch
+          key={run.pr.number}
+          run={run}
+          compact={compact}
+          zoom={zoom}
+          open={() => openPull(run.pr)}
+        />
+      )}
       {mine && (
         <button
           aria-current={isNext}
@@ -449,7 +501,7 @@ function GraphNode({
       )}
       {working && (
         <button
-          className="absolute -top-5 right-0 z-10 flex items-center gap-1.5 rounded-md bg-canvas px-2 py-1 text-[11px] font-semibold whitespace-nowrap text-accent hover:bg-hover"
+          className="absolute -top-5 right-0 z-10 flex items-center gap-1.5 rounded-md bg-canvas px-2 py-1 text-[11px] font-semibold whitespace-nowrap text-accent hover:text-ink"
           aria-label={"Open chat with " + working.name}
           onClick={() => select({ node: nodeFor(working.name) }, "Chat")}
         >
@@ -460,7 +512,7 @@ function GraphNode({
       {prs.length > 0 && (
         <div className="absolute top-1/2" style={{ left: size + 16 }}>
           <button
-            className="flex h-6 items-center gap-1 rounded-sm px-1 text-xs font-medium text-muted hover:bg-hover hover:text-ink"
+            className="flex h-6 items-center gap-1 rounded-sm px-1 text-xs font-medium text-muted hover:text-ink"
             aria-label={gt`Open PRs for ${{ node: node.name }}`}
             onClick={() => (prs.length === 1 ? openPull(prs[0]!) : select({ node }, "Connections"))}
           >
@@ -468,7 +520,7 @@ function GraphNode({
             {prs.length}
           </button>
           <div
-            className={`absolute top-full flex gap-1 pt-1 ${zoom > 1.25 || focusedPull ? "" : "hidden group-hover:flex group-focus-within:flex"}`}
+            className={`absolute top-full flex gap-1 pt-1 ${zoom > 2.35 && !run ? "" : "hidden"}`}
           >
             {prs.map((pr) => (
               <PullButton
@@ -508,6 +560,9 @@ function Cursor({ person, node }: { person: Person; node: Placed }) {
 }
 
 export function FactoryMap({
+  activity,
+  paused,
+  togglePaused,
   preview,
   nextRequest,
   startView = initialView,
@@ -548,10 +603,11 @@ export function FactoryMap({
     // Track the latest wheel or pinch target with one animation loop.
     if (frame.current) return;
     let current = view;
-    let last = performance.now();
+    let last: number | undefined;
     function tick(now: number) {
       const goal = target.current;
-      const amount = 1 - Math.exp(-Math.max(0, now - last) / 52);
+      const elapsed = last === undefined ? 16 : Math.max(0, now - last);
+      const amount = 1 - Math.exp(-elapsed / 52);
       last = now;
       current = {
         zoom: current.zoom + (goal.zoom - current.zoom) * amount,
@@ -582,6 +638,7 @@ export function FactoryMap({
     landscape ? width / fit : Math.min(820, width / fit),
     height / fit,
     view.zoom,
+    activity.open,
   ).map((node) => {
     const parent = !scope && node.members.length === 1 ? groupOf(node.name).name : null;
     const groupOffset = parent && parent !== node.name ? offsets[parent] : undefined;
@@ -613,7 +670,8 @@ export function FactoryMap({
   const mine = (node: Node) => pending(node, decisions, viewer).length > 0;
   const inPreview = (node: Node) =>
     node.members.some((member) => member.name === preview?.from || member.name === preview?.to);
-  const matchesPull = (node: Node) => !focusedPull || openPulls(node).includes(focusedPull);
+  const matchesPull = (node: Node) =>
+    !focusedPull || node.members.some((member) => focusedPull.agents.includes(member.name));
   const involved = (node: Placed) =>
     !filters.integration || integrations(node, access).includes(filters.integration);
   const relevant = (node: Placed) =>
@@ -623,6 +681,53 @@ export function FactoryMap({
       links.some(
         (link) => link.event.kind === filters.kind && (link.a === node || link.b === node),
       ));
+
+  const visibleRuns =
+    preview || filters.kind
+      ? []
+      : activity.current.filter(
+          (run) =>
+            (!focusedPull || run.pr.number === focusedPull.number) &&
+            nodes.some(
+              (node) =>
+                node.members.some((member) => member.name === run.pr.author) &&
+                relevant(node) &&
+                (!filters.mine || mine(node)),
+            ),
+        );
+  const [following, setFollowing] = useState<string | null>(null);
+  const latest =
+    visibleRuns.find((run) => run.pr.author === following) ??
+    visibleRuns.find((run) => run.age === 0 || run.merged) ??
+    visibleRuns[0];
+
+  function focusRun(run: Run, zoom = maxZoom) {
+    const owner = layout(
+      scope,
+      landscape ? width / fit : Math.min(820, width / fit),
+      height / fit,
+      zoom,
+      activity.open,
+    ).find((node) => node.name === run.pr.author);
+    if (!owner) return;
+    setFollowing(run.pr.author);
+    const parent = groupOf(owner.name);
+    const parentOffset = !scope && parent.name !== owner.name ? offsets[parent.name] : undefined;
+    const offset = offsets[owner.name];
+    moveCamera(
+      {
+        x: -(owner.x + zoom * ((offset?.x ?? 0) + (parentOffset?.x ?? 0))) * fit,
+        y:
+          -(
+            owner.y +
+            zoom * ((offset?.y ?? 0) + (parentOffset?.y ?? 0)) +
+            108 * Math.min(1, Math.max(0, (zoom - 1.6) / 1.6))
+          ) * fit,
+        zoom,
+      },
+      true,
+    );
+  }
 
   useLayoutEffect(() => {
     const observer = new ResizeObserver(([entry]) => {
@@ -639,8 +744,9 @@ export function FactoryMap({
       enter(null);
       return;
     }
-    const scale = Math.max(0.56, Math.min(next, 2.4));
+    const scale = Math.max(0.56, Math.min(next, maxZoom));
     if (scale === previous.zoom) return;
+    setFollowing(null);
     moveCamera(
       {
         zoom: scale,
@@ -649,6 +755,16 @@ export function FactoryMap({
       },
       true,
     );
+  }
+
+  function zoomIn() {
+    const zoom = Math.min(maxZoom, target.current.zoom * 1.2);
+    // The center of an expanded cluster is empty. Guide the + control to its active agent.
+    if (latest && (following || (scope && zoom >= 1.6 && !view.x && !view.y))) {
+      focusRun(latest, zoom);
+    } else {
+      zoomAt(1.2);
+    }
   }
 
   useEffect(() => {
@@ -667,7 +783,10 @@ export function FactoryMap({
   });
 
   return (
-    <div className="relative h-full min-w-0 flex-1 overflow-hidden">
+    <div
+      className="factory-map relative h-full min-w-0 flex-1 overflow-hidden"
+      data-paused={paused}
+    >
       <div
         ref={canvas}
         className="map absolute inset-0 touch-none select-none active:cursor-grabbing"
@@ -677,7 +796,9 @@ export function FactoryMap({
           backgroundSize: `${23 * zoom}px ${23 * zoom}px`,
         }}
         onPointerOver={(e) =>
-          setHover((e.target as Element).closest<HTMLElement>("[data-node]")?.dataset.node ?? null)
+          setHover(
+            (e.target as Element).closest<HTMLElement>("[data-owner]")?.dataset.owner ?? null,
+          )
         }
         onPointerDown={(e) => {
           if (e.button !== 0) return;
@@ -698,6 +819,7 @@ export function FactoryMap({
           if (!moved.current && Math.hypot(dx, dy) < 4) return;
           window.clearTimeout(pendingClick.current);
           moved.current = true;
+          setFollowing(null);
           e.currentTarget.setPointerCapture(e.pointerId);
           const other = [...pointers.current.entries()].find(([id]) => id !== e.pointerId)?.[1];
           if (other) {
@@ -737,12 +859,15 @@ export function FactoryMap({
         >
           <svg className="pointer-events-none absolute overflow-visible" width="1" height="1">
             <g className="pointer-events-auto">
-              {wires.map(({ a, b, event, curve, width }) => (
+              {wires.map(({ a, b, event, curve, width }, index) => (
                 <Wire
                   key={event.from + event.to}
                   a={a}
                   b={b}
                   event={event}
+                  transmitting={
+                    !preview && !focusedPull && (index + activity.tick) % (scope ? 2 : 6) === 0
+                  }
                   active={
                     !!preview ||
                     (hover
@@ -770,6 +895,10 @@ export function FactoryMap({
             <GraphNode
               key={node.name}
               node={node}
+              pulls={activity.open}
+              run={visibleRuns.find((run) =>
+                node.members.some((member) => member.name === run.pr.author),
+              )}
               decisions={decisions}
               viewer={viewer}
               zoom={zoom}
@@ -830,11 +959,14 @@ export function FactoryMap({
         <button
           className="w-14 text-xs font-medium tabular-nums"
           aria-label="Reset zoom"
-          onClick={() => moveCamera(initialView, true)}
+          onClick={() => {
+            setFollowing(null);
+            moveCamera(initialView, true);
+          }}
         >
           {Math.round(zoom * 100)}%
         </button>
-        <button className="tool" aria-label="Zoom in" onClick={() => zoomAt(1.2)}>
+        <button className="tool" aria-label="Zoom in" onClick={zoomIn}>
           <Plus />
         </button>
         <span className="mx-1 h-4 w-px bg-line" />
@@ -842,6 +974,7 @@ export function FactoryMap({
           className="segment"
           aria-label="Reset layout"
           onClick={() => {
+            setFollowing(null);
             resetLayout();
             moveCamera(initialView, true);
           }}
@@ -849,14 +982,15 @@ export function FactoryMap({
           <RotateCcw size={14} /> Reset
         </button>
       </div>
-      <div className="pointer-events-none absolute bottom-8 left-1/2 hidden -translate-x-1/2 gap-5 text-xs text-muted md:flex">
-        {Object.entries(statusColors).map(([status, color]) => (
-          <span className="flex items-center gap-2" key={status}>
-            <span className="size-1.5 rounded-full" style={{ background: color }} />
-            {status}
-          </span>
-        ))}
-      </div>
+      {!preview && (
+        <ActivityBar
+          run={latest}
+          paused={paused}
+          toggle={togglePaused}
+          focus={(run) => focusRun(run)}
+          open={openPull}
+        />
+      )}
       {!small && !preview && (zoom !== 1 || view.x !== 0 || view.y !== 0) && (
         <button
           className="floating absolute right-5 bottom-5 overflow-hidden"
