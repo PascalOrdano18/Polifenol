@@ -33,7 +33,7 @@ export function Avatar({ person }: { person: Person }) {
   );
 }
 
-export function EventRow({ event, open }: { event: Flow; open: () => void }) {
+function EventRow({ event, open }: { event: Flow; open: () => void }) {
   const Icon = eventIcons[event.kind];
   return (
     <button className="row" onClick={open}>
@@ -53,7 +53,7 @@ export function EventRow({ event, open }: { event: Flow; open: () => void }) {
   );
 }
 
-export function AgentRow({
+function AgentRow({
   agent,
   open,
   decisions,
@@ -87,7 +87,7 @@ export function AgentRow({
   );
 }
 
-export function Panel({
+function Panel({
   title,
   close,
   children,
