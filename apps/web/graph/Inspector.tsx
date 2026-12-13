@@ -3,6 +3,7 @@ import { Link } from "@tanstack/react-router";
 import {
   ArrowLeft,
   ArrowRight,
+  Check,
   ChevronRight,
   Hand,
   Maximize2,
@@ -48,19 +49,59 @@ import { ToolAccess } from "./ToolAccess";
 
 const flowLabel = (graph: Graph, { from, to }: Flow) =>
   agentName(graph, from) + " → " + agentName(graph, to);
+const flowTitle = (flow: Flow) => flow.when ?? flowKinds[flow.type].label;
+
+/** Why the agent a flow leads to can't do its part: access its tasks take, or its provider. */
+function flowIssue(flow: Flow, factory: ReturnType<typeof useFactory>) {
+  const agent = factory.graph.agents.get(flow.to);
+  if (!agent) return null;
+  const missing = agent.required.filter((id) => !agent.allowed.includes(id));
+  if (missing.length) {
+    const permission = factory.graph.permissions.get(missing[0]!);
+    const what = permission ? permission.tool + " · " + permission.action : missing[0];
+    const more = missing.length > 1 ? ` and ${missing.length - 1} more` : "";
+    return { agent, text: `${agent.name} is missing ${what}${more}.` };
+  }
+  const warning = agentWarning(agent, factory);
+  return warning ? { agent, text: warning } : null;
+}
+
+const needsLook = (flow: Flow, factory: ReturnType<typeof useFactory>) => {
+  const agent = factory.graph.agents.get(flow.to);
+  return (
+    !!flowIssue(flow, factory) ||
+    (!!agent && waitingOn(agentNode(agent), factory.viewer).length > 0)
+  );
+};
 
 function FlowRow({ flow, open }: { flow: Flow; open: () => void }) {
-  const { graph } = useFactory();
+  const factory = useFactory();
+  const { graph } = factory;
   const { icon: Icon, label } = flowKinds[flow.type];
+  const from = graph.agents.get(flow.from);
   return (
-    <button className="row" onClick={open}>
-      <span className="grid size-8 shrink-0 place-items-center rounded-lg border border-line bg-canvas">
-        <Icon size={15} />
-      </span>
+    <button className="row py-2.5" onClick={open}>
+      {from ? (
+        <Identity node={agentNode(from)} size={32} />
+      ) : (
+        <span className="grid size-8 shrink-0 place-items-center rounded-full border border-line bg-canvas">
+          <Icon size={15} />
+        </span>
+      )}
       <span className="min-w-0 flex-1">
-        {label}
-        <span className="muted mt-1 block truncate text-xs">{flowLabel(graph, flow)}</span>
+        <span className="block truncate">{flowTitle(flow)}</span>
+        <span className="muted mt-0.5 block truncate text-xs">
+          {flow.when && label + " · "}
+          {flowLabel(graph, flow)}
+        </span>
       </span>
+      {needsLook(flow, factory) && (
+        <span
+          className="size-1.5 shrink-0 rounded-full"
+          style={{ background: statusColors.Waiting }}
+          aria-label="Needs attention"
+        />
+      )}
       <ChevronRight size={14} className="muted" />
     </button>
   );
@@ -408,55 +449,176 @@ type Open = {
   select: (selection: Selection | null) => void;
   openService: (service: string) => void;
   openForm: (form: FormTarget) => void;
+  openTools: (node: string) => void;
 };
 
-function FlowDetails({ flow, select, openForm }: { flow: Flow } & Open) {
-  const { graph, canEdit } = useFactory();
+function Step({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="grid grid-cols-[48px_1fr] gap-2 border-t border-line px-3 py-2.5 first:border-t-0">
+      <span className="pt-1 text-[10.5px] font-semibold tracking-[.08em] text-muted uppercase">
+        {label}
+      </span>
+      <div className="min-w-0">{children}</div>
+    </div>
+  );
+}
+
+function FlowDetails({ flow, select, openForm, openTools }: { flow: Flow } & Open) {
+  const factory = useFactory();
+  const { graph, canEdit } = factory;
   const { icon: Icon, label, meaning } = flowKinds[flow.type];
+  const from = graph.agents.get(flow.from);
+  const to = graph.agents.get(flow.to);
+  const issue = flowIssue(flow, factory);
+  const next = graph.flows.filter((item) => item.from === flow.to && item.id !== flow.id);
+  const named = meaning
+    .replace("the second agent", to?.name ?? "the second agent")
+    .replace(/the first agent/i, from?.name ?? "The first agent")
+    .replace("the second", to?.name ?? "the second");
+  const agentButton = (agent: Agent) => (
+    <button
+      className="flex min-w-0 items-center gap-2 font-medium hover:underline"
+      onClick={() => select({ node: agentNode(agent).key })}
+    >
+      <Identity node={agentNode(agent)} size={22} />
+      <span className="truncate">{agent.name}</span>
+    </button>
+  );
+  const kind = (type: Flow["type"]) => (
+    <span className="ml-1.5 shrink-0 rounded-md border border-line px-1.5 text-[11px] leading-[18px] font-medium text-muted">
+      {flowKinds[type].label}
+    </span>
+  );
   return (
     <>
-      <div className="flex items-center gap-3">
-        <Icon size={20} className="text-accent" />
-        <h2 className="mr-auto text-xl font-semibold">{label}</h2>
+      <div className="flex shrink-0 items-center gap-3">
+        {to ? (
+          <Identity node={agentNode(to)} size={40} />
+        ) : (
+          <Icon size={20} className="text-accent" />
+        )}
+        <div className="mr-auto min-w-0">
+          <h2 className="line-clamp-2 text-base font-semibold tracking-tight wrap-anywhere">
+            {flowTitle(flow)}
+          </h2>
+          <div className="muted mt-0.5 truncate text-xs">
+            {to ? to.name + " · Owned by " + personName(graph, to.owner) : label}
+          </div>
+        </div>
         {canEdit && (
           <button className="chip text-xs" onClick={() => openForm({ kind: "flows", id: flow.id })}>
             <Pencil size={13} /> Edit
           </button>
         )}
       </div>
-      <p className="muted mt-2 leading-5">{meaning}</p>
-      <div className="mt-4">
+      {issue && (
+        <p className="mt-4 flex items-start gap-2 text-xs leading-5 font-medium text-warning">
+          <span
+            className="mt-2 size-1.5 shrink-0 rounded-full"
+            style={{ background: statusColors.Waiting }}
+          />
+          <span className="flex-1">{issue.text}</span>
+          <button
+            className="shrink-0 underline underline-offset-2"
+            onClick={() => openTools(agentNode(issue.agent).key)}
+          >
+            Review in Tools →
+          </button>
+        </p>
+      )}
+      <p className="mt-4 leading-relaxed">{named}</p>
+      <div className="mt-3">
         <Note>Saved and shown only. Flows don't start agents yet.</Note>
       </div>
-      <h3>Route</h3>
-      {(["from", "to"] as const).flatMap((end) => {
-        const id = flow[end];
-        const agent = graph.agents.get(id);
-        if (!agent) return [];
-        const node = agentNode(agent);
-        return [
-          <button className="row" key={end} onClick={() => select({ node: node.key })}>
-            <Identity node={node} size={36} />
-            <span className="flex-1">
-              <span className="muted block text-xs">{end === "from" ? "From" : "To"}</span>
-              {agent.name}
-            </span>
-            <ChevronRight size={15} className="muted" />
-          </button>,
-        ];
-      })}
-      {flow.when && (
+
+      <h3>How it runs</h3>
+      <div className="rounded-xl border border-line">
+        <Step label="When">
+          <div className="flex items-center">
+            {from ? agentButton(from) : <span className="font-medium">{flow.from}</span>}
+            {kind(flow.type)}
+          </div>
+          {flow.when && <p className="muted mt-1 text-xs">{flow.when}</p>}
+        </Step>
+        <Step label="Runs">
+          {to ? agentButton(to) : <span className="font-medium">{flow.to}</span>}
+          {flow.message && (
+            <p className="mt-2 rounded-lg border border-line bg-canvas px-3 py-2 text-xs leading-5 whitespace-pre-wrap">
+              <span className="muted mb-0.5 block text-[11px]">What it's told</span>
+              {flow.message}
+            </p>
+          )}
+        </Step>
+        {(next.length > 0 || (canEdit && graph.agents.size > 1)) && (
+          <Step label="Then">
+            {next.map((item) => (
+              <button
+                key={item.id}
+                className="flex w-full items-center rounded-md py-1 text-left hover:bg-hover"
+                onClick={() => select({ flow: item.id })}
+              >
+                <span className="min-w-0 flex-1">
+                  <span className="flex items-center">
+                    <span className="truncate font-medium">{agentName(graph, item.to)}</span>
+                    {kind(item.type)}
+                  </span>
+                  {item.when && <span className="muted block truncate text-xs">{item.when}</span>}
+                </span>
+                <ChevronRight size={14} className="muted shrink-0" />
+              </button>
+            ))}
+            {canEdit && graph.agents.size > 1 && (
+              <button
+                className="muted mt-1 flex items-center gap-1.5 text-xs hover:text-accent"
+                onClick={() =>
+                  openForm({ kind: "flows", id: null, preset: { from: flow.to, type: "handoff" } })
+                }
+              >
+                <Plus size={13} /> Add a next step
+              </button>
+            )}
+          </Step>
+        )}
+      </div>
+
+      {to && to.required.length > 0 && (
         <>
-          <h3>When</h3>
-          <p className="leading-relaxed">{flow.when}</p>
+          <h3 className="flex items-center">
+            Access it needs
+            <button
+              className="ml-auto text-xs font-medium tracking-normal text-accent normal-case hover:underline"
+              onClick={() => openTools(agentNode(to).key)}
+            >
+              Tools →
+            </button>
+          </h3>
+          {to.required.map((id) => {
+            const permission = graph.permissions.get(id);
+            const granted = to.allowed.includes(id);
+            return (
+              <div key={id} className="flex items-center gap-2.5 py-1.5 text-xs">
+                {permission && <IntegrationIcon name={permission.tool} />}
+                <span className="min-w-0 flex-1 truncate">
+                  {permission ? permission.action + " · " + permission.resource : id}
+                </span>
+                {granted ? (
+                  <Check size={13} className="text-accent" aria-label="Granted" />
+                ) : (
+                  <span className="font-semibold text-warning">Missing</span>
+                )}
+              </div>
+            );
+          })}
         </>
       )}
-      {flow.message && (
+
+      {to && (
         <>
-          <h3>Message</h3>
-          <p className="rounded-xl border border-line bg-canvas p-4 leading-relaxed whitespace-pre-wrap">
-            {flow.message}
-          </p>
+          <h3>{to.name} right now</h3>
+          {to.runs.slice(0, 3).map((run) => (
+            <RunRow key={chatKey(run)} run={run} select={select} />
+          ))}
+          {!to.runs.length && <p className="muted leading-5">Nothing running.</p>}
         </>
       )}
     </>
@@ -729,8 +891,10 @@ export function Directory({
   query: string;
   setQuery: (query: string) => void;
 } & Pick<Open, "select" | "openForm">) {
-  const { graph } = useFactory();
+  const factory = useFactory();
+  const { graph, canEdit, viewer } = factory;
   const project = useProjectTitle();
+  const [show, setShow] = useState<"All" | "Needs attention" | "Mine">("All");
   const everything = mode === "Search";
   const matches = (value: string) => value.toLowerCase().includes(query.toLowerCase().trim());
   const agents =
@@ -766,6 +930,27 @@ export function Directory({
               ].join(" "),
             ),
         );
+  const owned = (flow: Flow) =>
+    [flow.from, flow.to].some((id) => graph.agents.get(id)?.owner === viewer);
+  const shown = flows.filter((flow) =>
+    show === "Needs attention" ? needsLook(flow, factory) : show === "Mine" ? owned(flow) : true,
+  );
+  // The team of the agent a flow leads to, in the order teams sit on the graph.
+  const teams = new Map<string, { name: string; flows: Flow[] }>();
+  for (const flow of shown) {
+    const agent = graph.agents.get(flow.to);
+    const team = agent ? groupOf(graph, agent) : null;
+    const key = team?.kind === "team" ? team.key : "";
+    const group = teams.get(key) ?? {
+      name: team?.kind === "team" ? team.name : "Other",
+      flows: [],
+    };
+    group.flows.push(flow);
+    teams.set(key, group);
+  }
+  const order = (key: string) =>
+    key === "" ? graph.nodes.length : graph.nodes.findIndex((node) => node.key === key);
+  const grouped = [...teams.entries()].sort(([a], [b]) => order(a) - order(b));
   const company = mode === "People and places" || everything;
   const people = company ? graph.people.filter(({ name }) => matches(name)) : [];
   const places = company ? [...graph.places.values()].filter(({ name }) => matches(name)) : [];
@@ -774,6 +959,15 @@ export function Directory({
     : [];
   return (
     <Panel title={mode} back={back} close={close}>
+      {mode === "Flows" && canEdit && (
+        <button
+          className="primary mb-4 w-fit disabled:opacity-50"
+          disabled={graph.agents.size < 2}
+          onClick={() => openForm({ kind: "flows", id: null })}
+        >
+          <Plus size={14} /> New flow
+        </button>
+      )}
       <input
         autoFocus
         type="search"
@@ -781,8 +975,32 @@ export function Directory({
         onChange={(e) => setQuery(e.target.value)}
         className="shrink-0 rounded-lg border border-line bg-canvas px-3 py-2.5"
         aria-label="Search"
-        placeholder={everything ? "Search agents, chats, flows or people…" : "Search…"}
+        placeholder={
+          everything
+            ? "Search agents, chats, flows or people…"
+            : mode === "Flows"
+              ? "Find a flow, agent or event…"
+              : "Search…"
+        }
       />
+      {mode === "Flows" && (
+        <div className="mt-2 flex shrink-0 gap-0.5 text-xs">
+          {(["All", "Needs attention", ...(viewer ? (["Mine"] as const) : [])] as const).map(
+            (option) => (
+              <button
+                key={option}
+                className="segment h-[26px] px-2"
+                aria-pressed={show === option}
+                onClick={() => setShow(option)}
+              >
+                {option}
+                {option === "Needs attention" &&
+                  " " + flows.filter((flow) => needsLook(flow, factory)).length}
+              </button>
+            ),
+          )}
+        </div>
+      )}
       {agents.length > 0 && <h3>Agents · {agents.length}</h3>}
       {agents.map((agent) => (
         <AgentRow key={agent.id} agent={agent} open={() => select({ node: "agent." + agent.id })} />
@@ -791,10 +1009,23 @@ export function Directory({
       {chats.map(({ key, runs }) => (
         <RunRow key={key} run={runs[0]!} select={select} />
       ))}
-      {flows.length > 0 && <h3>Flows · {flows.length}</h3>}
-      {flows.map((flow) => (
-        <FlowRow key={flow.id} flow={flow} open={() => select({ flow: flow.id })} />
-      ))}
+      {mode === "Flows"
+        ? grouped.map(([key, group]) => (
+            <section key={key}>
+              <h3>{group.name}</h3>
+              {group.flows.map((flow) => (
+                <FlowRow key={flow.id} flow={flow} open={() => select({ flow: flow.id })} />
+              ))}
+            </section>
+          ))
+        : flows.length > 0 && (
+            <>
+              <h3>Flows · {flows.length}</h3>
+              {flows.map((flow) => (
+                <FlowRow key={flow.id} flow={flow} open={() => select({ flow: flow.id })} />
+              ))}
+            </>
+          )}
       {people.length > 0 && <h3>People · {people.length}</h3>}
       {people.map((person) => (
         <button
@@ -835,9 +1066,13 @@ export function Directory({
           </button>
         );
       })}
-      {!agents.length && !chats.length && !flows.length && !people.length && !places.length && (
-        <p className="muted mt-5">{query ? `No results for “${query}”` : "Nothing here yet"}</p>
-      )}
+      {!agents.length &&
+        !chats.length &&
+        !(mode === "Flows" ? shown : flows).length &&
+        !people.length &&
+        !places.length && (
+          <p className="muted mt-5">{query ? `No results for “${query}”` : "Nothing here yet"}</p>
+        )}
     </Panel>
   );
 }
