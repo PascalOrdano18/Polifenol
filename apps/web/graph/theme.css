@@ -2,6 +2,9 @@
  * The agent graph's own look, kept inside .factory-graph. It follows the app's light and dark
  * theme. muted, accent and warning are names the app has too, so they are set again in here.
  */
+/* Vite can transform this file on its own during development, outside the app stylesheet. */
+@import "tailwindcss/theme.css" layer(theme);
+
 @theme {
   --color-canvas: #f8f9fb;
   --color-panel: #fff;
@@ -34,7 +37,7 @@
       outline-offset: 2px;
     }
     & h3:not(.orchestrator-chat *) {
-      @apply mt-6 mb-2 text-[11px] font-semibold tracking-widest text-muted uppercase;
+      @apply mt-6 mb-2 text-[11px] font-semibold tracking-widest text-(--muted) uppercase;
     }
   }
   .dark .factory-graph {
@@ -183,7 +186,7 @@
       color: var(--color-muted);
     }
     .tab {
-      @apply flex items-center justify-center gap-2 border-b-2 border-transparent px-1 py-3 font-medium text-muted hover:text-ink aria-pressed:border-accent aria-pressed:text-accent;
+      @apply flex items-center justify-center gap-2 border-b-2 border-transparent px-1 py-3 font-medium text-(--muted) hover:text-ink aria-pressed:border-(--contrast-accent) aria-pressed:text-(--contrast-accent);
     }
     .floating,
     .menu {
@@ -199,7 +202,7 @@
       @apply px-2 py-2;
     }
     .segment {
-      @apply flex h-[30px] items-center gap-2 rounded-md px-3 text-muted hover:text-ink hover:bg-hover aria-pressed:bg-hover aria-pressed:text-ink;
+      @apply flex h-[30px] items-center gap-2 rounded-md px-3 text-(--muted) hover:text-ink hover:bg-hover aria-pressed:bg-hover aria-pressed:text-ink;
     }
     .row {
       @apply flex w-full shrink-0 items-center gap-3 rounded-lg px-1 py-3 text-left hover:bg-hover;
