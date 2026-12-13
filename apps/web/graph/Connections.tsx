@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { Button } from "../src/components/ui/button";
 import { useFactory } from "./context";
+import { AgentConnections } from "./AgentConnections";
 import { type Agent, agentNode, groupOf, personName } from "./factory";
 import type { FormTarget } from "./Form";
 import { GrantNotice, matches, SearchBox, useGrants } from "./grants";
@@ -194,7 +195,9 @@ function AgentAccess({
 
 export function Connections({ back, ...props }: Props) {
   const gt = useGT();
-  const [showServices, setShowServices] = useState(props.initialService !== "");
+  const [tab, setTab] = useState<"integrations" | "agents" | "services">(
+    props.initialService === "" ? "integrations" : "services",
+  );
   return (
     <section
       aria-label="Company connections"
@@ -209,8 +212,8 @@ export function Connections({ back, ...props }: Props) {
           variant="ghost"
           size="sm"
           className="text-muted aria-pressed:bg-hover aria-pressed:text-ink"
-          aria-pressed={!showServices}
-          onClick={() => setShowServices(false)}
+          aria-pressed={tab === "integrations"}
+          onClick={() => setTab("integrations")}
         >
           <T>Integrations</T>
         </Button>
@@ -218,13 +221,28 @@ export function Connections({ back, ...props }: Props) {
           variant="ghost"
           size="sm"
           className="text-muted aria-pressed:bg-hover aria-pressed:text-ink"
-          aria-pressed={showServices}
-          onClick={() => setShowServices(true)}
+          aria-pressed={tab === "agents"}
+          onClick={() => setTab("agents")}
+        >
+          <T>Agents</T>
+        </Button>
+        <Button
+          variant="ghost"
+          size="sm"
+          className="text-muted aria-pressed:bg-hover aria-pressed:text-ink"
+          aria-pressed={tab === "services"}
+          onClick={() => setTab("services")}
         >
           <T>Graph services</T>
         </Button>
       </div>
-      {showServices ? <GraphServices {...props} /> : <Integrations />}
+      {tab === "services" ? (
+        <GraphServices {...props} />
+      ) : tab === "agents" ? (
+        <AgentConnections inspect={props.inspect} />
+      ) : (
+        <Integrations />
+      )}
     </section>
   );
 }
