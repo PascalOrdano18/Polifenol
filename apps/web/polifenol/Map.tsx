@@ -31,6 +31,7 @@ import {
   pending,
   team,
 } from "./factory";
+import type { Access } from "./permissions";
 import { PullRequestGlyph } from "../src/components/pullRequest/pullRequestIcons";
 import { Identity, IntegrationIcon, PullButton } from "./Identity";
 
@@ -57,6 +58,7 @@ export type Filters = {
 type Point = { x: number; y: number };
 type Placed = Node & { size: number; visibility: number };
 type MapProps = {
+  access: Access;
   focusedPull: PullRequest | null;
   openPull: (pr: PullRequest) => void;
   offsets: Record<string, Point>;
@@ -65,7 +67,7 @@ type MapProps = {
   scope: Node | null;
   enter: (node: Node | null) => void;
   selected: Selection | null;
-  select: (selection: Selection | null) => void;
+  select: (selection: Selection | null, tab?: string) => void;
   viewer: Person;
   decisions: Decisions;
   filters: Filters;
@@ -273,6 +275,7 @@ function Wire({
 }
 
 function GraphNode({
+  access,
   node,
   open,
   expand,
@@ -295,7 +298,8 @@ function GraphNode({
   viewer: Person;
   zoom: number;
   small: boolean;
-  select: (selection: Selection) => void;
+  select: MapProps["select"];
+  access: Access;
   focusedPull: PullRequest | null;
   openPull: (pr: PullRequest) => void;
 }) {
@@ -304,8 +308,11 @@ function GraphNode({
   const mine = pending(node, decisions, viewer).length > 0;
   const status = nodeStatus(node, decisions);
   const wait = pending(node, decisions)[0]?.request;
-  const provider = node.name === "Slack Intake" || node.name === "GitHub Sync";
-  const logos = provider ? [] : integrations(node).filter((tool) => tool !== "Agents");
+  const logos = integrations(node, access).filter(
+    (tool) =>
+      !(node.name === "Slack Intake" && tool === "Slack") &&
+      !(node.name === "GitHub Sync" && tool === "GitHub"),
+  );
   const prs = openPulls(node);
   const working = members.find((member) => member.name === focusedPull?.activeAgent);
   const disabled = node.visibility < 0.5;
@@ -378,7 +385,7 @@ function GraphNode({
         <button
           className="absolute -top-7 left-1/2 flex -translate-x-1/2 items-center gap-1.5 rounded-md border border-accent/50 bg-panel px-2 py-1 text-[11px] font-semibold whitespace-nowrap text-accent hover:bg-hover"
           aria-label={"Open chat with " + working.name}
-          onClick={() => select({ node: nodeFor(working.name) })}
+          onClick={() => select({ node: nodeFor(working.name) }, "Chat")}
         >
           <MessageSquare size={12} />
           {cluster ? working.name : "Open chat"}
@@ -390,9 +397,12 @@ function GraphNode({
         >
           {logos.length > 0 && (
             <span className="flex shrink-0 items-center gap-1 rounded bg-canvas px-1 py-0.5">
-              {logos.map((tool) => (
+              {logos.slice(0, 3).map((tool) => (
                 <IntegrationIcon key={tool} name={tool} size={13} />
               ))}
+              {logos.length > 3 && (
+                <span className="text-[10px] text-muted">+{logos.length - 3}</span>
+              )}
             </span>
           )}
           {prs.map((pr) => (
@@ -432,6 +442,7 @@ function Cursor({ person, node }: { person: Person; node: Placed }) {
 }
 
 export function FactoryMap({
+  access,
   offsets,
   focusedPull,
   openPull,
@@ -525,7 +536,7 @@ export function FactoryMap({
   const matchesPull = (node: Node) => !focusedPull || openPulls(node).includes(focusedPull);
   const involved = (node: Placed) =>
     !filters.integration ||
-    integrations(node).some((tool) => tool.startsWith(filters.integration!));
+    integrations(node, access).some((tool) => tool.startsWith(filters.integration!));
   const relevant = (node: Placed) =>
     matchesPull(node) &&
     involved(node) &&
@@ -683,6 +694,7 @@ export function FactoryMap({
               focusedPull={focusedPull}
               openPull={openPull}
               select={select}
+              access={access}
               selected={active(node) || (!!focusedPull && matchesPull(node))}
               muted={(filters.mine && !mine(node)) || !relevant(node)}
               open={() => {

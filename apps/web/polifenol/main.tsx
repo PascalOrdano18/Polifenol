@@ -26,6 +26,7 @@ import {
   pullRequests,
   team,
 } from "./factory";
+import type { Access } from "./permissions";
 import { FactoryMap, type Filters } from "./Map";
 import { IntegrationIcon } from "./Identity";
 import { PullRequestGlyph } from "../src/components/pullRequest/pullRequestIcons";
@@ -109,6 +110,7 @@ function App() {
   const [filters, setFilters] = useState(defaults);
   const [popup, setPopup] = useState<"team" | "filters" | "scope" | null>(null);
   const [chats, setChats] = useState<Chats>({});
+  const [access, setAccess] = useState<Access>({});
   const [decisions, setDecisions] = useState<Decisions>({});
   const [reset, setReset] = useState(0);
   const [layouts, setLayouts] = useState<Record<string, Record<string, { x: number; y: number }>>>(
@@ -123,8 +125,8 @@ function App() {
   function updatePage(change: Partial<Page>) {
     setHistory((current) => [...current.slice(0, -1), { ...page, ...change }]);
   }
-  function select(value: Selection | null) {
-    setHistory((current) => (value ? [...current, { ...home, selected: value }] : []));
+  function select(value: Selection | null, tab = "Tools") {
+    setHistory((current) => (value ? [...current, { ...home, selected: value, tab }] : []));
     setPopup(null);
   }
   function enter(node: Node | null) {
@@ -400,7 +402,7 @@ function App() {
               })
             }
             resetLayout={() => setLayouts((current) => ({ ...current, [layoutKey]: {} }))}
-            {...{ viewer, decisions, selected, select, scope, enter, filters }}
+            {...{ viewer, decisions, selected, select, scope, enter, filters, access }}
           />
         </section>
         {directory && (
@@ -412,13 +414,25 @@ function App() {
             query={page.query}
             setQuery={(query) => updatePage({ query })}
             close={() => select(null)}
-            {...{ viewer, decisions, select, openPull }}
+            {...{ viewer, decisions, select, openPull, access }}
           />
         )}
         {selected && (
           <Inspector
             key={"event" in selected ? selected.event.trigger : selected.node.name}
-            {...{ selected, select, openPull, viewer, decisions, enter, chats, back, expanded }}
+            {...{
+              selected,
+              select,
+              openPull,
+              viewer,
+              decisions,
+              enter,
+              chats,
+              back,
+              expanded,
+              access,
+            }}
+            changeAccess={(agent, ids) => setAccess((current) => ({ ...current, [agent]: ids }))}
             tab={page.tab}
             setTab={(tab) => updatePage({ tab })}
             maximize={() => setHistory((current) => [...current, { ...page, expanded: true }])}

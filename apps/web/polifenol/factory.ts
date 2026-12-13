@@ -1,3 +1,4 @@
+import { assignment, granted, permissions, type Access, type Assignment } from "./permissions";
 import julia from "./julia.jpg";
 import mateo from "./mateo.jpg";
 import sofia from "./sofia.jpg";
@@ -16,7 +17,7 @@ export type Agent = {
   name: string;
   owner: Person;
   model: string;
-  tools: string[];
+  assignments: Assignment[];
   task: string;
   request?: { person: Person; text: string };
   idle?: boolean;
@@ -45,7 +46,10 @@ export const factory: Node[] = [
         name: "Slack Intake",
         owner: "Sofia",
         model: sonnet,
-        tools: ["Slack · Read", "Linear · Create issues"],
+        assignments: [
+          assignment("Capture product requests", "readRequests"),
+          assignment("Open a tracking issue", "createIssues"),
+        ],
         task: "I picked up a request in #product for a CSV export and opened POL-184.",
       },
     ],
@@ -60,21 +64,30 @@ export const factory: Node[] = [
         name: "Planner",
         owner: "Julia",
         model: opus,
-        tools: ["Linear · Write", "Notion · Read"],
+        assignments: [
+          assignment("Read the export spec", "readSpec"),
+          assignment("Break work into subtasks", "createSubtasks"),
+        ],
         task: "I split POL-184 into two tasks for the export endpoint and the download button.",
       },
       {
         name: "Researcher",
         owner: "Sofia",
         model: sonnet,
-        tools: ["Notion · Read", "Slack · Read"],
+        assignments: [
+          assignment("Review interviews", "readResearch"),
+          assignment("Collect customer feedback", "readFeedback"),
+        ],
         task: "I found three teams that requested exports with the same date filters.",
       },
       {
         name: "Designer",
         owner: "Julia",
         model: sonnet,
-        tools: ["Figma · Write", "Linear · Comment"],
+        assignments: [
+          assignment("Design the export button", "editDesign"),
+          assignment("Share the design", "commentIssue"),
+        ],
         task: "I drafted the download interaction in Figma. Julia, can you review the button placement?",
         request: { person: "Julia", text: "Review the download interaction for POL-184." },
       },
@@ -90,7 +103,10 @@ export const factory: Node[] = [
         name: "GitHub Sync",
         owner: "Mateo",
         model: sonnet,
-        tools: ["GitHub · Read", "Linear · Write"],
+        assignments: [
+          assignment("Sync check results", "readPulls"),
+          assignment("Link PRs to the issue", "readPulls", "linkPulls"),
+        ],
         task: "I linked pull request #842 to POL-184 and synced the latest check results.",
         idle: true,
       },
@@ -106,21 +122,31 @@ export const factory: Node[] = [
         name: "Frontend",
         owner: "Julia",
         model: codex,
-        tools: ["GitHub · Write", "Figma · Read"],
+        assignments: [
+          assignment("Inspect toolbar designs", "readDesign"),
+          assignment("Build the export button", "editWeb"),
+        ],
         task: "I added the Export button to the reports toolbar in pull request #842.",
       },
       {
         name: "Backend",
         owner: "Mateo",
         model: codex,
-        tools: ["GitHub · Write", "Linear · Comment"],
+        assignments: [
+          assignment("Implement CSV export", "editApi"),
+          assignment("Cover export edge cases", "editTests"),
+          assignment("Post API updates", "commentIssue"),
+        ],
         task: "I implemented the CSV endpoint and added coverage for empty reports.",
       },
       {
         name: "Code Review",
         owner: "Pascal",
         model: opus,
-        tools: ["GitHub · Review"],
+        assignments: [
+          assignment("Inspect PR changes", "readPulls"),
+          assignment("Review submitted changes", "readPulls", "review"),
+        ],
         task: "I’m checking #843 against the merged changes for v2.8.0 and verifying the release links.",
       },
     ],
@@ -135,7 +161,11 @@ export const factory: Node[] = [
         name: "Orchestrator",
         owner: "Pascal",
         model: opus,
-        tools: ["Linear · Write", "Slack · Post", "Agents · Delegate"],
+        assignments: [
+          assignment("Update delivery status", "updateStatus"),
+          assignment("Send progress updates", "postUpdates"),
+          assignment("Coordinate QA and staging", "delegate"),
+        ],
         task: "I coordinated POL-184 across Product and Engineering. QA passed and the release is waiting on approvals.",
       },
     ],
@@ -150,7 +180,10 @@ export const factory: Node[] = [
         name: "Policy Agent",
         owner: "Pascal",
         model: opus,
-        tools: ["GitHub · Read", "Linear · Comment"],
+        assignments: [
+          assignment("Verify export columns", "readColumns"),
+          assignment("Report the policy decision", "commentIssue"),
+        ],
         task: "The CSV export includes team names. Can we include that column in the public release?",
         request: { person: "Pascal", text: "Approve the team name column for CSV exports." },
       },
@@ -158,14 +191,14 @@ export const factory: Node[] = [
         name: "Compliance",
         owner: "Sofia",
         model: sonnet,
-        tools: ["Notion · Read"],
+        assignments: [assignment("Compare export requirements", "readPolicy", "readSpec")],
         task: "I compared the new export format with our data handling policy.",
       },
       {
         name: "Audit Log",
         owner: "Mateo",
         model: sonnet,
-        tools: ["Linear · Comment"],
+        assignments: [assignment("Record the review decision", "commentIssue")],
         task: "I recorded the review of POL-184 in the audit log.",
         idle: true,
       },
@@ -181,7 +214,10 @@ export const factory: Node[] = [
         name: "QA Agent",
         owner: "Julia",
         model: codex,
-        tools: ["Playwright · Run", "GitHub · Comment"],
+        assignments: [
+          assignment("Verify PR previews", "runTests"),
+          assignment("Report test results", "commentPull"),
+        ],
         task: "All 26 export scenarios passed. I’m checking that #842 hides team names when the viewer lacks permission.",
       },
     ],
@@ -196,21 +232,21 @@ export const factory: Node[] = [
         name: "Build Agent",
         owner: "Mateo",
         model: codex,
-        tools: ["GitHub Actions · Run"],
+        assignments: [assignment("Build a release preview", "runPreview")],
         task: "I built the release candidate for #842 and published the preview.",
       },
       {
         name: "Observability",
         owner: "Mateo",
         model: sonnet,
-        tools: ["Datadog · Read"],
+        assignments: [assignment("Check staging latency", "readMetrics")],
         task: "I checked staging latency after the CSV update. The median is 85 ms.",
       },
       {
         name: "Cost Monitor",
         owner: "Pascal",
         model: sonnet,
-        tools: ["Cloud billing · Read"],
+        assignments: [assignment("Track preview spend", "readCosts")],
         task: "Preview usage is within this week's budget.",
         idle: true,
       },
@@ -226,7 +262,11 @@ export const factory: Node[] = [
         name: "Release Manager",
         owner: "Mateo",
         model: sonnet,
-        tools: ["GitHub · Releases", "Slack · Post"],
+        assignments: [
+          assignment("Write release notes", "releaseNotes"),
+          assignment("Prepare the draft release", "stageRelease"),
+          assignment("Announce the rollout", "announceRelease"),
+        ],
         task: "Release v2.8.0 is staged. Can I schedule rollout for 16:00 once all reviews pass?",
         request: { person: "Pascal", text: "Authorize the 16:00 rollout window for v2.8.0." },
       },
@@ -479,9 +519,11 @@ export function openPulls(node: Node) {
   return pullRequests.filter((pr) => node.members.some((agent) => pr.agents.includes(agent.name)));
 }
 
-export function integrations(node: Node) {
+export function integrations(node: Node, access: Access) {
   return [
-    ...new Set(node.members.flatMap((agent) => agent.tools.map((tool) => tool.split(" · ")[0]!))),
+    ...new Set(
+      node.members.flatMap((agent) => granted(agent, access).map((id) => permissions[id].tool)),
+    ),
   ];
 }
 

@@ -31,7 +31,9 @@ import {
 } from "./factory";
 import { PullDetails, PullList } from "./PullRequests";
 import { eventIcons, statusColors } from "./Map";
-import { Identity, IntegrationIcon } from "./Identity";
+import { Identity } from "./Identity";
+import { ToolAccess } from "./ToolAccess";
+import { granted, permissions, type Access, type PermissionId } from "./permissions";
 
 export function Avatar({ person }: { person: Person }) {
   const { color, photo } = team[person];
@@ -107,6 +109,7 @@ function Panel({
   close,
   children,
   expanded = false,
+  tools = false,
   maximize,
 }: {
   title: string;
@@ -114,6 +117,7 @@ function Panel({
   close: () => void;
   children: ReactNode;
   expanded?: boolean;
+  tools?: boolean;
   maximize?: (() => void) | undefined;
 }) {
   return (
@@ -129,7 +133,7 @@ function Panel({
         {maximize && (
           <button
             className="tool"
-            aria-label={expanded ? "Restore chat" : "Maximize chat"}
+            aria-label={(expanded ? "Restore " : "Maximize ") + (tools ? "permissions" : "chat")}
             onClick={expanded ? back : maximize}
           >
             {expanded ? <Minimize2 /> : <Maximize2 />}
@@ -140,7 +144,7 @@ function Panel({
         </button>
       </div>
       <div
-        className={`mx-auto flex min-h-0 w-full max-w-[800px] flex-1 flex-col px-5 ${maximize ? "" : "overflow-y-auto py-5"}`}
+        className={`mx-auto flex min-h-0 w-full ${tools ? "access-panel max-w-[1200px]" : "max-w-[800px]"} flex-1 flex-col px-5 ${maximize ? "" : "overflow-y-auto py-5"}`}
       >
         {children}
       </div>
@@ -159,7 +163,9 @@ type InspectorProps = {
   setTab: (tab: string) => void;
   draft: string;
   setDraft: (value: string) => void;
-  select: (selection: Selection | null) => void;
+  access: Access;
+  changeAccess: (agent: string, ids: PermissionId[]) => void;
+  select: (selection: Selection | null, tab?: string) => void;
   openPull: (pr: PullRequest) => void;
   enter: (node: Node) => void;
   viewer: Person;
@@ -379,14 +385,22 @@ export function Inspector(props: InspectorProps) {
   const status = nodeStatus(node, decisions);
   const list = connections(node);
   const chat = !cluster && tab === "Chat";
+  const tools = !cluster && tab === "Tools";
   const pulls = openPulls(node);
   return (
     <Panel
-      title={cluster ? "Cluster details" : expanded ? "Chat with " + agent.name : "Agent details"}
+      title={
+        cluster
+          ? "Cluster details"
+          : expanded
+            ? (tools ? "Permissions for " : "Chat with ") + agent.name
+            : "Agent details"
+      }
       {...{ close, back, expanded }}
-      maximize={chat ? maximize : undefined}
+      tools={tools}
+      maximize={chat || tools ? maximize : undefined}
     >
-      <div className={`flex shrink-0 items-center gap-3 ${chat ? "pt-5" : ""}`}>
+      <div className={`flex shrink-0 items-center gap-3 ${chat || tools ? "pt-5" : ""}`}>
         <Identity node={node} size={40} />
         <div className="mr-auto">
           <h2 className="text-base font-semibold tracking-tight">{node.name}</h2>
@@ -433,7 +447,7 @@ export function Inspector(props: InspectorProps) {
       ) : (
         !expanded && (
           <div className="mt-3 flex shrink-0 gap-4 border-b border-line">
-            {["Chat", "Connections", "Tools"].map((item) => (
+            {["Tools", "Chat", "Connections"].map((item) => (
               <button
                 key={item}
                 className="tab"
@@ -448,22 +462,13 @@ export function Inspector(props: InspectorProps) {
       )}
       {expanded && <hr className="mt-5 border-line" />}
       {chat && <Chat {...props} agent={agent} />}
-      {!cluster && tab === "Tools" && (
-        <>
-          <h3>Provider</h3>
-          {agent.model}
-          <h3>Tool permissions</h3>
-          {agent.tools.map((tool) => {
-            const [name, permission] = tool.split(" · ");
-            return (
-              <div key={tool} className="flex items-center gap-2 border-b border-line py-3">
-                <IntegrationIcon name={name!} />
-                {name}
-                <span className="muted ml-auto">{permission}</span>
-              </div>
-            );
-          })}
-        </>
+      {tools && (
+        <ToolAccess
+          agent={agent}
+          allowed={granted(agent, props.access)}
+          change={(ids) => props.changeAccess(agent.name, ids)}
+          expanded={expanded}
+        />
       )}
       {(cluster || tab === "Connections") && (
         <>
@@ -484,6 +489,7 @@ export function Inspector(props: InspectorProps) {
 }
 
 export function Directory({
+  access,
   openPull,
   mode,
   pull,
@@ -501,12 +507,12 @@ export function Directory({
   query: string;
   setQuery: (query: string) => void;
   close: () => void;
-} & Pick<InspectorProps, "viewer" | "decisions" | "select" | "openPull">) {
+} & Pick<InspectorProps, "viewer" | "decisions" | "select" | "openPull" | "access">) {
   const matches = (value: string) => value.toLowerCase().includes(query.toLowerCase().trim());
   if (pull) {
     return (
       <Panel title={"Pull request #" + pull.number} back={back} close={close}>
-        <PullDetails pr={pull} openChat={(name) => select({ node: nodeFor(name) })} />
+        <PullDetails pr={pull} openChat={(name) => select({ node: nodeFor(name) }, "Chat")} />
       </Panel>
     );
   }
@@ -553,7 +559,10 @@ export function Directory({
               agent.name,
               agent.model,
               agent.owner,
-              ...agent.tools,
+              ...granted(agent, access).map((id) => {
+                const { tool, action, resource } = permissions[id];
+                return [tool, action, resource].join(" ");
+              }),
               ...openPulls(nodeFor(agent.name)).map((pr) => "#" + pr.number + " " + pr.title),
               groupOf(agent.name).name,
             ].join(" "),

@@ -17,6 +17,23 @@
   --font-sans: "Inter Variable", sans-serif;
 }
 
+@media (max-height: 540px) {
+  .access-panel {
+    overflow-y: auto;
+  }
+  .access-panel .permission-editor {
+    flex: none;
+  }
+  .access-panel .permission-list {
+    overflow: visible;
+  }
+  .access-panel [role="status"] {
+    position: sticky;
+    bottom: 0;
+    background: var(--color-panel);
+  }
+}
+
 @layer base {
   body {
     font-size: 13px;
