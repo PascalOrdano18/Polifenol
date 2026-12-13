@@ -41,6 +41,7 @@ import {
 } from "./factory";
 import { providerNames, type Access, type Provider, type PermissionId } from "./permissions";
 import { Connections } from "./Connections";
+import { demoSource, useLiveSource } from "./live";
 import { Automations, describeRule, examples, newRule, type Automation } from "./Automations";
 import { activityAt, initialTick, stepMs, advance, playbackAt, type Playback } from "./activity";
 import { FactoryMap, initialView, type Filters } from "./Map";
@@ -241,6 +242,7 @@ function App({ restored }: { restored: GraphSnapshot | null }) {
   );
   const [chats, setChats] = useState<Chats>(saved?.chats ?? {});
   const [access, setAccess] = useState<Access>(restored?.access ?? {});
+  const live = useLiveSource();
   const [rules, setRules] = useState(restored?.rules ?? examples);
   const preview = page.rule && describeRule(page.rule, access);
   const [decisions, setDecisions] = useState<Decisions>(saved?.decisions ?? {});
@@ -702,11 +704,17 @@ function App({ restored }: { restored: GraphSnapshot | null }) {
         {connectionsPage?.service && (
           <div hidden={!page.service} className="absolute inset-0 z-10">
             <Connections
-              key={history.indexOf(connectionsPage)}
+              // Remounted when live data arrives, so it opens on a service that exists there.
+              key={history.indexOf(connectionsPage) + ":" + (live.source ? "live" : "demo")}
               initialService={connectionsPage.service}
-              {...{ access, changeAccess, back }}
+              source={
+                live.source ??
+                demoSource(access, (name, ids) => changeAccess(name, ids as PermissionId[]))
+              }
+              settingsUrl={live.settingsUrl}
+              {...{ back }}
               highlight={(service) => {
-                setFilters({ ...defaults, integration: service });
+                setFilters({ ...defaults, integration: service as Provider });
                 enter(null);
               }}
               inspect={(agent) => select({ node: nodeFor(agent.name) })}

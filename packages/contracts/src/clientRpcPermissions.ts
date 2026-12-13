@@ -54,6 +54,16 @@ export const CLIENT_GUARDED_RPC_SCOPES = {
   [WS_METHODS.issuesSetState]: AuthSourceControlWriteScope,
   [WS_METHODS.issuesReact]: AuthSourceControlWriteScope,
   // A tracker credential and a project's binding are settings, saved under the same grant.
+  [WS_METHODS.agentDefinitionsSave]: AuthSettingsWriteScope,
+  [WS_METHODS.agentDefinitionsRemove]: AuthSettingsWriteScope,
+  [WS_METHODS.integrationsStartGitHubApp]: AuthSettingsWriteScope,
+  [WS_METHODS.integrationsRefreshGitHubApp]: AuthSettingsWriteScope,
+  [WS_METHODS.integrationsRemoveGitHubApp]: AuthSettingsWriteScope,
+  [WS_METHODS.integrationsConnectSlack]: AuthSettingsWriteScope,
+  [WS_METHODS.integrationsUpdateSlack]: AuthSettingsWriteScope,
+  [WS_METHODS.integrationsConnectLinear]: AuthSettingsWriteScope,
+  [WS_METHODS.integrationsConnectVercel]: AuthSettingsWriteScope,
+  [WS_METHODS.integrationsConnectEmail]: AuthSettingsWriteScope,
   [WS_METHODS.issueTrackersConnect]: AuthSettingsWriteScope,
   [WS_METHODS.issueTrackersBindProject]: AuthSettingsWriteScope,
   // Writing a guide runs a model on this environment's providers, which reading one does not.

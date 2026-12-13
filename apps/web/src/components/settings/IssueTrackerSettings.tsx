@@ -314,7 +314,8 @@ function TrackerRow({
 }
 
 /** One picker per project of this environment: which of the tracker's scopes it reads, if any. */
-function ProjectBindings({
+/** Shared with the agent integrations page, where a connected app links projects in place. */
+export function ProjectBindings({
   environmentId,
   tracker,
   bindings,
