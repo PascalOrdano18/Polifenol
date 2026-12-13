@@ -1,9 +1,12 @@
 export const newSessionUrl = "/?polifenol=new-session";
+export const liveUrl = "/?polifenol=live";
 export const graphUrl = "/polifenol/index.html";
 
 // Capture the entry URL before the router replaces it with the draft or pairing route.
 // Electron routes in the hash, so the launch intent lives in the document query on both clients.
-export const fromPolifenol =
+const intent =
   typeof window !== "undefined" &&
   window.location.pathname === "/" &&
-  new URLSearchParams(window.location.search).get("polifenol") === "new-session";
+  new URLSearchParams(window.location.search).get("polifenol");
+export const showLiveGraph = intent === "live";
+export const fromPolifenol = showLiveGraph || intent === "new-session";

@@ -425,7 +425,7 @@ export function Connections({
                         }}
                         onDragEnd={() => setDragging(null)}
                         onClick={() => setSelected(id)}
-                        className="flex w-full cursor-grab items-center gap-2 rounded-xl border border-line px-2 py-3 text-left hover:bg-hover active:cursor-grabbing aria-pressed:border-accent aria-pressed:bg-accent/5"
+                        className="flex w-full cursor-grab items-center gap-2 rounded-xl border border-line px-2 py-3 text-left transition-colors hover:bg-hover/55 active:cursor-grabbing aria-pressed:border-accent aria-pressed:bg-accent/5"
                       >
                         <GripVertical className="shrink-0 text-muted" size={16} />
                         <span className="grid min-w-0 flex-1 gap-1">

@@ -16,7 +16,7 @@ import { useEffect, useEffectEvent, useRef, useState } from "react";
 
 import { APP_DISPLAY_NAME, APP_VERSION } from "../branding";
 import { openCommandPalette } from "../commandPaletteBus";
-import { fromPolifenol } from "../polifenolSession";
+import { fromPolifenol, showLiveGraph } from "../polifenolSession";
 import { AppSidebarLayout } from "../components/AppSidebarLayout";
 import { CommandPalette } from "../components/CommandPalette";
 import { CustomSnoozeDialogHost, UseInAnotherAppDialogHost } from "../components/LazyRootDialogs";
@@ -265,7 +265,7 @@ function RootRouteBranch() {
             <EventRouter skipInitialBootstrapNavigation={returningFromWelcome || fromPolifenol} />
           ) : null}
           {appShell}
-          {fromPolifenol && pathname === "/" ? <PolifenolSessionLaunch /> : null}
+          {fromPolifenol && !showLiveGraph && pathname === "/" ? <PolifenolSessionLaunch /> : null}
         </FirstRunGate>
       )}
       {/* Above both shells and the router, so drafts survive navigation, including to /welcome. */}

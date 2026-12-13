@@ -1,11 +1,11 @@
-import { useLayoutEffect, useRef, type ReactNode } from "react";
+import { useGT } from "gt-react";
+import { lazy, Suspense, useRef, type ReactNode } from "react";
 import {
   ArrowLeft,
   ArrowRight,
-  ArrowUp,
-  Check,
   ChevronRight,
   Hand,
+  History,
   Maximize2,
   Minimize2,
   X,
@@ -19,7 +19,6 @@ import {
   nodeFor,
   nodeStatus,
   pending,
-  pullRequests,
   openPulls,
   team,
   type Agent,
@@ -30,6 +29,8 @@ import {
   type PullRequest,
   type Selection,
 } from "./factory";
+import type { Chats } from "./conversation";
+import type { Activity, Playback } from "./activity";
 import { PullDetails, PullList } from "./PullRequests";
 import { eventIcons, statusColors } from "./Map";
 import { Identity, IntegrationIcon } from "./Identity";
@@ -104,13 +105,15 @@ function AgentRow({
   );
 }
 
-function Panel({
+export function Panel({
   title,
   back,
   close,
   children,
   expanded = false,
   tools = false,
+  chat = false,
+  firstMessage,
   maximize,
 }: {
   title: string;
@@ -119,18 +122,26 @@ function Panel({
   children: ReactNode;
   expanded?: boolean;
   tools?: boolean;
+  chat?: boolean;
+  firstMessage?: () => void;
   maximize?: (() => void) | undefined;
 }) {
+  const gt = useGT();
   return (
     <aside
       aria-label={title}
-      className={`absolute inset-y-0 right-0 z-20 flex shrink-0 flex-col border-l border-line bg-panel shadow-[-4px_0_20px_#14192206] ${expanded ? "w-full" : "w-[min(100%,410px)] min-[1180px]:relative"}`}
+      className={`absolute inset-y-0 right-0 z-20 flex shrink-0 flex-col border-l border-line ${chat ? "bg-background text-foreground" : "bg-panel"} ${expanded ? "w-full" : chat ? "w-[min(100%,520px)] min-[1180px]:relative" : "w-[min(100%,410px)] min-[1180px]:relative"}`}
     >
-      <div className="flex items-center gap-2 border-b border-line px-3 py-2.5">
+      <div className="flex items-center gap-2 px-3 py-2.5">
         <button className="tool" aria-label="Back" onClick={back}>
           <ArrowLeft />
         </button>
         <h2 className="mr-auto font-medium text-ink">{title}</h2>
+        {chat && (
+          <button className="tool" aria-label={gt`Jump to first message`} onClick={firstMessage}>
+            <History />
+          </button>
+        )}
         {maximize && (
           <button
             className="tool"
@@ -145,7 +156,7 @@ function Panel({
         </button>
       </div>
       <div
-        className={`mx-auto flex min-h-0 w-full ${tools ? "access-panel max-w-[1200px]" : "max-w-[800px]"} flex-1 flex-col px-5 ${maximize ? "" : "overflow-y-auto py-5"}`}
+        className={`mx-auto flex min-h-0 w-full ${chat ? "" : tools ? "access-panel max-w-[1200px] px-5" : "max-w-[800px] px-5"} flex-1 flex-col ${maximize ? "" : "overflow-y-auto py-5"}`}
       >
         {children}
       </div>
@@ -153,9 +164,10 @@ function Panel({
   );
 }
 
-type ChatMessage = { id: number; author: Person; body: string; time: string };
-export type Chats = Record<string, ChatMessage[]>;
-type InspectorProps = {
+export type InspectorProps = {
+  pulls: PullRequest[];
+  theme: "light" | "dark";
+  automate: (event: Flow) => void;
   selected: Selection;
   back: () => void;
   expanded: boolean;
@@ -174,7 +186,8 @@ type InspectorProps = {
   decisions: Decisions;
   decide: (name: string, decision: Decisions[string] | null) => void;
   chats: Chats;
-  send: (agent: string, message: ChatMessage) => void;
+  playback: Playback;
+  send: (agent: string, body: string) => void;
 };
 
 function EventDetails({ event, select }: { event: Flow; select: InspectorProps["select"] }) {
@@ -207,177 +220,21 @@ function EventDetails({ event, select }: { event: Flow; select: InspectorProps["
   );
 }
 
-function Decision({
-  agent,
-  viewer,
-  decisions,
-  decide,
-}: { agent: Agent } & Pick<InspectorProps, "viewer" | "decisions" | "decide">) {
-  if (!agent.request) return null;
-  const mine = agent.request.person === viewer;
-  const answer = decisions[agent.name];
-  return (
-    <div className="mt-4 rounded-xl border border-warning/40 bg-notice p-3">
-      <div className="flex items-center gap-2 font-medium text-warning">
-        <Hand size={14} />
-        {answer ?? (mine ? "Needs you" : "Waiting on " + agent.request.person)}
-      </div>
-      <p className="mt-2 leading-relaxed">{agent.request.text}</p>
-      {mine && (
-        <div className="mt-3 flex items-center gap-2 text-xs">
-          {answer ? (
-            <button className="chip" onClick={() => decide(agent.name, null)}>
-              Reopen
-            </button>
-          ) : (
-            <>
-              <button className="primary" onClick={() => decide(agent.name, "Approved")}>
-                <Check size={13} /> Approve
-              </button>
-              <button className="chip" onClick={() => decide(agent.name, "Changes requested")}>
-                Request changes
-              </button>
-            </>
-          )}
-        </div>
-      )}
-    </div>
-  );
-}
-
-function Chat({
-  agent,
-  viewer,
-  chats,
-  draft,
-  setDraft,
-  send,
-  decide,
-  decisions,
-  select,
-  expanded,
-}: {
-  agent: Agent;
-} & Pick<
-  InspectorProps,
-  | "viewer"
-  | "chats"
-  | "draft"
-  | "setDraft"
-  | "send"
-  | "decide"
-  | "decisions"
-  | "select"
-  | "expanded"
->) {
-  const messages = chats[agent.name] ?? [];
-  const thread = useRef<HTMLDivElement>(null);
-  const incoming = events.find((event) => event.to === agent.name);
-  const node = nodeFor(agent.name);
-  useLayoutEffect(() => {
-    if (thread.current && messages.length) thread.current.scrollTop = thread.current.scrollHeight;
-  }, [messages.length]);
-
-  return (
-    <>
-      <div
-        ref={thread}
-        role="log"
-        aria-label="Conversation"
-        className={`min-h-0 flex-1 space-y-6 overflow-y-auto py-5 leading-[1.65] text-ink ${expanded ? "text-[15px] sm:py-9" : "text-sm"}`}
-      >
-        {incoming && (
-          <button
-            className="flex w-full items-start gap-3 text-left hover:text-ink"
-            onClick={() => select({ event: incoming })}
-          >
-            <Identity node={nodeFor(incoming.from)} size={30} />
-            <span className="flex-1">
-              <span className="mb-1 flex items-center gap-2 text-[13px] font-semibold text-ink">
-                {incoming.from}
-                <span className="muted text-xs font-normal">{incoming.kind}</span>
-                <ChevronRight size={13} className="muted" />
-              </span>
-              {incoming.message}
-            </span>
-          </button>
-        )}
-        <div className="flex items-start gap-3">
-          <Identity node={node} size={30} />
-          <div className="min-w-0 flex-1">
-            <div className="mb-1 flex items-center gap-2 text-[13px] font-semibold text-ink">
-              {agent.name}
-              <span className="muted text-xs font-normal">{agent.model}</span>
-            </div>
-            <p>{agent.task}</p>
-            <Decision {...{ agent, viewer, decisions, decide }} />
-          </div>
-        </div>
-        {messages.map((message) => (
-          <div key={message.id} className="flex items-start gap-3">
-            <Avatar person={message.author} />
-            <div className="min-w-0 flex-1">
-              <div className="mb-1 flex items-center gap-2 text-[13px] font-semibold text-ink">
-                {team[message.author].name}
-                <time className="muted text-xs font-normal">{message.time}</time>
-              </div>
-              <p className="break-words whitespace-pre-wrap">{message.body}</p>
-            </div>
-          </div>
-        ))}
-      </div>
-      <form
-        className="my-4 shrink-0 rounded-xl border border-line bg-panel p-3 shadow-sm focus-within:border-[#5374e0]"
-        onSubmit={(event) => {
-          event.preventDefault();
-          const body = draft.trim();
-          if (!body) return;
-          send(agent.name, {
-            id: messages.length + 1,
-            body,
-            author: viewer,
-            time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
-          });
-          setDraft("");
-        }}
-      >
-        <textarea
-          className="block max-h-[20dvh] min-h-12 w-full resize-none text-sm outline-none [field-sizing:content] placeholder:text-muted"
-          rows={2}
-          value={draft}
-          onChange={(event) => setDraft(event.target.value)}
-          aria-label="Message"
-          placeholder={"Message " + agent.name + "…"}
-          onKeyDown={(event) => {
-            if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
-              event.preventDefault();
-              event.currentTarget.form?.requestSubmit();
-            }
-          }}
-        />
-        <div className="mt-1 flex items-center gap-2">
-          <span className="muted mr-auto text-xs">Shift + Enter for a new line</span>
-          <button
-            aria-label="Send message"
-            disabled={!draft.trim()}
-            className="primary size-8 p-0 disabled:cursor-default disabled:bg-hover disabled:text-slate-400"
-          >
-            <ArrowUp size={17} />
-          </button>
-        </div>
-      </form>
-    </>
-  );
-}
+const AgentChat = lazy(() => import("./AgentChat"));
 
 export function Inspector(props: InspectorProps) {
   const { selected, select, viewer, decisions, enter, expanded, maximize, back, tab, setTab } =
     props;
+  const gt = useGT();
+  const historyRef = useRef<() => void>(null);
   const close = () => select(null);
   if ("event" in selected)
     return (
       <Panel title="Event details" {...{ close, back }}>
         <EventDetails event={selected.event} select={select} />
+        <button className="primary mt-6" onClick={() => props.automate(selected.event)}>
+          {gt`Automate this event`} <ArrowRight size={14} />
+        </button>
       </Panel>
     );
   const { node } = selected;
@@ -388,48 +245,57 @@ export function Inspector(props: InspectorProps) {
   const list = connections(node);
   const chat = !cluster && tab === "Chat";
   const tools = !cluster && tab === "Tools";
-  const pulls = openPulls(node);
+  const pulls = openPulls(node, props.pulls);
   return (
     <Panel
       title={
-        cluster
-          ? "Cluster details"
-          : expanded
-            ? (tools ? "Permissions for " : "Chat with ") + agent.name
-            : "Agent details"
+        chat
+          ? agent.name
+          : cluster
+            ? "Cluster details"
+            : expanded
+              ? "Permissions for " + agent.name
+              : "Agent details"
       }
       {...{ close, back, expanded }}
       tools={tools}
+      chat={chat}
+      firstMessage={() => historyRef.current?.()}
       maximize={chat || tools ? maximize : undefined}
     >
-      <div className={`flex shrink-0 items-center gap-3 ${chat || tools ? "pt-5" : ""}`}>
-        <Identity node={node} size={40} />
-        <div className="mr-auto">
-          <h2 className="text-base font-semibold tracking-tight">{node.name}</h2>
-          <div className="muted mt-0.5 flex items-center gap-1.5 text-xs">
-            <span className="size-1.5 rounded-full" style={{ background: statusColors[status] }} />
-            {status}
-            {!cluster && parent.members.length > 1 && (
-              <button
-                className="flex items-center gap-1 hover:text-ink"
-                onClick={() => select({ node: parent })}
-              >
-                · {parent.name}
-                <ArrowRight size={12} />
-              </button>
-            )}
-          </div>
-        </div>
-        {!cluster && (
-          <div className="flex items-center gap-2">
-            <Avatar person={agent.owner} />
-            <div className="text-xs">
-              <span className="muted block text-[11px]">Owner</span>
-              {agent.owner}
+      {!chat && (
+        <div className={`flex shrink-0 items-center gap-3 ${tools ? "pt-5" : ""}`}>
+          <Identity node={node} size={40} />
+          <div className="mr-auto">
+            <h2 className="text-base font-semibold tracking-tight">{node.name}</h2>
+            <div className="muted mt-0.5 flex items-center gap-1.5 text-xs">
+              <span
+                className="size-1.5 rounded-full"
+                style={{ background: statusColors[status] }}
+              />
+              {status}
+              {!cluster && parent.members.length > 1 && (
+                <button
+                  className="flex items-center gap-1 hover:text-ink"
+                  onClick={() => select({ node: parent })}
+                >
+                  · {parent.name}
+                  <ArrowRight size={12} />
+                </button>
+              )}
             </div>
           </div>
-        )}
-      </div>
+          {!cluster && (
+            <div className="flex items-center gap-2">
+              <Avatar person={agent.owner} />
+              <div className="text-xs">
+                <span className="muted block text-[11px]">Owner</span>
+                {agent.owner}
+              </div>
+            </div>
+          )}
+        </div>
+      )}
       {cluster ? (
         <>
           <button className="chip mt-5" onClick={() => enter(node)}>
@@ -448,7 +314,7 @@ export function Inspector(props: InspectorProps) {
         </>
       ) : (
         !expanded && (
-          <div className="mt-3 flex shrink-0 gap-4 border-b border-line">
+          <div className={`flex shrink-0 gap-4 ${chat ? "px-5" : "mt-3"}`}>
             {["Tools", "Chat", "Connections"].map((item) => (
               <button
                 key={item}
@@ -462,8 +328,16 @@ export function Inspector(props: InspectorProps) {
           </div>
         )
       )}
-      {expanded && <hr className="mt-5 border-line" />}
-      {chat && <Chat {...props} agent={agent} />}
+      {expanded && tools && <hr className="mt-5 border-line" />}
+      {chat && (
+        <Suspense
+          fallback={
+            <div role="status" className="m-auto text-sm text-muted">{gt`Loading the thread…`}</div>
+          }
+        >
+          <AgentChat key={viewer} historyRef={historyRef} {...props} agent={agent} />
+        </Suspense>
+      )}
       {tools && (
         <ToolAccess
           agent={agent}
@@ -503,6 +377,7 @@ export function Inspector(props: InspectorProps) {
 }
 
 export function Directory({
+  activity,
   access,
   openPull,
   mode,
@@ -516,17 +391,23 @@ export function Directory({
   close,
 }: {
   pull: PullRequest | undefined;
+  activity: Activity;
   mode: "Agents" | "Events" | "Search" | "Open PRs";
   back: () => void;
   query: string;
   setQuery: (query: string) => void;
   close: () => void;
 } & Pick<InspectorProps, "viewer" | "decisions" | "select" | "openPull" | "access">) {
+  const gt = useGT();
   const matches = (value: string) => value.toLowerCase().includes(query.toLowerCase().trim());
   if (pull) {
     return (
       <Panel title={"Pull request #" + pull.number} back={back} close={close}>
-        <PullDetails pr={pull} openChat={(name) => select({ node: nodeFor(name) }, "Chat")} />
+        <PullDetails
+          run={activity.lookup(pull.number)}
+          pr={pull}
+          openChat={(name) => select({ node: nodeFor(name) }, "Chat")}
+        />
       </Panel>
     );
   }
@@ -547,19 +428,36 @@ export function Directory({
     />
   );
   if (isPullList) {
-    const pulls = pullRequests
-      .filter((pr) =>
-        matches([`#${pr.number}`, pr.title, pr.repo, pr.status, pr.branch, ...pr.agents].join(" ")),
-      )
-      .reverse();
+    const matchPull = (pr: PullRequest) =>
+      matches(
+        [
+          `#${pr.number}`,
+          pr.title,
+          pr.repo,
+          pr.status,
+          pr.branch,
+          ...pr.agents,
+          ...pr.files.map((file) => file.path),
+        ].join(" "),
+      );
+    const pulls = activity.open.filter(matchPull).reverse();
+    const merged = activity.merged.filter(matchPull);
     return (
       <Panel title="Pull requests" back={back} close={close}>
         {search}
         <h3>{pulls.length} open</h3>
         {pulls.length > 0 ? (
           <PullList pulls={pulls} openPull={openPull} />
-        ) : (
+        ) : merged.length ? null : (
           <p className="muted break-words">No open pull requests match “{query}”</p>
+        )}
+        {merged.length > 0 && (
+          <>
+            <h3>
+              {gt`Recently merged`} · {merged.length}
+            </h3>
+            <PullList pulls={merged} openPull={openPull} />
+          </>
         )}
       </Panel>
     );
@@ -577,7 +475,9 @@ export function Directory({
                 const { tool, action, resource } = permissions[id];
                 return [tool, action, resource].join(" ");
               }),
-              ...openPulls(nodeFor(agent.name)).map((pr) => "#" + pr.number + " " + pr.title),
+              ...openPulls(nodeFor(agent.name), activity.open).map(
+                (pr) => "#" + pr.number + " " + pr.title,
+              ),
               groupOf(agent.name).name,
             ].join(" "),
           ),
