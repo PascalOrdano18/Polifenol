@@ -18,6 +18,7 @@ import {
   TriangleAlert,
   Unplug,
   Users,
+  X,
 } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 
@@ -220,6 +221,8 @@ function Graph({
   const connectionsPage = history.findLast((entry) => entry.service !== undefined);
   const onConnections = page.service !== undefined;
   const organization = members?.organization?.name ?? server.label;
+  const focusedFlow =
+    selected && "flow" in selected ? graph.flows.find(({ id }) => id === selected.flow) : undefined;
 
   return (
     <div
@@ -557,6 +560,22 @@ function Graph({
               {...{ selected, select, scope, enter, filters }}
             />
           )}
+          {focusedFlow && (
+            <div className="absolute top-[64px] left-1/2 z-10 flex max-w-[calc(100%-2rem)] -translate-x-1/2 items-center gap-2 rounded-full border border-line bg-panel py-1.5 pr-1.5 pl-3.5 text-xs shadow-[0_2px_8px_#1b23310f]">
+              <span className="truncate">
+                <span className="text-muted">Showing </span>
+                <span className="font-medium">
+                  {focusedFlow.when ?? flowKinds[focusedFlow.type].label}
+                </span>
+              </span>
+              <button
+                className="flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-muted hover:bg-hover hover:text-ink"
+                onClick={back}
+              >
+                Show all <X size={12} />
+              </button>
+            </div>
+          )}
         </section>
         <OrchestratorChat
           visible={showingChat}
@@ -626,6 +645,7 @@ function Graph({
             key={"flow" in selected ? selected.flow : selected.node}
             {...{ selected, select, enter, back, expanded, openForm }}
             openService={(service) => push({ service })}
+            openTools={(node) => push({ selected: { node }, tab: "Tools" })}
             tab={page.tab}
             setTab={(tab) => updatePage({ tab })}
             maximize={() => setHistory((current) => [...current, { ...page, expanded: true }])}
