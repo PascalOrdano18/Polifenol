@@ -166,7 +166,7 @@ const chosenProviderInstance = (
  * Members run new work only on their own accounts. A thread stays on the instance it runs on,
  * whoever writes in it, so keeping that one is always allowed.
  */
-export const ensureOwnProviderInstance = Effect.fn("ThreadMessageIntake.ensureOwnProviderInstance")(
+const ensureOwnProviderInstance = Effect.fn("ThreadMessageIntake.ensureOwnProviderInstance")(
   function* (
     choice: { readonly instanceId: ProviderInstanceId; readonly threadId?: ThreadId | undefined },
     memberId: MemberId,

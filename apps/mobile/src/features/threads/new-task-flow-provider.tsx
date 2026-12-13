@@ -378,6 +378,7 @@ export function NewTaskFlowProvider(
   const projectDefaults = useNewTaskProjectDefaults(selectedProject);
   const isScratchDraft = projectDefaults.isScratch;
   const serverConfigs = useServerConfigs();
+  const members = useEnvironmentMembers(selectedEnvironmentId);
   const { connectedEnvironments } = useRemoteConnectionStatus();
   // A bound draft keeps its content while it waits for its project to be picked again.
   const selectedProjectDraftKey =
@@ -453,7 +454,6 @@ export function NewTaskFlowProvider(
     projectDefaults.serverConfig,
     workspaceCwd,
   );
-  const members = useEnvironmentMembers(selectedEnvironmentId);
   // Keep the user's explicit choice separate from the resolved display value:
   // only the explicit flag is ever written back to the draft, so the resolved
   // value keeps tracking the server setting when the config loads late.

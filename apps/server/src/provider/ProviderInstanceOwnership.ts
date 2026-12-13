@@ -11,7 +11,7 @@ import {
 /** Drivers that keep their sign-in in the directory `homePath` names (CLAUDE_CONFIG_DIR, CODEX_HOME). */
 const SIGN_IN_HOME_DRIVERS: ReadonlySet<string> = new Set(["claudeAgent", "codex"]);
 
-export const keepsSignInInHome = (driver: string): boolean => SIGN_IN_HOME_DRIVERS.has(driver);
+const keepsSignInInHome = (driver: string): boolean => SIGN_IN_HOME_DRIVERS.has(driver);
 
 /** The session saving an instance, and where a member's own instances keep their sign-in. */
 export interface ProviderInstanceActor {

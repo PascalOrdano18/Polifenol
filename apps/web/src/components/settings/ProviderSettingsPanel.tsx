@@ -29,7 +29,7 @@ import {
   type ProjectId,
   type ProviderInstanceConfig,
   type ProviderInstanceId,
-  providerInstanceOwner,
+  canManageProviderInstance,
   type ServerProvider,
   resolveEnvironmentMachineKind,
   resolveProjectProviderInstanceEnabled,
@@ -1009,8 +1009,14 @@ export function EnvironmentProviderSettings({
     const showProjectOverride =
       representativeProjectId !== undefined && supportsProjectProviderOverrides;
     const owner = otherProviderInstanceOwner(members?.members, members?.me, row.explicitInstance);
-    const ownsInstance =
-      members !== null && providerInstanceOwner(row.explicitInstance) === members.me;
+    // A server from before members leaves every instance to admins.
+    const canManageInstance =
+      members === null
+        ? canManageProviders
+        : canManageProviderInstance(
+            { memberId: members.me, managesProviders: canManageProviders },
+            row.explicitInstance,
+          );
     return (
       <ProviderInstanceRow
         key={row.instanceId}
@@ -1023,7 +1029,7 @@ export function EnvironmentProviderSettings({
         isDirty={row.isDirty === true}
         mode={mode}
         selected={mode === "list" && selectedRow?.instanceId === row.instanceId}
-        readOnly={readOnly || !(canManageProviders || ownsInstance)}
+        readOnly={readOnly || !canManageInstance}
         canManageProviders={canManageProviders}
         ownerName={owner?.displayName}
         canWriteSettings={canWriteSettings}
