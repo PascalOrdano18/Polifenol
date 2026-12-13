@@ -23323,5 +23323,12 @@
   "e4fb6f05a843a642": "E-post (valfritt)",
   "882899ce03a4baa3": "Roll",
   "df19b16d96c7305d": "Skicka den här parkopplingskoden. Om du vill dela den som länk eller QR-kod för en annan adress använder du den väntande länken under Auktoriserade klienter.",
-  "3e4dc8b21736ff76": "Skicka den här länken. Den fungerar en gång, på en enhet, och upphör om 7 dagar."
+  "3e4dc8b21736ff76": "Skicka den här länken. Den fungerar en gång, på en enhet, och upphör om 7 dagar.",
+  "3719e4ffbc0829ba": ["Körs med kontot för ", ["name"]],
+  "5496ee8e7e867ea0": ["Kontot för ", ["name"]],
+  "3ef90201446ef7d6": [
+    "Loggar in med kontot för ",
+    ["name"],
+    ". Bara den personen eller en admin kan ändra det."
+  ]
 }

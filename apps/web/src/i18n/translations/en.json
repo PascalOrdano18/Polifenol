@@ -23182,5 +23182,12 @@
   "e4fb6f05a843a642": "Email (optional)",
   "882899ce03a4baa3": "Role",
   "df19b16d96c7305d": "Send them this pairing code. To share it as a link or QR code for another address, use the pending link under Authorized clients.",
-  "3e4dc8b21736ff76": "Send them this link. It works once, on one device, and expires in 7 days."
+  "3e4dc8b21736ff76": "Send them this link. It works once, on one device, and expires in 7 days.",
+  "3719e4ffbc0829ba": ["Runs on ", ["name"], "'s account"],
+  "5496ee8e7e867ea0": [["name"], "'s account"],
+  "3ef90201446ef7d6": [
+    "Signs in with ",
+    ["name"],
+    "'s account. Only they or an admin can change it."
+  ]
 }

@@ -23491,5 +23491,12 @@
   "e4fb6f05a843a642": "E-mail (opcional)",
   "882899ce03a4baa3": "Função",
   "df19b16d96c7305d": "Envie este código de pareamento. Para compartilhá-lo como link ou QR code para outro endereço, use o link pendente em Clientes autorizados.",
-  "3e4dc8b21736ff76": "Envie este link. Ele funciona uma vez, em um dispositivo, e expira em 7 dias."
+  "3e4dc8b21736ff76": "Envie este link. Ele funciona uma vez, em um dispositivo, e expira em 7 dias.",
+  "3719e4ffbc0829ba": ["Usa a conta de ", ["name"]],
+  "5496ee8e7e867ea0": ["Conta de ", ["name"]],
+  "3ef90201446ef7d6": [
+    "Entra com a conta de ",
+    ["name"],
+    ". Só essa pessoa ou um admin pode alterá-la."
+  ]
 }

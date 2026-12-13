@@ -4,10 +4,13 @@ import {
   useComposerDraftModelState,
 } from "../../composerDraftStore";
 import { draftModelSelectionApplies } from "../../lib/chatThreadActions";
+import { canChooseProviderInstance } from "@t3tools/client-runtime/state/members";
 import {
+  type MemberId,
   type ModelSelection,
   type ProjectId,
   ProviderDriverKind,
+  type ProviderInstanceId,
   type ScopedThreadRef,
   type ServerProvider,
 } from "@t3tools/contracts";
@@ -37,6 +40,10 @@ export function useComposerProviderModel(
     readonly projectModelSelection: ModelSelection | null | undefined;
     readonly promptInjectionState: ReturnType<typeof getComposerPromptInjectionState>;
     readonly threadStarted: boolean;
+    /** Who is writing: the composer offers only their own instances and the thread's own. */
+    readonly me: MemberId | undefined;
+    /** The instance a thread on the server runs on; a draft has none yet. */
+    readonly threadInstanceId: ProviderInstanceId | undefined;
   },
 ) {
   const {
@@ -51,12 +58,16 @@ export function useComposerProviderModel(
     lockedProvider,
     lockedInstanceId,
     threadStarted,
+    me,
+    threadInstanceId,
   } = input;
   const draftModelState = useComposerDraftModelState(threadRef);
   const providerInstanceEntries: ReadonlyArray<ProviderInstanceEntry> = providerInstanceEntriesFor(
     providerStatuses,
     settings,
     activeProjectId,
+  ).filter((entry) =>
+    canChooseProviderInstance(me, settings.providerInstances, entry.instanceId, threadInstanceId),
   );
   const selection = resolveComposerProviderSelection({
     entries: providerInstanceEntries,

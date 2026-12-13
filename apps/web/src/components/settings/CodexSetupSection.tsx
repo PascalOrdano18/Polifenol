@@ -2,7 +2,7 @@ import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { m as resolveMessage } from "~/i18n/messages";
 import { useAtomValue } from "@effect/atom-react";
 import * as Option from "effect/Option";
-import { AuthProvidersManageScope } from "@t3tools/contracts";
+import { AuthSettingsWriteScope } from "@t3tools/contracts";
 import { useEnvironmentScope, usePreparedConnection } from "../../state/session";
 import {
   isAtomCommandInterrupted,
@@ -89,7 +89,8 @@ export function AddManagedCodexAccountDialog({
     | ((instanceId: ProviderInstanceId, displayName: string) => void)
     | undefined;
 }) {
-  const canManageProviders = useEnvironmentScope(environmentId, AuthProvidersManageScope);
+  // The account this dialog creates is the creator's own, so they sign it in.
+  const canSignIn = useEnvironmentScope(environmentId, AuthSettingsWriteScope);
   return (
     <AddCodexAccountDialog
       environmentId={environmentId}
@@ -103,7 +104,7 @@ export function AddManagedCodexAccountDialog({
           provider={provider}
           mode="managed"
           enabled
-          readOnly={!canManageProviders}
+          readOnly={!canSignIn}
           autoStart
           onAutoStartConsumed={noop}
           onModeChange={noop}

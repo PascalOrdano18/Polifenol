@@ -1,6 +1,7 @@
 import type { EnvironmentConnectionPhase } from "@t3tools/client-runtime/connection";
 import {
   AuthProvidersManageScope,
+  AuthSettingsWriteScope,
   type EnvironmentId,
   type ProjectId,
   type ProjectSettingsOverrides,
@@ -98,7 +99,11 @@ export function resolveRemoteOperateAccess(input: {
 }): ProviderOperateAccess {
   if (input.hasError) return "denied";
   if (input.session === null) return input.isPending ? "pending" : "denied";
-  return sessionGrantsScope(input.session, AuthProvidersManageScope) ? "granted" : "denied";
+  // Saving settings is enough to manage instances on one's own account; rows decide the rest.
+  return sessionGrantsScope(input.session, AuthProvidersManageScope) ||
+    sessionGrantsScope(input.session, AuthSettingsWriteScope)
+    ? "granted"
+    : "denied";
 }
 
 /** Send providerInstances even when empty; omission preserves the stored map for older clients. */

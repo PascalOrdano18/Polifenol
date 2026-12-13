@@ -2,6 +2,7 @@ import {
   ANTIGRAVITY_DEFAULT_MODEL,
   type ProviderInstanceId,
   type EnvironmentId,
+  type Member,
   type ProviderDriverKind,
   type ResolvedKeybindingsConfig,
 } from "@t3tools/contracts";
@@ -33,6 +34,7 @@ import { shortcutLabelForCommand } from "../../keybindings";
 import { serverEnvironment } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
+import { memberInitials } from "@t3tools/client-runtime/state/members";
 
 /** Holds the page still behind the open picker; its lifetime is the popup element's. */
 function lockBackgroundScroll(popup: HTMLElement | null) {
@@ -130,6 +132,8 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
    */
   effortColumn?: ReactNode;
   footer?: ReactNode;
+  /** The member whose account the selection runs on, when it is not the viewer's. */
+  accountOwner?: Member | undefined;
 }) {
   const composerFloatingLayerProps = useComposerMenuProps();
   const [uncontrolledIsMenuOpen, setUncontrolledIsMenuOpen] = useState(false);
@@ -284,9 +288,13 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
   const allModelNames = selectedEntries
     ? selectedEntries.map((selection) => selection.fullLabel).join(", ") || gt`Choose models`
     : undefined;
+  const accountLabel = props.accountOwner
+    ? gt`Runs on ${{ name: props.accountOwner.displayName }}'s account`
+    : undefined;
   const triggerTooltipContent = [
     props.triggerLabel ?? allModelNames ?? triggerLabel,
     props.triggerDetail,
+    accountLabel,
     shortcutLabel,
   ]
     .filter(Boolean)
@@ -374,6 +382,7 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
             aria-label={[
               props.triggerAriaLabel ?? props.triggerLabel ?? allModelNames ?? triggerLabel,
               props.triggerDetail,
+              accountLabel,
             ]
               .filter(Boolean)
               .join(", ")}
@@ -463,6 +472,19 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
             </SharedTooltipTrigger>
           )}
           {props.triggerSuffix}
+          {props.accountOwner && accountLabel ? (
+            <SharedTooltipTrigger
+              render={
+                <span
+                  data-chat-provider-model-picker-account
+                  className="flex size-4 shrink-0 items-center justify-center rounded-full bg-muted font-medium text-4xs text-foreground/80"
+                />
+              }
+              label={accountLabel}
+            >
+              {memberInitials(props.accountOwner.displayName)}
+            </SharedTooltipTrigger>
+          ) : null}
           {selectedModel?.isUnavailable && !selectedEntries && props.triggerLabel === undefined ? (
             <Badge variant="outline" size="sm">
               <T context="badge on a model that cannot be selected">Unavailable</T>

@@ -23482,5 +23482,12 @@
   "e4fb6f05a843a642": "Correo electrónico (opcional)",
   "882899ce03a4baa3": "Rol",
   "df19b16d96c7305d": "Envíale este código de emparejamiento. Para compartirlo como enlace o código QR para otra dirección, usa el enlace pendiente en Clientes autorizados.",
-  "3e4dc8b21736ff76": "Envíale este enlace. Funciona una vez, en un dispositivo, y caduca en 7 días."
+  "3e4dc8b21736ff76": "Envíale este enlace. Funciona una vez, en un dispositivo, y caduca en 7 días.",
+  "3719e4ffbc0829ba": ["Corre con la cuenta de ", ["name"]],
+  "5496ee8e7e867ea0": ["Cuenta de ", ["name"]],
+  "3ef90201446ef7d6": [
+    "Inicia sesión con la cuenta de ",
+    ["name"],
+    ". Solo esa persona o un admin pueden cambiarla."
+  ]
 }
