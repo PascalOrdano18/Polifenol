@@ -473,6 +473,15 @@ import {
   WorkflowRunsSubscribeInput,
 } from "./workflow.ts";
 import {
+  FactoryEditError,
+  FactoryEditInput,
+  FactorySnapshot,
+  FactoryStartError,
+  FactoryStartInput,
+  FactoryStartResult,
+  FactorySubscribeInput,
+} from "./factory.ts";
+import {
   ScheduledTaskDeleteInput,
   ScheduledTaskDeleteResult,
   ScheduledTaskError,
@@ -694,6 +703,9 @@ export const WS_METHODS = {
   workflowsGetDefinition: "workflows.getDefinition",
   workflowsSaveDefinition: "workflows.saveDefinition",
   workflowsDeleteDefinition: "workflows.deleteDefinition",
+  factorySubscribe: "factory.subscribe",
+  factoryEdit: "factory.edit",
+  factoryStart: "factory.start",
 
   scheduledTasksSubscribe: "scheduledTasks.subscribe",
   scheduledTasksUpsert: "scheduledTasks.upsert",
@@ -2612,6 +2624,24 @@ const WsWorkflowsDeleteDefinitionRpc = Rpc.make(WS_METHODS.workflowsDeleteDefini
   error: EnvironmentAuthorizationError,
 });
 
+const WsFactorySubscribeRpc = Rpc.make(WS_METHODS.factorySubscribe, {
+  payload: FactorySubscribeInput,
+  success: FactorySnapshot,
+  error: EnvironmentAuthorizationError,
+  stream: true,
+});
+
+const WsFactoryEditRpc = Rpc.make(WS_METHODS.factoryEdit, {
+  payload: FactoryEditInput,
+  error: Schema.Union([...FactoryEditError.members, EnvironmentAuthorizationError]),
+});
+
+const WsFactoryStartRpc = Rpc.make(WS_METHODS.factoryStart, {
+  payload: FactoryStartInput,
+  success: FactoryStartResult,
+  error: Schema.Union([FactoryStartError, EnvironmentAuthorizationError]),
+});
+
 const WsScheduledTasksSubscribeRpc = Rpc.make(WS_METHODS.scheduledTasksSubscribe, {
   payload: ScheduledTaskListInput,
   success: ScheduledTaskListResult,
@@ -2805,6 +2835,9 @@ export const WsRpcGroup = RpcGroup.make(
   WsWorkflowsGetDefinitionRpc,
   WsWorkflowsSaveDefinitionRpc,
   WsWorkflowsDeleteDefinitionRpc,
+  WsFactorySubscribeRpc,
+  WsFactoryEditRpc,
+  WsFactoryStartRpc,
   WsScheduledTasksSubscribeRpc,
   WsScheduledTasksUpsertRpc,
   WsScheduledTasksSetEnabledRpc,

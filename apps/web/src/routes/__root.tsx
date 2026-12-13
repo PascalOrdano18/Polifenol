@@ -15,8 +15,6 @@ import { CheckIcon, CopyIcon } from "lucide-react";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 
 import { APP_DISPLAY_NAME, APP_VERSION } from "../branding";
-import { openCommandPalette } from "../commandPaletteBus";
-import { fromPolifenol } from "../polifenolSession";
 import { AppSidebarLayout } from "../components/AppSidebarLayout";
 import { CommandPalette } from "../components/CommandPalette";
 import { CustomSnoozeDialogHost, UseInAnotherAppDialogHost } from "../components/LazyRootDialogs";
@@ -38,7 +36,7 @@ import { DesktopAppActivationCoordinator } from "../components/desktop/DesktopAp
 import { DesktopWebLinkCoordinator } from "../components/desktop/DesktopWebLinkCoordinator";
 import { RunningThreadKeepAlive } from "../components/desktop/RunningThreadKeepAlive";
 import { ReopenClosedViewShortcut } from "../components/ReopenClosedViewShortcut";
-import { isShellLessPage } from "../components/sidebar/mainAppLocation";
+import { isGraphPage, isShellLessPage } from "../components/sidebar/mainAppLocation";
 import { ProjectCloneToastCoordinator } from "../components/ProjectCloneToastCoordinator";
 import { ConnectDeviceApprovalCoordinator } from "../components/ConnectDeviceApprovalCoordinator";
 import { ChatGptWelcomeCoordinator } from "../components/settings/ChatGptWelcomeCoordinator";
@@ -169,14 +167,6 @@ function RootRouteView() {
   );
 }
 
-function PolifenolSessionLaunch() {
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- deliver the launch URL to the imperative palette only after its mount effect, past pairing and onboarding
-  useEffect(() => {
-    openCommandPalette({ open: "new-thread-in" });
-  }, []);
-  return null;
-}
-
 function RootRouteBranch() {
   const pathname = useLocation({ select: (location) => location.pathname });
   const { authGateState } = Route.useRouteContext();
@@ -234,7 +224,7 @@ function RootRouteBranch() {
   const appShell = (
     <CommandPalette>
       {/* Setup starts with an empty workspace, so the Welcome page has no thread list. */}
-      <AppSidebarLayout showSidebar={!isWelcome}>
+      <AppSidebarLayout showSidebar={!isWelcome && !isGraphPage(pathname)}>
         <Outlet />
       </AppSidebarLayout>
       {/* Beside the layout, so a pop-out does not read the main window's sidebar state. */}
@@ -262,10 +252,9 @@ function RootRouteBranch() {
         >
           {appHosts}
           {primaryEnvironmentAuthenticated ? (
-            <EventRouter skipInitialBootstrapNavigation={returningFromWelcome || fromPolifenol} />
+            <EventRouter skipInitialBootstrapNavigation={returningFromWelcome} />
           ) : null}
           {appShell}
-          {fromPolifenol && pathname === "/" ? <PolifenolSessionLaunch /> : null}
         </FirstRunGate>
       )}
       {/* Above both shells and the router, so drafts survive navigation, including to /welcome. */}

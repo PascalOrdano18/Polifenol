@@ -206,6 +206,7 @@ import * as VcsAutomaticFetchInterval from "../src/vcs/VcsAutomaticFetchInterval
 import * as VcsProcess from "../src/vcs/VcsProcess.ts";
 import * as VcsProvisioningService from "../src/vcs/VcsProvisioningService.ts";
 import * as VcsStatusBroadcaster from "../src/vcs/VcsStatusBroadcaster.ts";
+import * as Factory from "../src/factory/Factory.ts";
 import * as WorkflowRuntime from "../src/workflows/WorkflowRuntime.ts";
 import * as Workflows from "../src/workflows/Workflows.ts";
 // oxlint-disable-next-line t3code/no-layout-command-approval-writes -- Test harness mounts Ws.layer which requires LayoutCommandApprovalWrites.
@@ -1381,6 +1382,7 @@ const runModeBenchmark = Effect.fn("wireBench.runModeBenchmark")(function* (
         Layer.mock(ScheduledTasks.ScheduledTaskService)({}),
         Workflows.layerDisabled,
         Layer.mock(WorkflowRuntime.WorkflowDefinitions)({}),
+        Layer.mock(Factory.Factory)({}),
         Layer.mock(SecretRequests.SecretRequests)({}),
         Layer.mock(FeedbackStore.FeedbackStore)({}),
         Layer.mock(SecretResolver.SecretResolver)({}),

@@ -128,6 +128,10 @@ export function usePullRequestsSupported() {
   return useAtomValue(environmentSummaries.pullRequestsSupportedAtom);
 }
 
+export function useFactorySupported() {
+  return useAtomValue(environmentSummaries.factorySupportedAtom);
+}
+
 export function useIssuesSupported() {
   return useAtomValue(environmentSummaries.issuesSupportedAtom);
 }

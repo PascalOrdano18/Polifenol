@@ -1,4 +1,3 @@
-import type { CSSProperties } from "react";
 import {
   Bot,
   Boxes,
@@ -48,7 +47,8 @@ import {
   Workflow,
   type LucideIcon,
 } from "lucide-react";
-import type { Node, PullRequest } from "./factory";
+import { useFactory } from "./context";
+import { colorOf, type Node, personName } from "./factory";
 import github from "./github.svg";
 import slack from "./slack.svg";
 import linear from "./linear.svg";
@@ -168,7 +168,7 @@ export function Identity({
   size = 32,
   tile = false,
 }: {
-  node: Node;
+  node: Pick<Node, "name" | "color">;
   size?: number;
   tile?: boolean;
 }) {
@@ -197,24 +197,28 @@ export function Identity({
     </span>
   );
 }
-export function PullButton({
-  pr,
-  open,
-  active,
-}: {
-  pr: PullRequest;
-  open: () => void;
-  active: boolean;
-}) {
+
+/** Always shown beside the name or in a control that says it. */
+export function Avatar({ person }: { person: string }) {
+  const { graph } = useFactory();
+  const entry = graph.definitions.people[person];
+  const name = personName(graph, person);
+  if (entry?.photo)
+    return <img src={entry.photo} className="size-7 rounded-full object-cover" alt="" />;
   return (
-    <button
-      className="pr-id shrink-0"
-      style={{ "--pr-color": pr.color } as CSSProperties}
-      aria-label={"Open #" + pr.number + " · " + pr.title}
-      aria-pressed={active}
-      onClick={open}
+    <span
+      aria-hidden
+
+      className="grid size-7 shrink-0 place-items-center rounded-full text-[11px] font-semibold text-ink"
+      style={{
+        background: `color-mix(in srgb, ${colorOf(entry?.color, person)} 30%, var(--color-panel))`,
+      }}
     >
-      #{pr.number}
-    </button>
+      {name
+        .split(/\s+/)
+        .slice(0, 2)
+        .map((word) => word[0]?.toUpperCase())
+        .join("")}
+    </span>
   );
 }

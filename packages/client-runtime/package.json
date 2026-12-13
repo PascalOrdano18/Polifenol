@@ -454,6 +454,10 @@
       "types": "./src/state/unstartedThreadModel.ts",
       "default": "./src/state/unstartedThreadModel.ts"
     },
+    "./state/factory": {
+      "types": "./src/state/factory.ts",
+      "default": "./src/state/factory.ts"
+    },
     "./state/issue-trackers": {
       "types": "./src/state/issueTrackers.ts",
       "default": "./src/state/issueTrackers.ts"

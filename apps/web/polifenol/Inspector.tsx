@@ -1,102 +1,88 @@
-import { useLayoutEffect, useRef, type ReactNode } from "react";
+import type { FactoryFlowType, ProjectId } from "@t3tools/contracts";
+import { Link } from "@tanstack/react-router";
 import {
   ArrowLeft,
   ArrowRight,
-  ArrowUp,
-  Check,
   ChevronRight,
   Hand,
   Maximize2,
   Minimize2,
+  Pencil,
+  Play,
+  Plus,
+  Server as ServerIcon,
+  TriangleAlert,
   X,
 } from "lucide-react";
+import { useState, type ReactNode } from "react";
+
+import { useProjects } from "../src/state/entities";
+import { formatRelativeTimeLabel } from "../src/timestampFormat";
+import { agentWarning, useFactory } from "./context";
 import {
-  agents,
+  type Agent,
+  agentName,
+  agentNode,
   connections,
-  events,
+  type Flow,
+  type Graph,
   groupOf,
   integrations,
-  nodeFor,
+  type Node,
+  nodeAt,
   nodeStatus,
   pending,
-  pullRequests,
-  openPulls,
-  team,
-  type Agent,
-  type Decisions,
-  type Flow,
-  type Node,
-  type Person,
-  type PullRequest,
+  personName,
+  type Run,
   type Selection,
+  statusOfRun,
+  withTools,
 } from "./factory";
-import { PullDetails, PullList } from "./PullRequests";
-import { eventIcons, statusColors } from "./Map";
-import { Identity, IntegrationIcon } from "./Identity";
+import { Failure, type FormTarget, Note } from "./Form";
+import { Avatar, Identity, IntegrationIcon } from "./Identity";
+import { flowKinds, statusColors } from "./Map";
 import { ToolAccess } from "./ToolAccess";
-import { granted, permissions, type Provider, type Access, type PermissionId } from "./permissions";
 
-export function Avatar({ person }: { person: Person }) {
-  const { color, photo } = team[person];
-  return photo ? (
-    <img src={photo} className="size-7 rounded-full object-cover" alt={person} />
-  ) : (
-    <span
-      className="grid size-7 place-items-center rounded-full text-xs font-semibold text-[#123a35]"
-      style={{ background: color }}
-    >
-      PO
-    </span>
-  );
-}
+const flowLabel = (graph: Graph, { from, to }: Flow) =>
+  agentName(graph, from) + " → " + agentName(graph, to);
 
-function EventRow({ event, open }: { event: Flow; open: () => void }) {
-  const Icon = eventIcons[event.kind];
+function FlowRow({ flow, open }: { flow: Flow; open: () => void }) {
+  const { graph } = useFactory();
+  const { icon: Icon, label } = flowKinds[flow.type];
   return (
     <button className="row" onClick={open}>
       <span className="grid size-8 shrink-0 place-items-center rounded-lg border border-line bg-canvas">
         <Icon size={15} />
       </span>
       <span className="min-w-0 flex-1">
-        <span className="flex items-center justify-between">
-          {event.kind}
-          <span className="muted text-xs">{events.indexOf(event) + 1}m ago</span>
-        </span>
-        <span className="muted mt-1 block truncate text-xs">
-          {event.from} → {event.to}
-        </span>
+        {label}
+        <span className="muted mt-1 block truncate text-xs">{flowLabel(graph, flow)}</span>
       </span>
+      <ChevronRight size={14} className="muted" />
     </button>
   );
 }
 
-function AgentRow({
-  agent,
-  open,
-  decisions,
-  viewer,
-}: {
-  agent: Agent;
-  open: () => void;
-  decisions: Decisions;
-  viewer: Person;
-}) {
-  const node = nodeFor(agent.name);
+function AgentRow({ agent, open }: { agent: Agent; open: () => void }) {
+  const factory = useFactory();
+  const node = agentNode(agent);
+  const warning = agentWarning(agent, factory);
   return (
     <button className="row" onClick={open}>
       <Identity node={node} size={35} />
       <span className="min-w-0 flex-1">
-        {agent.name}
-        <span className="muted mt-0.5 block text-xs">
-          {agent.owner} · {agent.model}
+        <span className="block truncate">{agent.name}</span>
+        <span className="muted mt-0.5 block truncate text-xs">
+          {personName(factory.graph, agent.owner)} · {agent.entry.model}
         </span>
       </span>
-      {pending(node, decisions, viewer).length > 0 ? (
-        <Hand size={15} className="text-warning" />
+      {warning && <TriangleAlert size={14} className="text-warning" aria-label={warning} />}
+      {pending(node, factory.viewer).length > 0 ? (
+        <Hand size={15} className="text-warning" aria-label="Needs you" />
       ) : (
         <span
           className="size-1.5 rounded-full"
-          style={{ background: statusColors[nodeStatus(node, decisions)] }}
+          style={{ background: statusColors[nodeStatus(node)] }}
         />
       )}
       <ChevronRight size={14} className="muted" />
@@ -104,13 +90,14 @@ function AgentRow({
   );
 }
 
-function Panel({
+export function Panel({
   title,
   back,
   close,
   children,
   expanded = false,
   tools = false,
+  fills = false,
   maximize,
 }: {
   title: string;
@@ -119,6 +106,8 @@ function Panel({
   children: ReactNode;
   expanded?: boolean;
   tools?: boolean;
+  /** Its content scrolls by itself. */
+  fills?: boolean;
   maximize?: (() => void) | undefined;
 }) {
   return (
@@ -134,7 +123,7 @@ function Panel({
         {maximize && (
           <button
             className="tool"
-            aria-label={(expanded ? "Restore " : "Maximize ") + (tools ? "permissions" : "chat")}
+            aria-label={(expanded ? "Restore" : "Maximize") + " permissions"}
             onClick={expanded ? back : maximize}
           >
             {expanded ? <Minimize2 /> : <Maximize2 />}
@@ -145,7 +134,7 @@ function Panel({
         </button>
       </div>
       <div
-        className={`mx-auto flex min-h-0 w-full ${tools ? "access-panel max-w-[1200px]" : "max-w-[800px]"} flex-1 flex-col px-5 ${maximize ? "" : "overflow-y-auto py-5"}`}
+        className={`mx-auto flex min-h-0 w-full ${tools ? "access-panel max-w-[1200px]" : "max-w-[800px]"} flex-1 flex-col px-5 ${fills ? "" : "overflow-y-auto py-5"}`}
       >
         {children}
       </div>
@@ -153,266 +142,293 @@ function Panel({
   );
 }
 
-type ChatMessage = { id: number; author: Person; body: string; time: string };
-export type Chats = Record<string, ChatMessage[]>;
-type InspectorProps = {
-  selected: Selection;
-  back: () => void;
-  expanded: boolean;
-  maximize: () => void;
-  tab: string;
-  setTab: (tab: string) => void;
-  draft: string;
-  setDraft: (value: string) => void;
-  access: Access;
-  openService: (service: Provider) => void;
-  changeAccess: (agent: string, ids: PermissionId[]) => void;
-  select: (selection: Selection | null, tab?: string) => void;
-  openPull: (pr: PullRequest) => void;
-  enter: (node: Node) => void;
-  viewer: Person;
-  decisions: Decisions;
-  decide: (name: string, decision: Decisions[string] | null) => void;
-  chats: Chats;
-  send: (agent: string, message: ChatMessage) => void;
+const runWords: Record<Run["state"], string> = {
+  starting: "Starting",
+  running: "Running",
+  waiting: "Waiting on something in the background",
+  needs_you: "Needs an answer",
+  idle: "Idle",
+  failed: "Failed",
 };
 
-function EventDetails({ event, select }: { event: Flow; select: InspectorProps["select"] }) {
-  const Icon = eventIcons[event.kind];
+function RunRow({ run }: { run: Run }) {
+  const { environmentId } = useFactory();
   return (
-    <>
-      <h2 className="flex items-center gap-3 text-xl font-semibold">
-        <Icon size={20} className="text-accent" />
-        {event.kind}
-      </h2>
-      <p className="muted mt-2 font-mono text-xs">
-        evt_{String(8142 - events.indexOf(event))} · {events.indexOf(event) + 1}m ago
-      </p>
-      <h3>Triggered by</h3>
-      <p>{event.trigger}</p>
-      <h3>Route</h3>
-      {[event.from, event.to].map((name, index) => (
-        <button className="row" key={name} onClick={() => select({ node: nodeFor(name) })}>
-          <Identity node={nodeFor(name)} size={36} />
-          <span className="flex-1">
-            <span className="muted block text-xs">{index === 0 ? "Source" : "Destination"}</span>
-            {name}
-          </span>
-          <ChevronRight size={15} />
-        </button>
-      ))}
-      <h3>Communication</h3>
-      <p className="rounded-xl border border-line bg-canvas p-4 leading-relaxed">{event.message}</p>
-    </>
+    <Link
+      to="/$environmentId/$threadId"
+      params={{ environmentId, threadId: run.thread }}
+      className="row"
+    >
+      <span
+        className="size-2 shrink-0 rounded-full"
+        style={{ background: statusColors[statusOfRun(run)] }}
+      />
+      <span className="min-w-0 flex-1">
+        <span className="block truncate font-medium">{run.title}</span>
+        <span
+          className={`mt-0.5 block text-xs ${run.state === "needs_you" ? "text-warning" : "muted"}`}
+        >
+          {runWords[run.state]} · {formatRelativeTimeLabel(run.updated_at)}
+        </span>
+      </span>
+      <ChevronRight size={14} className="muted" />
+    </Link>
   );
 }
 
-function Decision({
-  agent,
-  viewer,
-  decisions,
-  decide,
-}: { agent: Agent } & Pick<InspectorProps, "viewer" | "decisions" | "decide">) {
-  if (!agent.request) return null;
-  const mine = agent.request.person === viewer;
-  const answer = decisions[agent.name];
+function Runs({ agent }: { agent: Agent }) {
+  const factory = useFactory();
+  const { environmentId, canEdit, server, start } = factory;
+  const projects = useProjects().filter(
+    (project) => project.environmentId === environmentId && !project.isScratch,
+  );
+  const [project, setProject] = useState<string>("");
+  const [prompt, setPrompt] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const chosen = projects.find(({ id }) => id === project) ?? projects[0];
+  const here = agent.entry.runs_on === server;
+  async function submit(id: ProjectId) {
+    setBusy(true);
+    setError(null);
+    const result = await start(agent.id, id, prompt.trim());
+    setBusy(false);
+    if ("error" in result) setError(result.error);
+    else setPrompt("");
+  }
   return (
-    <div className="mt-4 rounded-xl border border-warning/40 bg-notice p-3">
-      <div className="flex items-center gap-2 font-medium text-warning">
-        <Hand size={14} />
-        {answer ?? (mine ? "Needs you" : "Waiting on " + agent.request.person)}
-      </div>
-      <p className="mt-2 leading-relaxed">{agent.request.text}</p>
-      {mine && (
-        <div className="mt-3 flex items-center gap-2 text-xs">
-          {answer ? (
-            <button className="chip" onClick={() => decide(agent.name, null)}>
-              Reopen
-            </button>
-          ) : (
-            <>
-              <button className="primary" onClick={() => decide(agent.name, "Approved")}>
-                <Check size={13} /> Approve
-              </button>
-              <button className="chip" onClick={() => decide(agent.name, "Changes requested")}>
-                Request changes
-              </button>
-            </>
-          )}
+    <div className="min-h-0 flex-1 overflow-y-auto pb-5">
+      {!here ? (
+        <div className="mt-5">
+          <Note>
+            This agent runs on {agent.entry.runs_on}, which isn't connected yet, so it can't be
+            started from here.
+          </Note>
         </div>
+      ) : !canEdit ? null : !chosen ? (
+        <div className="mt-5">
+          <Note>Add a project to this server before starting an agent.</Note>
+        </div>
+      ) : (
+        <form
+          className="mt-5 rounded-xl border border-line bg-panel p-3 shadow-sm focus-within:border-accent"
+          onSubmit={(event) => {
+            event.preventDefault();
+            void submit(chosen.id);
+          }}
+        >
+          <textarea
+            className="block max-h-[30dvh] min-h-16 w-full resize-none text-sm outline-none [field-sizing:content] placeholder:text-muted"
+            aria-label={"What should " + agent.name + " do?"}
+            placeholder={"What should " + agent.name + " do?"}
+            value={prompt}
+            onChange={(event) => setPrompt(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
+                event.preventDefault();
+                event.currentTarget.form?.requestSubmit();
+              }
+            }}
+          />
+          <div className="mt-2 flex items-center gap-2">
+            <select
+              className="mr-auto min-w-0 rounded-md border border-line bg-canvas px-2 py-1.5 text-xs"
+              aria-label="Project"
+              value={chosen.id}
+              onChange={(event) => setProject(event.target.value)}
+            >
+              {projects.map((item) => (
+                <option key={item.id} value={item.id}>
+                  {item.title}
+                </option>
+              ))}
+            </select>
+            <button
+              className="primary disabled:cursor-default disabled:opacity-50"
+              disabled={busy || !prompt.trim()}
+            >
+              <Play size={13} /> {busy ? "Starting…" : "Start"}
+            </button>
+          </div>
+        </form>
+      )}
+      {error && (
+        <div className="mt-3">
+          <Failure>{error}</Failure>
+        </div>
+      )}
+      <h3>Chats · {agent.runs.length}</h3>
+      {agent.runs.map((run) => (
+        <RunRow key={run.thread} run={run} />
+      ))}
+      {!agent.runs.length && (
+        <p className="muted leading-5">
+          Nothing running. Chats started here show up with what they're doing.
+        </p>
       )}
     </div>
   );
 }
 
-function Chat({
-  agent,
-  viewer,
-  chats,
-  draft,
-  setDraft,
-  send,
-  decide,
-  decisions,
-  select,
-  expanded,
-}: {
-  agent: Agent;
-} & Pick<
-  InspectorProps,
-  | "viewer"
-  | "chats"
-  | "draft"
-  | "setDraft"
-  | "send"
-  | "decide"
-  | "decisions"
-  | "select"
-  | "expanded"
->) {
-  const messages = chats[agent.name] ?? [];
-  const thread = useRef<HTMLDivElement>(null);
-  const incoming = events.find((event) => event.to === agent.name);
-  const node = nodeFor(agent.name);
-  useLayoutEffect(() => {
-    if (thread.current && messages.length) thread.current.scrollTop = thread.current.scrollHeight;
-  }, [messages.length]);
+type Open = {
+  select: (selection: Selection | null) => void;
+  openService: (service: string) => void;
+  openForm: (form: FormTarget) => void;
+};
 
+function FlowDetails({ flow, select, openForm }: { flow: Flow } & Open) {
+  const { graph, canEdit } = useFactory();
+  const { icon: Icon, label, meaning } = flowKinds[flow.type];
   return (
     <>
-      <div
-        ref={thread}
-        role="log"
-        aria-label="Conversation"
-        className={`min-h-0 flex-1 space-y-6 overflow-y-auto py-5 leading-[1.65] text-ink ${expanded ? "text-[15px] sm:py-9" : "text-sm"}`}
-      >
-        {incoming && (
-          <button
-            className="flex w-full items-start gap-3 text-left hover:text-ink"
-            onClick={() => select({ event: incoming })}
-          >
-            <Identity node={nodeFor(incoming.from)} size={30} />
-            <span className="flex-1">
-              <span className="mb-1 flex items-center gap-2 text-[13px] font-semibold text-ink">
-                {incoming.from}
-                <span className="muted text-xs font-normal">{incoming.kind}</span>
-                <ChevronRight size={13} className="muted" />
-              </span>
-              {incoming.message}
-            </span>
+      <div className="flex items-center gap-3">
+        <Icon size={20} className="text-accent" />
+        <h2 className="mr-auto text-xl font-semibold">{label}</h2>
+        {canEdit && (
+          <button className="chip text-xs" onClick={() => openForm({ kind: "flows", id: flow.id })}>
+            <Pencil size={13} /> Edit
           </button>
         )}
-        <div className="flex items-start gap-3">
-          <Identity node={node} size={30} />
-          <div className="min-w-0 flex-1">
-            <div className="mb-1 flex items-center gap-2 text-[13px] font-semibold text-ink">
-              {agent.name}
-              <span className="muted text-xs font-normal">{agent.model}</span>
-            </div>
-            <p>{agent.task}</p>
-            <Decision {...{ agent, viewer, decisions, decide }} />
-          </div>
-        </div>
-        {messages.map((message) => (
-          <div key={message.id} className="flex items-start gap-3">
-            <Avatar person={message.author} />
-            <div className="min-w-0 flex-1">
-              <div className="mb-1 flex items-center gap-2 text-[13px] font-semibold text-ink">
-                {team[message.author].name}
-                <time className="muted text-xs font-normal">{message.time}</time>
-              </div>
-              <p className="break-words whitespace-pre-wrap">{message.body}</p>
-            </div>
-          </div>
-        ))}
       </div>
-      <form
-        className="my-4 shrink-0 rounded-xl border border-line bg-panel p-3 shadow-sm focus-within:border-[#5374e0]"
-        onSubmit={(event) => {
-          event.preventDefault();
-          const body = draft.trim();
-          if (!body) return;
-          send(agent.name, {
-            id: messages.length + 1,
-            body,
-            author: viewer,
-            time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
-          });
-          setDraft("");
-        }}
-      >
-        <textarea
-          className="block max-h-[20dvh] min-h-12 w-full resize-none text-sm outline-none [field-sizing:content] placeholder:text-muted"
-          rows={2}
-          value={draft}
-          onChange={(event) => setDraft(event.target.value)}
-          aria-label="Message"
-          placeholder={"Message " + agent.name + "…"}
-          onKeyDown={(event) => {
-            if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
-              event.preventDefault();
-              event.currentTarget.form?.requestSubmit();
-            }
-          }}
-        />
-        <div className="mt-1 flex items-center gap-2">
-          <span className="muted mr-auto text-xs">Shift + Enter for a new line</span>
-          <button
-            aria-label="Send message"
-            disabled={!draft.trim()}
-            className="primary size-8 p-0 disabled:cursor-default disabled:bg-hover disabled:text-slate-400"
-          >
-            <ArrowUp size={17} />
-          </button>
-        </div>
-      </form>
+      <p className="muted mt-2 leading-5">{meaning}</p>
+      <div className="mt-4">
+        <Note>Saved and shown only. Flows don't start agents yet.</Note>
+      </div>
+      <h3>Route</h3>
+      {(["from", "to"] as const).flatMap((end) => {
+        const id = flow[end];
+        const agent = graph.agents.get(id);
+        if (!agent) return [];
+        const node = agentNode(agent);
+        return [
+          <button className="row" key={end} onClick={() => select({ node: node.key })}>
+            <Identity node={node} size={36} />
+            <span className="flex-1">
+              <span className="muted block text-xs">{end === "from" ? "From" : "To"}</span>
+              {agent.name}
+            </span>
+            <ChevronRight size={15} className="muted" />
+          </button>,
+        ];
+      })}
+      {flow.when && (
+        <>
+          <h3>When</h3>
+          <p className="leading-relaxed">{flow.when}</p>
+        </>
+      )}
+      {flow.message && (
+        <>
+          <h3>Message</h3>
+          <p className="rounded-xl border border-line bg-canvas p-4 leading-relaxed whitespace-pre-wrap">
+            {flow.message}
+          </p>
+        </>
+      )}
     </>
   );
 }
 
-export function Inspector(props: InspectorProps) {
-  const { selected, select, viewer, decisions, enter, expanded, maximize, back, tab, setTab } =
-    props;
+const tabs = ["Chats", "Tools", "Connections"] as const;
+
+function NodeConnections({ node, select, openService, openForm }: { node: Node } & Open) {
+  const { graph, canEdit } = useFactory();
+  const services = integrations(graph, node);
+  const flows = connections(graph, node);
+  return (
+    <>
+      <h3>Services</h3>
+      <div className="flex flex-wrap gap-2">
+        {services.map((id) => (
+          <button key={id} className="chip text-xs" onClick={() => openService(id)}>
+            <IntegrationIcon name={graph.definitions.services[id]!.name} />
+            {graph.definitions.services[id]!.name}
+            <ArrowRight size={12} />
+          </button>
+        ))}
+        {!services.length && <p className="muted">None yet</p>}
+      </div>
+      <h3>Flows · {flows.length}</h3>
+      {flows.map((flow) => (
+        <FlowRow key={flow.id} flow={flow} open={() => select({ flow: flow.id })} />
+      ))}
+      {canEdit && graph.agents.size > 1 && node.kind === "agent" && (
+        <button
+          className="chip mt-2 w-fit text-xs"
+          onClick={() =>
+            openForm({ kind: "flows", id: null, preset: { from: node.id, type: "handoff" } })
+          }
+        >
+          <Plus size={14} /> Add flow from here
+        </button>
+      )}
+    </>
+  );
+}
+
+export function Inspector({
+  selected,
+  back,
+  enter,
+  expanded,
+  maximize,
+  tab,
+  setTab,
+  ...open
+}: {
+  selected: Selection;
+  back: () => void;
+  enter: (node: Node) => void;
+  expanded: boolean;
+  maximize: () => void;
+  tab: string;
+  setTab: (tab: string) => void;
+} & Open) {
+  const factory = useFactory();
+  const { graph, canEdit, quickSave } = factory;
+  const { select, openForm } = open;
   const close = () => select(null);
-  if ("event" in selected)
+  if ("flow" in selected) {
+    const flow = graph.flows.find(({ id }) => id === selected.flow);
     return (
-      <Panel title="Event details" {...{ close, back }}>
-        <EventDetails event={selected.event} select={select} />
+      <Panel title="Flow" {...{ close, back }}>
+        {flow ? <FlowDetails flow={flow} {...open} /> : <p className="muted">This flow is gone.</p>}
       </Panel>
     );
-  const { node } = selected;
-  const cluster = node.members.length > 1;
-  const agent = node.members[0]!;
-  const parent = groupOf(agent.name);
-  const status = nodeStatus(node, decisions);
-  const list = connections(node);
-  const chat = !cluster && tab === "Chat";
-  const tools = !cluster && tab === "Tools";
-  const pulls = openPulls(node);
+  }
+  const node = nodeAt(graph, selected.node);
+  if (!node)
+    return (
+      <Panel title="Details" {...{ close, back }}>
+        <p className="muted">This was deleted.</p>
+      </Panel>
+    );
+  const agent = node.kind === "agent" ? node.members[0]! : null;
+  const parent = agent && groupOf(graph, agent);
+  const status = nodeStatus(node);
+  const warning = agent && agentWarning(agent, factory);
+  const current = tabs.find((item) => item === tab) ?? "Chats";
+  const tools = agent !== null && current === "Tools";
+  const fills = tools || (agent !== null && current === "Chats");
   return (
     <Panel
-      title={
-        cluster
-          ? "Cluster details"
-          : expanded
-            ? (tools ? "Permissions for " : "Chat with ") + agent.name
-            : "Agent details"
-      }
+      title={agent ? (expanded ? "Permissions for " + agent.name : "Agent") : "Team"}
       {...{ close, back, expanded }}
       tools={tools}
-      maximize={chat || tools ? maximize : undefined}
+      fills={fills}
+      maximize={tools ? maximize : undefined}
     >
-      <div className={`flex shrink-0 items-center gap-3 ${chat || tools ? "pt-5" : ""}`}>
+      <div className={`flex shrink-0 items-center gap-3 ${fills ? "pt-5" : ""}`}>
         <Identity node={node} size={40} />
-        <div className="mr-auto">
-          <h2 className="text-base font-semibold tracking-tight">{node.name}</h2>
+        <div className="mr-auto min-w-0">
+          <h2 className="truncate text-base font-semibold tracking-tight">{node.name}</h2>
           <div className="muted mt-0.5 flex items-center gap-1.5 text-xs">
             <span className="size-1.5 rounded-full" style={{ background: statusColors[status] }} />
             {status}
-            {!cluster && parent.members.length > 1 && (
+            {parent?.kind === "team" && (
               <button
                 className="flex items-center gap-1 hover:text-ink"
-                onClick={() => select({ node: parent })}
+                onClick={() => select({ node: parent.key })}
               >
                 · {parent.name}
                 <ArrowRight size={12} />
@@ -420,40 +436,44 @@ export function Inspector(props: InspectorProps) {
             )}
           </div>
         </div>
-        {!cluster && (
+        {agent && (
           <div className="flex items-center gap-2">
             <Avatar person={agent.owner} />
-            <div className="text-xs">
+            <div className="sr-only text-xs min-[400px]:not-sr-only">
               <span className="muted block text-[11px]">Owner</span>
-              {agent.owner}
+              {personName(graph, agent.owner).split(" ")[0]}
             </div>
           </div>
         )}
-      </div>
-      {cluster ? (
-        <>
-          <button className="chip mt-5" onClick={() => enter(node)}>
-            <Maximize2 size={14} /> Explore cluster
+        {canEdit && (
+          <button
+            className="tool"
+            aria-label={"Edit " + node.name}
+            onClick={() => openForm({ kind: agent ? "agents" : "teams", id: node.id })}
+          >
+            <Pencil />
           </button>
-          <h3>Agents · {node.members.length}</h3>
-          {node.members.map((member) => (
-            <AgentRow
-              key={member.name}
-              agent={member}
-              viewer={viewer}
-              decisions={decisions}
-              open={() => select({ node: nodeFor(member.name) })}
-            />
-          ))}
-        </>
-      ) : (
+        )}
+      </div>
+      {agent && !expanded && (
+        <p className="muted mt-2 truncate text-xs">
+          {agent.entry.provider} · {agent.entry.model} · on {agent.entry.runs_on}
+        </p>
+      )}
+      {warning && (
+        <p className="mt-3 flex shrink-0 gap-2 rounded-lg border border-warning/40 bg-notice px-3 py-2 text-xs leading-5 text-warning">
+          <TriangleAlert size={14} className="mt-0.5 shrink-0" />
+          {warning}
+        </p>
+      )}
+      {agent ? (
         !expanded && (
           <div className="mt-3 flex shrink-0 gap-4 border-b border-line">
-            {["Tools", "Chat", "Connections"].map((item) => (
+            {tabs.map((item) => (
               <button
                 key={item}
                 className="tab"
-                aria-pressed={item === tab}
+                aria-pressed={item === current}
                 onClick={() => setTab(item)}
               >
                 {item}
@@ -461,147 +481,163 @@ export function Inspector(props: InspectorProps) {
             ))}
           </div>
         )
+      ) : (
+        <>
+          <div className="mt-5 flex gap-2">
+            <button
+              className="chip text-xs"
+              disabled={!node.members.length}
+              onClick={() => enter(node)}
+            >
+              <Maximize2 size={14} /> Open team
+            </button>
+            {canEdit && (
+              <button
+                className="chip text-xs"
+                onClick={() => openForm({ kind: "agents", id: null, preset: { team: node.id } })}
+              >
+                <Plus size={14} /> Add agent
+              </button>
+            )}
+          </div>
+          <h3>Agents · {node.members.length}</h3>
+          {node.members.map((member) => (
+            <AgentRow
+              key={member.id}
+              agent={member}
+              open={() => select({ node: "agent." + member.id })}
+            />
+          ))}
+          {!node.members.length && <p className="muted">No agents yet</p>}
+        </>
       )}
       {expanded && <hr className="mt-5 border-line" />}
-      {chat && <Chat {...props} agent={agent} />}
-      {tools && (
+      {agent && current === "Chats" && <Runs agent={agent} />}
+      {agent && tools && (
         <ToolAccess
           agent={agent}
-          allowed={granted(agent, props.access)}
-          change={(ids) => props.changeAccess(agent.name, ids)}
+          change={(ids) =>
+            quickSave([withTools(agent, ids)], "Change what " + agent.name + " may use")
+          }
           expanded={expanded}
         />
       )}
-      {(cluster || tab === "Connections") && (
-        <>
-          <h3>External services</h3>
-          <div className="flex flex-wrap gap-2">
-            {integrations(node, props.access)
-              .filter((tool) => tool !== "Agents")
-              .map((tool) => (
-                <button key={tool} className="chip text-xs" onClick={() => props.openService(tool)}>
-                  <IntegrationIcon name={tool} />
-                  {tool}
-                  <ArrowRight size={12} />
-                </button>
-              ))}
-          </div>
-          {pulls.length > 0 && (
-            <>
-              <h3>Open PRs · {pulls.length}</h3>
-              <PullList openPull={props.openPull} pulls={pulls} />
-            </>
-          )}
-          <h3>Connections · {list.length}</h3>
-          {list.map((event) => (
-            <EventRow key={event.from + event.to} event={event} open={() => select({ event })} />
-          ))}
-        </>
-      )}
+      {(!agent || current === "Connections") && <NodeConnections node={node} {...open} />}
     </Panel>
   );
 }
 
+export type DirectoryMode = "Agents" | "Flows" | "Search" | "People and places";
+
 export function Directory({
-  access,
-  openPull,
   mode,
-  pull,
+  kind,
   back,
+  close,
   query,
   setQuery,
-  viewer,
-  decisions,
   select,
-  close,
+  openForm,
 }: {
-  pull: PullRequest | undefined;
-  mode: "Agents" | "Events" | "Search" | "Open PRs";
+  mode: DirectoryMode;
+  kind: FactoryFlowType | null;
   back: () => void;
+  close: () => void;
   query: string;
   setQuery: (query: string) => void;
-  close: () => void;
-} & Pick<InspectorProps, "viewer" | "decisions" | "select" | "openPull" | "access">) {
+} & Pick<Open, "select" | "openForm">) {
+  const { graph, server } = useFactory();
+  const everything = mode === "Search";
   const matches = (value: string) => value.toLowerCase().includes(query.toLowerCase().trim());
-  if (pull) {
-    return (
-      <Panel title={"Pull request #" + pull.number} back={back} close={close}>
-        <PullDetails pr={pull} openChat={(name) => select({ node: nodeFor(name) }, "Chat")} />
-      </Panel>
-    );
-  }
-  const isPullList = mode === "Open PRs";
-  const search = (
-    <input
-      autoFocus={!isPullList}
-      type="search"
-      value={query}
-      onChange={(e) => setQuery(e.target.value)}
-      className="shrink-0 rounded-lg border border-line bg-canvas px-3 py-2.5"
-      aria-label={isPullList ? "Search pull requests" : "Search"}
-      placeholder={
-        isPullList
-          ? "Search by title, number, repo or agent…"
-          : "Search agents, tools, PRs or events…"
-      }
-    />
-  );
-  if (isPullList) {
-    const pulls = pullRequests
-      .filter((pr) =>
-        matches([`#${pr.number}`, pr.title, pr.repo, pr.status, pr.branch, ...pr.agents].join(" ")),
-      )
-      .reverse();
-    return (
-      <Panel title="Pull requests" back={back} close={close}>
-        {search}
-        <h3>{pulls.length} open</h3>
-        {pulls.length > 0 ? (
-          <PullList pulls={pulls} openPull={openPull} />
-        ) : (
-          <p className="muted break-words">No open pull requests match “{query}”</p>
-        )}
-      </Panel>
-    );
-  }
-  const results =
-    mode === "Events"
+  const agents =
+    mode !== "Agents" && !everything
       ? []
-      : agents.filter((agent) =>
+      : [...graph.agents.values()].filter((agent) =>
           matches(
             [
               agent.name,
-              agent.model,
-              agent.owner,
-              ...granted(agent, access).map((id) => {
-                const { tool, action, resource } = permissions[id];
-                return [tool, action, resource].join(" ");
+              agent.entry.model,
+              personName(graph, agent.owner),
+              groupOf(graph, agent).name,
+              ...agent.runs.map((run) => run.title),
+              ...agent.allowed.flatMap((id) => {
+                const { tool, action, resource } = graph.permissions.get(id)!;
+                return [tool, action, resource];
               }),
-              ...openPulls(nodeFor(agent.name)).map((pr) => "#" + pr.number + " " + pr.title),
-              groupOf(agent.name).name,
             ].join(" "),
           ),
         );
   const flows =
-    mode === "Agents" ? [] : events.filter((event) => matches(Object.values(event).join(" ")));
+    mode !== "Flows" && !everything
+      ? []
+      : graph.flows.filter(
+          (flow) =>
+            (!kind || flow.type === kind) &&
+            matches(
+              [
+                flowKinds[flow.type].label,
+                flowLabel(graph, flow),
+                flow.when ?? "",
+                flow.message ?? "",
+              ].join(" "),
+            ),
+        );
+  const company = mode === "People and places" || everything;
+  const people = company ? graph.people.filter(({ name }) => matches(name)) : [];
+  const places = company
+    ? Object.entries(graph.definitions.environments).filter(([id]) => matches(id))
+    : [];
   return (
     <Panel title={mode} back={back} close={close}>
-      {search}
-      {results.length > 0 && <h3>Agents · {results.length}</h3>}
-      {results.map((agent) => (
-        <AgentRow
-          key={agent.name}
-          agent={agent}
-          viewer={viewer}
-          decisions={decisions}
-          open={() => select({ node: nodeFor(agent.name) })}
-        />
+      <input
+        autoFocus
+        type="search"
+        value={query}
+        onChange={(e) => setQuery(e.target.value)}
+        className="shrink-0 rounded-lg border border-line bg-canvas px-3 py-2.5"
+        aria-label="Search"
+        placeholder={everything ? "Search agents, tools, flows or people…" : "Search…"}
+      />
+      {agents.length > 0 && <h3>Agents · {agents.length}</h3>}
+      {agents.map((agent) => (
+        <AgentRow key={agent.id} agent={agent} open={() => select({ node: "agent." + agent.id })} />
       ))}
-      {flows.length > 0 && <h3>Events · {flows.length}</h3>}
-      {flows.map((event) => (
-        <EventRow key={event.from + event.to} event={event} open={() => select({ event })} />
+      {flows.length > 0 && <h3>Flows · {flows.length}</h3>}
+      {flows.map((flow) => (
+        <FlowRow key={flow.id} flow={flow} open={() => select({ flow: flow.id })} />
       ))}
-      {!results.length && !flows.length && <p className="muted mt-5">No results for “{query}”</p>}
+      {people.length > 0 && <h3>People · {people.length}</h3>}
+      {people.map((person) => (
+        <button
+          key={person.id}
+          className="row py-2"
+          onClick={() => openForm({ kind: "people", id: person.id })}
+        >
+          <Avatar person={person.id} />
+          <span className="mr-auto">{person.name}</span>
+          <ChevronRight size={14} className="muted" />
+        </button>
+      ))}
+      {places.length > 0 && <h3>Places · {places.length}</h3>}
+      {places.map(([id, { type }]) => (
+        <button
+          key={id}
+          className="row py-2"
+          onClick={() => openForm({ kind: "environments", id })}
+        >
+          <span className="grid size-7 place-items-center rounded-lg border border-line bg-canvas">
+            {type === "vercel" ? <IntegrationIcon name="Vercel" /> : <ServerIcon size={14} />}
+          </span>
+          <span className="mr-auto">{id}</span>
+          <span className="muted text-xs">
+            {id === server ? "This server" : "Not connected yet"}
+          </span>
+          <ChevronRight size={14} className="muted" />
+        </button>
+      ))}
+      {!agents.length && !flows.length && !people.length && !places.length && (
+        <p className="muted mt-5">{query ? `No results for “${query}”` : "Nothing here yet"}</p>
+      )}
     </Panel>
   );
 }

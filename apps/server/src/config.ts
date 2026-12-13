@@ -45,6 +45,10 @@ export interface ServerDerivedPaths {
   readonly worktreesDir: string;
   /** Where workflow definition files live. In the home itself: they are the user's own code. */
   readonly workflowsDir: string;
+  /** Who works in the company and where: people's own files, so in the home itself too. */
+  readonly factoryDir: string;
+  /** What those agents are doing. Beside the database that holds their threads. */
+  readonly factoryStatusDir: string;
   readonly worktreeCheckoutCacheDir: string;
   readonly attachmentsDir: string;
   readonly browserArtifactsDir: string;
@@ -168,6 +172,8 @@ export const deriveServerPaths = Effect.fn(function* (
     providerStatusCacheDir,
     worktreesDir: join(baseDir, "worktrees"),
     workflowsDir: join(baseDir, "workflows"),
+    factoryDir: join(baseDir, "factory"),
+    factoryStatusDir: join(stateDir, "factory-status"),
     worktreeCheckoutCacheDir: join(providerStatusCacheDir, "worktree-checkouts"),
     attachmentsDir,
     browserArtifactsDir: join(stateDir, "browser-artifacts"),

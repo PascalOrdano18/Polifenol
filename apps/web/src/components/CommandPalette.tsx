@@ -79,6 +79,7 @@ import {
   MessageSquareIcon,
   PaletteIcon,
   RotateCcwIcon,
+  NetworkIcon,
   SettingsIcon,
   MonitorIcon,
   PinIcon,
@@ -147,6 +148,7 @@ import { reportProjectFailure, useProjectPin } from "../hooks/useProjectGroupUpd
 import {
   useEnvironmentProviders,
   useEnvironments,
+  useFactorySupported,
   usePrimaryEnvironmentId,
 } from "../state/environments";
 import {
@@ -592,6 +594,7 @@ function OpenCommandPaletteDialog(props: {
       )
     : undefined;
   const workflowsReachable = useWorkflowEnvironmentIds().length > 0;
+  const factorySupported = useFactorySupported();
   const activeThreadServerConfig = useServerConfigs().get(
     activeThread?.environmentId ?? ("" as EnvironmentId),
   );
@@ -2019,6 +2022,19 @@ function OpenCommandPaletteDialog(props: {
       );
     },
   });
+
+  if (factorySupported) {
+    actionItems.push({
+      kind: "action",
+      value: "action:graph",
+      searchTerms: ["graph", "agents", "teams", "flows", "factory", "connections", "polifenol"],
+      title: gt`Open agent graph`,
+      icon: <NetworkIcon className={ITEM_ICON_CLASS} />,
+      run: async () => {
+        await navigate({ to: "/graph" });
+      },
+    });
+  }
 
   if (workflowsReachable) {
     actionItems.push({

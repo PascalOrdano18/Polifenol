@@ -1,23 +1,15 @@
 import { useEffect, useRef, useState } from "react";
 import { AlertCircle, Check, ChevronDown, ChevronRight, Search, X } from "lucide-react";
+import { useFactory } from "./context";
 import type { Agent } from "./factory";
 import { IntegrationIcon } from "./Identity";
-import { minimum, permissions, permissionIds, type PermissionId } from "./permissions";
 
 const filters = ["All", "Allowed", "Missing", "Extra"] as const;
 type Filter = (typeof filters)[number];
 
-function PermissionDetail({
-  agent,
-  id,
-  enabled,
-}: {
-  agent: Agent;
-  id: PermissionId;
-  enabled: boolean;
-}) {
-  const { tool, action, resource, purpose } = permissions[id];
-  const tasks = agent.assignments.filter(({ needs }) => needs.includes(id));
+function PermissionDetail({ agent, id, enabled }: { agent: Agent; id: string; enabled: boolean }) {
+  const { tool, action, resource, purpose } = useFactory().graph.permissions.get(id)!;
+  const tasks = agent.tasks.filter(({ needs }) => needs.includes(id));
   return (
     <div className="space-y-2.5 text-xs leading-5">
       <div className="flex items-center gap-2 font-medium">
@@ -27,13 +19,13 @@ function PermissionDetail({
       </div>
       <p className="text-sm font-semibold">{action}</p>
       <p className="break-words font-mono text-muted">{resource}</p>
-      <p>{purpose}</p>
+      {purpose && <p>{purpose}</p>}
       {tasks.length ? (
         <>
           <p className="font-medium">{enabled ? "Removing access blocks" : "Access needed for"}</p>
           <ul className="list-disc space-y-1 pl-4 text-muted">
-            {tasks.map(({ task }) => (
-              <li key={task}>{task}</li>
+            {tasks.map(({ name }) => (
+              <li key={name}>{name}</li>
             ))}
           </ul>
         </>
@@ -56,16 +48,16 @@ function PermissionRow({
   toggle,
 }: {
   agent: Agent;
-  id: PermissionId;
+  id: string;
   enabled: boolean;
   inspected: boolean;
   open: boolean;
   select: () => void;
   toggle: () => void;
 }) {
-  const { tool, action, resource } = permissions[id];
-
-  const tasks = agent.assignments.filter(({ needs }) => needs.includes(id));
+  const { graph, canEdit } = useFactory();
+  const { tool, action, resource } = graph.permissions.get(id)!;
+  const tasks = agent.tasks.filter(({ needs }) => needs.includes(id));
   const needed = tasks.length > 0;
   const issue = enabled !== needed;
 
@@ -86,7 +78,7 @@ function PermissionRow({
               {issue && !enabled && "Missing · "}
               {tasks.length > 1
                 ? "Used by " + tasks.length + " tasks"
-                : (tasks[0]?.task ?? (enabled ? "Extra access" : "Not required"))}
+                : (tasks[0]?.name ?? (enabled ? "Extra access" : "Not required"))}
             </span>
           </span>
           <ChevronRight
@@ -98,7 +90,8 @@ function PermissionRow({
           role="switch"
           aria-checked={enabled}
           aria-label={tool + " · " + action + " · " + resource}
-          className="group grid h-11 w-10 shrink-0 place-items-center rounded"
+          className="group grid h-11 w-10 shrink-0 place-items-center rounded disabled:cursor-default disabled:opacity-50"
+          disabled={!canEdit}
           onClick={toggle}
         >
           <span className="flex h-5 w-9 items-center rounded-full bg-muted/60 p-[3px] group-aria-checked:bg-accent">
@@ -117,27 +110,29 @@ function PermissionRow({
 
 export function ToolAccess({
   agent,
-  allowed,
   change,
   expanded,
 }: {
   agent: Agent;
-  allowed: PermissionId[];
-  change: (ids: PermissionId[]) => void;
+  change: (ids: readonly string[]) => void;
   expanded: boolean;
 }) {
-  const required = minimum(agent);
+  const { graph, canEdit } = useFactory();
+  const { permissions } = graph;
+  const permissionIds = [...permissions.keys()];
+  const { required, allowed } = agent;
   const missing = required.filter((id) => !allowed.includes(id));
   const extra = allowed.filter((id) => !required.includes(id));
-  const blocked = agent.assignments.filter(({ needs }) => needs.some((id) => missing.includes(id)));
-  const [selected, setSelected] = useState<PermissionId | undefined>();
+  const blocked = agent.tasks.filter(({ needs }) => needs.some((id) => missing.includes(id)));
+  const [selected, setSelected] = useState<string | undefined>();
   const [showMore, setShowMore] = useState(false);
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<Filter>("All");
   const [taskFilter, setTaskFilter] = useState<string | null>(null);
-  const [lastChange, setLastChange] = useState<{ before: PermissionId[]; message: string } | null>(
-    null,
-  );
+  const [lastChange, setLastChange] = useState<{
+    before: readonly string[];
+    message: string;
+  } | null>(null);
   const list = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!lastChange) return;
@@ -145,11 +140,11 @@ export function ToolAccess({
     return () => window.clearTimeout(timer);
   }, [lastChange]);
 
-  function apply(next: PermissionId[], message: string) {
+  function apply(next: readonly string[], message: string) {
     setLastChange({ before: allowed, message });
     change(next);
   }
-  function toggle(id: PermissionId) {
+  function toggle(id: string) {
     if (allowed.includes(id))
       apply(
         allowed.filter((item) => item !== id),
@@ -171,16 +166,16 @@ export function ToolAccess({
 
   const showCatalog = expanded || showMore;
   const subsets = { All: permissionIds, Allowed: allowed, Missing: missing, Extra: extra };
-  const assigned = agent.assignments.find(({ task }) => task === taskFilter);
+  const assigned = agent.tasks.find(({ name }) => name === taskFilter);
   const catalog = [...required, ...permissionIds.filter((id) => !required.includes(id))];
   const visible = catalog.filter((id) => {
     if (!showCatalog) return required.includes(id) || allowed.includes(id);
     if (!subsets[filter].includes(id) || (expanded && assigned && !assigned.needs.includes(id)))
       return false;
-    const { tool, action, resource } = permissions[id];
+    const { tool, action, resource } = permissions.get(id)!;
     return [tool, action, resource].join(" ").toLowerCase().includes(query.trim().toLowerCase());
   });
-  const tools = [...new Set(visible.map((id) => permissions[id].tool))];
+  const tools = [...new Set(visible.map((id) => permissions.get(id)!.tool))];
   const inspected = selected && visible.includes(selected) ? selected : visible[0];
   const hasIssues = !!(extra.length || missing.length);
   const coverage = blocked.length
@@ -199,7 +194,7 @@ export function ToolAccess({
           <Check size={15} className="text-accent" />
         )}
         <span aria-live="polite" className={hasIssues ? "text-warning" : "text-accent"}>
-          {agent.assignments.length ? coverage : "No tasks defined"}
+          {agent.tasks.length ? coverage : "No tasks defined"}
           {" · "}
           {!hasIssues && "No extra access"}
           {missing.length > 0 && (
@@ -222,7 +217,7 @@ export function ToolAccess({
             </>
           )}
         </span>
-        {hasIssues && (
+        {hasIssues && canEdit && (
           <button
             className="ml-auto font-medium text-ink underline underline-offset-4"
             onClick={() => {
@@ -279,7 +274,7 @@ export function ToolAccess({
               </div>
               {expanded && assigned && (
                 <button className="chip text-xs" onClick={() => focusFilter("All")}>
-                  {assigned.task}
+                  {assigned.name}
                   <X size={13} />
                 </button>
               )}
@@ -290,7 +285,7 @@ export function ToolAccess({
             className="permission-list space-y-3 @[840px]:min-h-0 @[840px]:overflow-y-auto @[840px]:pr-2"
           >
             {tools.map((tool) => {
-              const ids = visible.filter((id) => permissions[id].tool === tool);
+              const ids = visible.filter((id) => permissions.get(id)!.tool === tool);
               return (
                 <section key={tool} className="divide-y divide-line rounded-lg border border-line">
                   <div className="flex items-center gap-2 rounded-t-lg bg-canvas px-3 py-2.5 font-semibold">
@@ -319,7 +314,11 @@ export function ToolAccess({
             })}
             {!visible.length && (
               <p className="rounded-lg border border-line p-4 text-center text-muted">
-                No matching permissions
+                {!permissionIds.length
+                  ? "Add a service with permissions first, in Connections."
+                  : showCatalog
+                    ? "No matching permissions"
+                    : "Nothing allowed yet. Open Other permissions to allow some."}
               </p>
             )}
           </div>
@@ -327,21 +326,21 @@ export function ToolAccess({
         {expanded && (
           <div className="order-first shrink-0 border-line @[840px]:order-last @[840px]:w-[300px] @[840px]:overflow-y-auto @[840px]:border-l @[840px]:pl-5">
             <h3 className="mt-0">
-              Task coverage · {agent.assignments.length - blocked.length}/{agent.assignments.length}
+              Task coverage · {agent.tasks.length - blocked.length}/{agent.tasks.length}
             </h3>
-            {agent.assignments.map((item) => (
+            {agent.tasks.map((item) => (
               <button
-                key={item.task}
+                key={item.name}
                 className="row gap-2 py-2 aria-pressed:bg-hover"
                 aria-pressed={item === assigned}
-                onClick={() => focusFilter("All", item === assigned ? null : item.task)}
+                onClick={() => focusFilter("All", item === assigned ? null : item.name)}
               >
                 {blocked.includes(item) ? (
                   <AlertCircle size={15} className="text-warning" />
                 ) : (
                   <Check size={15} className="text-accent" />
                 )}
-                {item.task}
+                {item.name}
                 <ChevronRight className="ml-auto text-muted" size={14} />
               </button>
             ))}
@@ -377,8 +376,8 @@ export function ToolAccess({
           </>
         ) : (
           <>
-            <span>{agent.model}</span>
-            <span>Demo · Resets on reload</span>
+            <span>Saved for this agent</span>
+            <span>Not enforced yet</span>
           </>
         )}
       </div>

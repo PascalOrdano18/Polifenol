@@ -16,8 +16,15 @@ export function isAppModalPage(pathname: string) {
 
 export function isSidebarUtilityPage(pathname: string) {
   return (
-    pathname.startsWith("/projects/") || /^\/(pull-requests|issues|workflows)\/?$/.test(pathname)
+    pathname.startsWith("/projects/") ||
+    /^\/(pull-requests|issues|workflows)\/?$/.test(pathname) ||
+    isGraphPage(pathname)
   );
+}
+
+/** The agent graph takes the whole window and has its own way back. */
+export function isGraphPage(pathname: string) {
+  return /^\/graph\/?$/.test(pathname);
 }
 
 // Pages the root route always renders without the app shell, so they are never

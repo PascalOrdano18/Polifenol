@@ -1,0 +1,587 @@
+import type { EnvironmentId } from "@t3tools/contracts";
+import {
+  Activity,
+  Bot,
+  Check,
+  ChevronDown,
+  Hand,
+  Layers,
+  MessagesSquare,
+  Network,
+  Plus,
+  Search,
+  SlidersHorizontal,
+  TriangleAlert,
+  Unplug,
+  Users,
+} from "lucide-react";
+import { useEffect, useState, type ReactNode } from "react";
+
+import { openCommandPalette } from "../src/commandPaletteBus";
+import { useNavigateToMainApp } from "../src/components/sidebar/mainAppLocation";
+import { isElectron } from "../src/env";
+import { useServerConfigs } from "../src/state/entities";
+import { useEnvironments, usePrimaryEnvironmentId } from "../src/state/environments";
+import { factoryEnvironment } from "../src/state/factory";
+import { useEnvironmentQuery } from "../src/state/query";
+import { Connections } from "./Connections";
+import { FactoryProvider, useFactory } from "./context";
+import { agentNode, type Node, nodeAt, pending, personName, type Selection } from "./factory";
+import { EntryForm, type EntryKind, type FormTarget, nouns, WhoAreYou } from "./Form";
+import { Avatar, IntegrationIcon } from "./Identity";
+import { Directory, type DirectoryMode, Inspector, Panel } from "./Inspector";
+import { FactoryMap, type Filters, flowKinds } from "./Map";
+
+const views = { Graph: Network, Agents: Bot, Flows: Activity };
+const defaults: Filters = { mine: false, kind: null, service: null, labels: true };
+const addable: EntryKind[] = ["agents", "teams", "flows", "services", "people", "environments"];
+
+function Brand() {
+  return (
+    <span className="flex items-center gap-2 text-[17px] font-semibold tracking-[-.04em]">
+      <svg
+        width="30"
+        height="30"
+        viewBox="-16 -16 32 32"
+        fill="none"
+        stroke="var(--color-accent)"
+        strokeWidth="2.7"
+        aria-hidden
+      >
+        {[0, 60, 120].map((angle) => (
+          <ellipse key={angle} rx="6.2" ry="13.6" transform={`rotate(${angle})`} />
+        ))}
+      </svg>
+      <span className="hidden sm:block">Polifenol</span>
+    </span>
+  );
+}
+
+type Page = {
+  /** The connections page, open on this service; empty for the first one. */
+  service?: string;
+  directory: DirectoryMode | null;
+  selected: Selection | null;
+  form: FormTarget | null;
+  tab: string;
+  query: string;
+  expanded: boolean;
+};
+const home: Page = {
+  directory: null,
+  selected: null,
+  form: null,
+  tab: "Chats",
+  query: "",
+  expanded: false,
+};
+
+type Server = { id: EnvironmentId; label: string };
+
+function Graph({
+  servers,
+  server,
+  openServer,
+}: {
+  servers: Server[];
+  server: Server;
+  openServer: (id: EnvironmentId) => void;
+}) {
+  const { graph, problems, directory: folder, canEdit, viewer, quickSave } = useFactory();
+  const openChats = useNavigateToMainApp();
+  const [history, setHistory] = useState<Page[]>([]);
+  const page = history.at(-1) ?? home;
+  const { directory, selected, expanded, form } = page;
+  const [scopeKey, setScope] = useState<string | null>(null);
+  const opened = nodeAt(graph, scopeKey);
+  const scope = opened?.kind === "team" && opened.members.length > 0 ? opened : null;
+  const [filters, setFilters] = useState(defaults);
+  const [popup, setPopup] = useState<"filters" | "scope" | "add" | null>(null);
+  const [askingWho, setAskingWho] = useState(viewer === null);
+  const [reset, setReset] = useState(0);
+  const count = graph.nodes.flatMap((node) => pending(node, viewer)).length;
+
+  const push = (change: Partial<Page>) => {
+    setHistory((current) => [...current, { ...home, ...change }]);
+    setPopup(null);
+  };
+  const back = () => setHistory((current) => current.slice(0, -1));
+  const updatePage = (change: Partial<Page>) =>
+    setHistory((current) => [...current.slice(0, -1), { ...page, ...change }]);
+  function select(value: Selection | null) {
+    if (value) push({ selected: value });
+    else setHistory([]);
+    setPopup(null);
+  }
+  function enter(node: Node | null) {
+    setScope(node?.key ?? null);
+    setReset((current) => current + 1);
+    select(null);
+  }
+  function show(next: DirectoryMode) {
+    if (next === directory) back();
+    else push({ directory: next });
+  }
+  function openForm(target: FormTarget) {
+    push({ form: target });
+    // An agent needs an owner, and the history a name.
+    if (viewer === null) setAskingWho(true);
+  }
+  function saved({ kind, id }: FormTarget, entry: string) {
+    const selection: Selection | null =
+      kind === "agents"
+        ? { node: "agent." + entry }
+        : kind === "teams"
+          ? { node: "team." + entry }
+          : kind === "flows"
+            ? { flow: entry }
+            : null;
+    setHistory((current) => {
+      const before = current.slice(0, -1);
+      if (id !== null) return before;
+      if (selection) return [...before, { ...home, selected: selection }];
+      return kind === "services" ? [{ ...home, service: entry }] : before;
+    });
+  }
+  // What was deleted can also be open further back.
+  const removed = () =>
+    setHistory((current) => current.filter((item) => item.service !== undefined));
+
+  useEffect(() => {
+    function keydown(event: KeyboardEvent) {
+      if (event.key !== "Escape" || event.defaultPrevented) return;
+      if ((event.target as Element).closest?.("[role=dialog]")) return;
+      if (popup) setPopup(null);
+      else if (history.length) back();
+      else if (scope) enter(null);
+    }
+    window.addEventListener("keydown", keydown);
+    return () => window.removeEventListener("keydown", keydown);
+  });
+  const activeFilter = filters.service || filters.kind || !filters.labels;
+  const connectionsPage = history.findLast((entry) => entry.service !== undefined);
+  const onConnections = page.service !== undefined;
+
+  return (
+    <div
+      className="factory-graph relative flex h-dvh w-full flex-col overflow-hidden bg-canvas text-ink"
+      onPointerDown={(event) => {
+        if (!(event.target as Element).closest("[data-menu]")) setPopup(null);
+      }}
+    >
+      <header
+        data-platform={
+          isElectron ? (navigator.platform.startsWith("Mac") ? "mac" : "desktop") : undefined
+        }
+        className="relative z-30 flex h-[56px] shrink-0 items-center justify-between border-b border-line bg-panel px-4 sm:px-6"
+      >
+        <div className="flex items-center gap-4">
+          <button onClick={() => enter(null)} aria-label="Polifenol home">
+            <Brand />
+          </button>
+          <span className="hidden text-lg text-muted/40 lg:block">/</span>
+          <div data-menu className="relative hidden lg:block">
+            <button
+              className="flex max-w-52 items-center gap-2 font-medium text-ink"
+              aria-expanded={popup === "scope"}
+              onClick={() => setPopup(popup === "scope" ? null : "scope")}
+            >
+              <span className="truncate">{scope?.name ?? server.label}</span>
+              <ChevronDown size={14} className="muted shrink-0" />
+            </button>
+            {popup === "scope" && (
+              <div className="menu left-0">
+                <button className="row" onClick={() => enter(null)}>
+                  <Network size={15} /> Organization
+                </button>
+                {graph.nodes
+                  .filter((node) => node.kind === "team" && node.members.length > 0)
+                  .map((node) => (
+                    <button className="row" key={node.key} onClick={() => enter(node)}>
+                      <Layers size={15} />
+                      {node.name}
+                    </button>
+                  ))}
+                <button className="row" onClick={() => show("People and places")}>
+                  <Users size={15} /> People and places
+                </button>
+                {servers.length > 1 && (
+                  <>
+                    <h3>Server</h3>
+                    {servers.map(({ id, label }) => (
+                      <button className="row" key={id} onClick={() => openServer(id)}>
+                        {label}
+                        {id === server.id && <Check size={15} className="ml-auto text-accent" />}
+                      </button>
+                    ))}
+                  </>
+                )}
+              </div>
+            )}
+          </div>
+        </div>
+        <nav className="flex h-full gap-0.5 sm:gap-2 xl:gap-5">
+          {Object.entries(views).map(([name, Icon]) => (
+            <button
+              key={name}
+              className="tab"
+              aria-label={name}
+              aria-pressed={!onConnections && (directory ?? "Graph") === name}
+              onClick={() =>
+                name === "Graph" ? enter(null) : show(name === "Agents" ? "Agents" : "Flows")
+              }
+            >
+              <Icon size={16} />
+              <span className="hidden min-[720px]:block">{name}</span>
+            </button>
+          ))}
+          <button
+            className="tab"
+            aria-label="Connections"
+            aria-pressed={onConnections}
+            onClick={() => (onConnections ? back() : push({ service: "" }))}
+          >
+            <Unplug size={16} />
+            <span className="hidden min-[720px]:block">Connections</span>
+          </button>
+        </nav>
+        <div className="flex items-center gap-2 md:gap-4">
+          <button
+            className="tool text-muted hover:text-ink"
+            aria-label="Search agents and flows"
+            onClick={() => show("Search")}
+          >
+            <Search />
+          </button>
+          <button
+            className="flex items-center gap-2 text-muted hover:text-ink"
+            aria-label="Open chats"
+            onClick={() => void openChats()}
+          >
+            <MessagesSquare size={16} />
+            <span className="hidden xl:block">Chats</span>
+          </button>
+          <button
+            className="flex items-center gap-2"
+            aria-label={viewer ? "You are " + personName(graph, viewer) : "Say who you are"}
+            onClick={() => setAskingWho(true)}
+          >
+            {viewer ? (
+              <Avatar person={viewer} />
+            ) : (
+              <span className="text-xs font-medium text-muted hover:text-ink">Who are you?</span>
+            )}
+          </button>
+        </div>
+      </header>
+      {problems.length > 0 && (
+        <div
+          role="alert"
+          className="z-20 flex max-h-40 shrink-0 gap-3 overflow-y-auto border-b border-deletion/40 bg-panel px-4 py-3 text-xs leading-5 sm:px-6"
+        >
+          <TriangleAlert size={15} className="mt-0.5 shrink-0 text-deletion" />
+          <div className="min-w-0">
+            <p className="font-semibold wrap-anywhere">
+              The files in {folder} have errors. This is the last version that worked, and nothing
+              can be saved until they're fixed.
+            </p>
+            {problems.map(({ file, line, message }) => (
+              <p key={file + line + message} className="break-words">
+                <span className="font-mono text-deletion">{line ? file + ":" + line : file}</span>{" "}
+                {message}
+              </p>
+            ))}
+          </div>
+        </div>
+      )}
+      <main className="relative flex min-h-0 flex-1">
+        <section
+          inert={expanded || onConnections}
+          className="@container relative flex min-w-0 flex-1 flex-col"
+          aria-label="Agent graph"
+        >
+          <div className="relative z-10 flex h-[50px] shrink-0 items-center justify-between gap-1 border-b border-line bg-panel px-2 text-xs font-medium @[640px]:px-5">
+            <div className="flex items-center gap-0.5 [&_button]:px-1.5 @[640px]:[&_button]:px-3">
+              <button
+                className="segment"
+                aria-pressed={!filters.mine}
+                onClick={() => setFilters({ ...filters, mine: false })}
+              >
+                <span className="hidden @[520px]:inline">Everyone</span>
+                <span className="@[520px]:hidden">All</span>
+              </button>
+              <button
+                className="segment"
+                aria-label="Needs you"
+                aria-pressed={filters.mine}
+                onClick={() => setFilters({ ...filters, mine: true })}
+              >
+                <Hand size={14} />
+                <span className="hidden @[520px]:inline">Needs you</span>
+                <span
+                  className={`rounded px-1.5 text-[11px] leading-[18px] ${count ? "bg-notice text-warning" : "bg-hover"}`}
+                >
+                  {count}
+                </span>
+              </button>
+            </div>
+            {filters.service && (
+              <button
+                className="chip ml-auto min-w-0 shrink gap-2 py-1.5"
+                aria-label="Clear service filter"
+                onClick={() => setFilters({ ...filters, service: null })}
+              >
+                <IntegrationIcon
+                  name={graph.definitions.services[filters.service]?.name ?? filters.service}
+                />
+                <span className="truncate">
+                  {graph.definitions.services[filters.service]?.name ?? filters.service}
+                </span>{" "}
+                <span aria-hidden>×</span>
+              </button>
+            )}
+            <div data-menu className={filters.service ? "relative" : "relative ml-auto"}>
+              <button
+                className="segment px-2"
+                aria-label="Filters"
+                aria-expanded={popup === "filters"}
+                onClick={() => setPopup(popup === "filters" ? null : "filters")}
+              >
+                <SlidersHorizontal size={15} />
+                <span className="hidden @[640px]:block">Filters</span>
+                {activeFilter && <span className="size-1.5 rounded-full bg-accent" />}
+              </button>
+              {popup === "filters" && (
+                <div className="menu right-0">
+                  <h3>Highlight services</h3>
+                  <div className="max-h-52 overflow-y-auto">
+                    {[null, ...graph.services].map((service) => (
+                      <button
+                        key={service?.id ?? ""}
+                        className="row"
+                        onClick={() => setFilters({ ...filters, service: service?.id ?? null })}
+                      >
+                        {service && <IntegrationIcon name={service.name} />}
+                        {service?.name ?? "All services"}
+                        {filters.service === (service?.id ?? null) && (
+                          <Check size={14} className="ml-auto" />
+                        )}
+                      </button>
+                    ))}
+                  </div>
+                  <h3>Highlight flows</h3>
+                  {[null, ...(Object.keys(flowKinds) as (keyof typeof flowKinds)[])].map((kind) => (
+                    <button
+                      className="row"
+                      key={kind ?? "all"}
+                      onClick={() => setFilters({ ...filters, kind })}
+                    >
+                      {kind ? flowKinds[kind].label : "All flows"}
+                      {kind === filters.kind && <Check size={14} className="ml-auto" />}
+                    </button>
+                  ))}
+                  <h3>Display</h3>
+                  <label className="row cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={filters.labels}
+                      onChange={() => setFilters({ ...filters, labels: !filters.labels })}
+                    />
+                    Flow labels
+                  </label>
+                </div>
+              )}
+            </div>
+            <button
+              className="segment px-2"
+              onClick={() => openCommandPalette({ open: "new-thread-in" })}
+            >
+              <span className="hidden @[540px]:inline">New session</span>
+              <MessagesSquare size={15} className="@[540px]:hidden" aria-label="New session" />
+            </button>
+            {canEdit && (
+              <div data-menu className="relative ml-1 shrink-0 @[540px]:ml-2">
+                <button
+                  className="flex h-8 items-center justify-center gap-1.5 rounded-lg bg-accent px-2 font-semibold text-panel hover:brightness-110 @[540px]:px-3"
+                  aria-label="Add"
+                  aria-expanded={popup === "add"}
+                  onClick={() => setPopup(popup === "add" ? null : "add")}
+                >
+                  <Plus size={16} strokeWidth={2.4} />
+                  <span className="hidden @[540px]:inline">Add</span>
+                </button>
+                {popup === "add" && (
+                  <div className="menu right-0 w-44">
+                    {addable.map((kind) => (
+                      <button
+                        className="row capitalize disabled:opacity-50"
+                        key={kind}
+                        disabled={kind === "flows" && graph.agents.size < 2}
+                        onClick={() =>
+                          openForm({
+                            kind,
+                            id: null,
+                            ...(kind === "agents" && scope ? { preset: { team: scope.id } } : {}),
+                          })
+                        }
+                      >
+                        {nouns[kind]}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+          {graph.nodes.length === 0 ? (
+            <div className="map grid flex-1 place-items-center p-6">
+              <div className="floating max-w-sm p-6 text-center">
+                <h2 className="text-base font-semibold">No agents yet</h2>
+                <p className="mt-2 leading-6 wrap-anywhere text-muted">
+                  Add your first one here, or write it in {folder}/agents.yaml. Either way it shows
+                  up on this graph.
+                </p>
+                {canEdit && (
+                  <button
+                    className="primary mx-auto mt-4"
+                    onClick={() => openForm({ kind: "agents", id: null })}
+                  >
+                    <Plus size={14} /> Add agent
+                  </button>
+                )}
+              </div>
+            </div>
+          ) : (
+            <FactoryMap
+              key={reset}
+              place={(node, position) =>
+                quickSave([{ kind: "layout", id: node.key, after: position }], "Move " + node.name)
+              }
+              {...{ selected, select, scope, enter, filters }}
+            />
+          )}
+        </section>
+        {connectionsPage?.service !== undefined && (
+          <div hidden={!onConnections} className="absolute inset-0 z-10">
+            <Connections
+              key={history.indexOf(connectionsPage) + connectionsPage.service}
+              initialService={connectionsPage.service}
+              back={back}
+              openForm={openForm}
+              highlight={(service) => {
+                setFilters({ ...defaults, service });
+                enter(null);
+              }}
+              inspect={(agent) => select({ node: agentNode(agent).key })}
+            />
+          </div>
+        )}
+        {directory && (
+          <Directory
+            key={directory}
+            mode={directory}
+            kind={filters.kind}
+            back={back}
+            query={page.query}
+            setQuery={(query) => updatePage({ query })}
+            close={() => select(null)}
+            {...{ select, openForm }}
+          />
+        )}
+        {form && (
+          <Panel
+            key={form.kind + (form.id ?? "")}
+            title={(form.id === null ? "Add " : "Edit ") + nouns[form.kind]}
+            back={back}
+            close={() => select(null)}
+          >
+            <EntryForm target={form} done={(id) => saved(form, id)} removed={removed} />
+          </Panel>
+        )}
+        {selected && (
+          <Inspector
+            key={"flow" in selected ? selected.flow : selected.node}
+            {...{ selected, select, enter, back, expanded, openForm }}
+            openService={(service) => push({ service })}
+            tab={page.tab}
+            setTab={(tab) => updatePage({ tab })}
+            maximize={() => setHistory((current) => [...current, { ...page, expanded: true }])}
+          />
+        )}
+      </main>
+      {askingWho && (
+        <WhoAreYou
+          close={() => setAskingWho(false)}
+          edit={(id) => {
+            setAskingWho(false);
+            openForm({ kind: "people", id });
+          }}
+        />
+      )}
+    </div>
+  );
+}
+
+function Message({ children }: { children: ReactNode }) {
+  const openChats = useNavigateToMainApp();
+  return (
+    <div className="factory-graph grid h-dvh w-full place-items-center bg-canvas p-6 text-ink">
+      <div className="max-w-sm text-center leading-6">
+        {children}
+        <button className="chip mx-auto mt-4" onClick={() => void openChats()}>
+          <MessagesSquare size={14} /> Open chats
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function LiveGraph({
+  servers,
+  server,
+  openServer,
+}: {
+  servers: Server[];
+  server: Server;
+  openServer: (id: EnvironmentId) => void;
+}) {
+  const live = useEnvironmentQuery(
+    factoryEnvironment.live({ environmentId: server.id, input: {} }),
+  );
+  if (live.data === null)
+    return <Message>{live.error ?? "Reading the graph from " + server.label + "…"}</Message>;
+  return (
+    <FactoryProvider environmentId={server.id} snapshot={live.data}>
+      <Graph {...{ servers, server, openServer }} />
+    </FactoryProvider>
+  );
+}
+
+export function GraphPage() {
+  const { environments, isReady } = useEnvironments();
+  const configs = useServerConfigs();
+  const primary = usePrimaryEnvironmentId();
+  const [chosen, choose] = useState<EnvironmentId | null>(null);
+  const servers = environments
+    .filter(
+      ({ environmentId }) => configs.get(environmentId)?.environment.capabilities.factory === true,
+    )
+    .map(({ environmentId: id, label }) => ({ id, label }));
+  const server =
+    servers.find(({ id }) => id === chosen) ??
+    servers.find(({ id }) => id === primary) ??
+    servers[0];
+  if (server)
+    return <LiveGraph key={server.id} servers={servers} server={server} openServer={choose} />;
+  const connecting =
+    !isReady || environments.some(({ environmentId }) => !configs.has(environmentId));
+  return (
+    <Message>
+      {connecting
+        ? "Connecting to your server…"
+        : environments.length === 0
+          ? "You're not connected to a server yet."
+          : "Your server doesn't keep a graph yet. Update it to the latest version."}
+    </Message>
+  );
+}
