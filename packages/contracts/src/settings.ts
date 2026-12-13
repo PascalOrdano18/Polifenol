@@ -1590,6 +1590,11 @@ export const ServerSettings = Schema.Struct({
   factoryReportsTo: Schema.NullOr(EnvironmentId).pipe(
     Schema.withDecodingDefault(Effect.succeed(null)),
   ),
+  /**
+   * Sessions on other computers of the agent graph may write to the ones here, which starts work
+   * with the chat's own permissions. Off still lets in replies to sessions here that wrote first.
+   */
+  factoryMessagesEnabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
   /** Skipped top-level runs kept per workflow; older ones are deleted. */
   workflowSkippedRunsKept: WorkflowSkippedRunsKept.pipe(
     Schema.withDecodingDefault(Effect.succeed(DEFAULT_WORKFLOW_SKIPPED_RUNS_KEPT)),
@@ -2308,6 +2313,7 @@ export const ServerSettingsPatch = Schema.Struct({
   threadGroupsEnabled: Schema.optionalKey(Schema.Boolean),
   workflowsEnabled: Schema.optionalKey(Schema.Boolean),
   factoryReportsTo: Schema.optionalKey(Schema.NullOr(EnvironmentId)),
+  factoryMessagesEnabled: Schema.optionalKey(Schema.Boolean),
   workflowSkippedRunsKept: Schema.optionalKey(WorkflowSkippedRunsKept),
   promptSuggestionsEnabled: Schema.optionalKey(Schema.Boolean),
   backgroundCompactionEnabled: Schema.optionalKey(Schema.Boolean),

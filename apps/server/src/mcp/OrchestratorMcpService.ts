@@ -10,6 +10,7 @@ import {
   ORCHESTRATOR_MCP_RUNNING_TASK_NEXT,
   TurnItemId,
   type OrchestrationV2ForceStopThreadResult,
+  type OrchestrationV2LinkedSender,
   type OrchestrationV2Run,
   type OrchestrationV2Subagent,
   type OrchestrationV2ThreadProjection,
@@ -263,6 +264,8 @@ export interface OrchestratorMcpServiceShape {
   readonly sendToThread: (
     scope: McpInvocationScope,
     input: OrchestratorMcpThreadSendInput,
+    /** Set when the caller does not read the thread for its answer. */
+    from?: OrchestrationV2LinkedSender,
   ) => Effect.Effect<OrchestratorMcpThreadSendResult, OrchestratorMcpFailure>;
   readonly waitForThread: (
     scope: McpInvocationScope,
@@ -4145,7 +4148,7 @@ const make = Effect.gen(function* () {
         ...(items.some((item) => item.textTruncated) ? { note: THREAD_READ_TRUNCATED_NOTE } : {}),
       } satisfies OrchestratorMcpThreadReadResult;
     }),
-    sendToThread: Effect.fn("OrchestratorMcpService.sendToThread")(function* (scope, input) {
+    sendToThread: Effect.fn("OrchestratorMcpService.sendToThread")(function* (scope, input, from) {
       const { parent, limits, target } = yield* loadScopedThread(scope, input.threadId, ["runs"]);
       yield* assertLiveCallerForOtherThread(scope, parent, target);
       yield* assertTargetWithinLimits(limits, target.thread, scope.client);
@@ -4172,6 +4175,7 @@ const make = Effect.gen(function* () {
           ...(parent === undefined && scope.client?.senderThread !== undefined
             ? { linkedSender: scope.client.senderThread }
             : {}),
+          ...(from === undefined ? {} : { linkedSender: { ...from, answerBySending: true } }),
           messageId,
           text: input.message,
           attachments: [],

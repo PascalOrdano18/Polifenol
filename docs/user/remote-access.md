@@ -112,11 +112,21 @@ If your organization keeps its agent graph on a server, your own computer can ap
 
 If your computer is already linked to the server, you can also turn on **Share what runs here** on that link in **Settings → Environments**.
 
-Everyone who can open the graph then sees the chats open in T3 Code on your computer: title, project, model and state. Sessions you start in a terminal are not shown. Messages and files stay on your computer, and the server cannot start anything there. Sharing is off until you turn it on. Turning it off clears your computer's chats from the graph right away.
+Everyone who can open the graph then sees the chats open in T3 Code on your computer: title, project, model and state. Sessions you start in a terminal are not shown. What is in your chats and your files stay on your computer, except [what your agents write to other sessions](#let-sessions-message-each-other). The server cannot start anything on your computer unless you let other sessions message yours. Sharing is off until you turn it on. Turning it off clears your computer's chats from the graph right away.
 
 When your computer is asleep or offline, the graph shows it as offline after about 90 seconds. A computer shares with one server at a time.
 
 To start a session on the server instead of your computer, pick it under **Run on** in a new session. If the project isn't there yet, it is cloned there first, so it needs a Git remote that the server can read.
+
+### Let sessions message each other
+
+Agents in sessions on different computers of the same graph can write to each other. Ask for it in your own words, for example "ask the API session on Julia's laptop which endpoint to call". The agent finds the session on the graph and writes to it. The message shows up in that chat, marked with the session it came from, and its agent reads it right away or wakes up to answer. The answer arrives in your chat the same way.
+
+Each computer decides whether its chats take messages. Turn on **Let other sessions message these** on the graph, under **Connect to cloud** for your computer, or on the server's own tile for the server. It is off at first, because a message starts work in the chat with that chat's permissions and account. While it is off, your agents can still write to sessions that take messages, and the answers reach them.
+
+Messages pass through the server that keeps the graph. If a computer is off, the server keeps the message and hands it over when the computer is back. After a day it gives up and tells the session that sent it. If sessions on other computers wrote the last ten messages in a chat, its agent cannot write to another computer until you write in that chat, so two agents don't keep each other busy.
+
+Sessions in a terminal and Vercel workflows cannot take part.
 
 ### Continue a thread on another machine
 

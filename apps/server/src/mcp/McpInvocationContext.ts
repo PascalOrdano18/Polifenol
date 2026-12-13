@@ -171,6 +171,8 @@ export interface McpInvocationScope {
   readonly slack?: boolean;
   /** True while a Vercel token is saved here; `/mcp` reads it per request. Unset is off. */
   readonly vercel?: boolean;
+  /** True while other computers share an agent graph with this one; read per request. Unset is off. */
+  readonly otherComputers?: boolean;
   /** True while an email account is saved here; `/mcp` reads it per request. Unset is off. */
   readonly email?: boolean;
   /** True while Labs → Workflows is on here; `/mcp` reads it per request. Unset is off. */
@@ -293,6 +295,18 @@ export const hiddenWhileVercelOff = (): boolean => {
   const fiber = Fiber.getCurrent();
   const scope = fiber && Context.getOrUndefined(fiber.context, McpInvocationContext);
   return scope?.vercel === true;
+};
+
+/**
+ * `hiddenFromOutsideClients` for the tools that reach sessions on other computers, hidden from
+ * delegated children too. Discovery only: the handlers refuse them.
+ */
+export const hiddenWithoutOtherComputers = (): boolean => {
+  const fiber = Fiber.getCurrent();
+  const scope = fiber && Context.getOrUndefined(fiber.context, McpInvocationContext);
+  return (
+    scope?.otherComputers === true && scope.thread !== undefined && scope.thread.subagent !== true
+  );
 };
 
 /** `McpSchema.EnabledWhen` for the email tools: listed only while email is connected. */

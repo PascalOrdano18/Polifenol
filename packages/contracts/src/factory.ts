@@ -294,6 +294,8 @@ export const FactoryPlaceStatus = Schema.Struct({
   problem: Schema.optionalKey(FactoryPlaceProblem),
   /** When an offline place was last heard from. */
   last_seen: Schema.optionalKey(Schema.String),
+  /** Whether its sessions take messages from those of other places, and not only replies. */
+  takes_messages: Schema.optionalKey(Schema.Boolean),
 });
 export type FactoryPlaceStatus = typeof FactoryPlaceStatus.Type;
 
@@ -429,5 +431,6 @@ export const FactoryReport = Schema.Struct({
   /** What the computer calls itself, to name its entry when it has none. */
   label: TrimmedNonEmptyString.check(Schema.isMaxLength(200)),
   runs: Schema.Array(FactoryReportedRun).check(Schema.isMaxLength(FACTORY_REPORT_MAX_RUNS)),
+  takes_messages: Schema.optionalKey(Schema.Boolean),
 });
 export type FactoryReport = typeof FactoryReport.Type;

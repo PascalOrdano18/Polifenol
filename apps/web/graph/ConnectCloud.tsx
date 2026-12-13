@@ -16,6 +16,7 @@ import { peerLinkEnvironment } from "../src/state/peerLinks";
 import { useEnvironmentQuery } from "../src/state/query";
 import { useAtomCommand } from "../src/state/use-atom-command";
 import { control, Failure, Labeled, Note } from "./Form";
+import { SessionMessagesSwitch } from "./SessionMessages";
 
 type Server = { id: EnvironmentId; label: string };
 
@@ -107,9 +108,12 @@ export function ConnectCloud({
             </span>
           </p>
           <p className="mt-1 text-muted">
-            Everyone there sees the chats open here: title, project, model and state. Messages and
-            files stay here.
+            Everyone there sees the chats open here: title, project, model and state. What is in
+            them stays here, except what your agents write to sessions there.
           </p>
+          <div className="mt-3 border-t border-line pt-3">
+            <SessionMessagesSwitch computer={computer} />
+          </div>
           {shared?.lastError && (
             <div className="mt-3">
               <Failure>{shared.lastError}</Failure>

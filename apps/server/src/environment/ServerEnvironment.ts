@@ -238,6 +238,7 @@ export const make = Effect.gen(function* () {
       gitLabIssueSummaries: true,
       issueTrackerAccounts: true,
       factory: true,
+      factoryMessages: true,
       sideChats: true,
       vcsBranchStatus: true,
       inlineMessageContext: true,

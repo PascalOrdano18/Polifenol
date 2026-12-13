@@ -63,6 +63,7 @@ import * as ProcessRunner from "../processRunner.ts";
 import * as PeerMcpClient from "../peer/PeerMcpClient.ts";
 import * as Factory from "../factory/Factory.ts";
 import * as FactoryFiles from "../factory/FactoryFiles.ts";
+import * as FactoryMessages from "../factory/FactoryMessages.ts";
 import * as FactoryPlaces from "../factory/FactoryPlaces.ts";
 import * as FactoryReporter from "../factory/FactoryReporter.ts";
 import * as FactoryVercel from "../factory/FactoryVercel.ts";
@@ -313,7 +314,8 @@ const layerWorkflowsProvided = WorkflowRuntime.layer.pipe(
   // Layers memoize by reference, so these are the links Settings and agents use.
   Layer.provide(PeerMcpClient.layer.pipe(Layer.provideMerge(PeerLinks.layer))),
 );
-const layerFactoryProvided = Layer.merge(Factory.layer, FactoryReporter.layer).pipe(
+const layerFactoryProvided = FactoryMessages.layer.pipe(
+  Layer.provideMerge(Layer.merge(Factory.layer, FactoryReporter.layer)),
   Layer.provideMerge(Layer.merge(FactoryPlaces.layer, FactoryVercel.layer)),
   Layer.provide(FactoryFiles.layer),
   Layer.provide(

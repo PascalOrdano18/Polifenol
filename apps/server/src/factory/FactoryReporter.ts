@@ -7,7 +7,6 @@ import {
   type FactoryReportedRun,
   PeerLinkError,
 } from "@t3tools/contracts";
-import * as DateTime from "effect/DateTime";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -16,15 +15,14 @@ import * as Queue from "effect/Queue";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import * as SubscriptionRef from "effect/SubscriptionRef";
-import { HttpClient, HttpClientRequest } from "effect/http";
 
 import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
-import * as McpInvocationContext from "../mcp/McpInvocationContext.ts";
 import * as PeerLinks from "../peer/PeerLinks.ts";
 import * as ProjectService from "../project/ProjectService.ts";
 import { forkParked } from "../serverActivation.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import { REPORT_INTERVAL } from "./FactoryPlaces.ts";
+import * as factoryLink from "./factoryLink.ts";
 import * as threadRuns from "./threadRuns.ts";
 
 /** The least time between two reports, however much changes. */
@@ -42,7 +40,7 @@ const make = Effect.gen(function* () {
   const serverEnvironment = yield* ServerEnvironment.ServerEnvironment;
   const links = yield* PeerLinks.PeerLinks;
   const projects = yield* ProjectService.ProjectService;
-  const httpClient = yield* HttpClient.HttpClient;
+  const post = yield* factoryLink.makePost;
 
   const withProjectTitles = Effect.fnUntraced(function* (runs: ReadonlyArray<FactoryReportedRun>) {
     const projectIds = [...new Set(runs.flatMap(({ project }) => project ?? []))];
@@ -65,20 +63,9 @@ const make = Effect.gen(function* () {
       environment_id: environmentId,
       label,
       runs: yield* withProjectTitles(newestFirst.slice(0, FACTORY_REPORT_MAX_RUNS)),
+      takes_messages: (yield* settings.getSettings).factoryMessagesEnabled,
     };
-    const peer = yield* links.resolve(target);
-    if (peer.capabilities.factory !== true) {
-      return yield* new PeerLinkError({
-        reason: "incompatible",
-        message: `${peer.link.label} runs a T3 Code version without the agent graph. Update it to show what runs here.`,
-      });
-    }
-    const response = yield* HttpClientRequest.post(`${peer.url}${FACTORY_REPORT_ROUTE}`).pipe(
-      HttpClientRequest.setHeaders({ authorization: `Bearer ${peer.token}` }),
-      HttpClientRequest.bodyJsonUnsafe(report),
-      httpClient.execute,
-      Effect.timeout(PeerLinks.probeTimeout(peer.url)),
-    );
+    const { peer, response } = yield* post(target, FACTORY_REPORT_ROUTE, report);
     if (response.status !== 204) {
       const refusal = Option.flatMap(yield* Effect.option(response.json), decodeRefusal);
       const why = Option.isSome(refusal) ? refusals[refusal.value.error] : undefined;
@@ -88,11 +75,6 @@ const make = Effect.gen(function* () {
       });
     }
     yield* links.recordOutcome(target, { error: null });
-    const renewed = Option.flatMap(
-      Option.fromNullishOr(response.headers[McpInvocationContext.LINK_EXPIRES_AT_HEADER]),
-      DateTime.make,
-    );
-    if (Option.isSome(renewed)) yield* links.recordExpiry(target, renewed.value);
   }, Effect.scoped);
 
   // Runs for as long as the computer reports: a span around it would never end.
@@ -104,6 +86,12 @@ const make = Effect.gen(function* () {
     yield* Effect.forkScoped(chats.follow);
     yield* chats.find;
     yield* SubscriptionRef.changes(chats.runs).pipe(
+      Stream.runForEach(() => isDue),
+      Effect.forkScoped,
+    );
+    yield* (yield* settings.subscribeChanges).pipe(
+      Stream.map(({ factoryMessagesEnabled }) => factoryMessagesEnabled),
+      Stream.changes,
       Stream.runForEach(() => isDue),
       Effect.forkScoped,
     );

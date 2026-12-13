@@ -20,6 +20,7 @@ import { useState, type ReactNode } from "react";
 import { useProjects } from "../src/state/entities";
 import { formatRelativeTimeLabel } from "../src/timestampFormat";
 import { SettingsLink, VercelToken } from "./ConnectVercel";
+import { SessionMessagesSwitch } from "./SessionMessages";
 import { agentWarning, useFactory, useProjectTitle } from "./context";
 import {
   type Agent,
@@ -383,8 +384,14 @@ function PlaceDetails({
   enter,
   select,
 }: { node: Node; place: Place; enter: (node: Node) => void } & Pick<Open, "select">) {
+  const { environmentId } = useFactory();
   return (
     <>
+      {place.main && (
+        <div className="mt-5 rounded-lg border border-line p-3">
+          <SessionMessagesSwitch computer={environmentId} />
+        </div>
+      )}
       {node.inside.length > 0 && (
         <button className="chip mt-5 w-fit text-xs" onClick={() => enter(node)}>
           <Maximize2 size={14} /> Show on the map

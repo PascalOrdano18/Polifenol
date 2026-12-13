@@ -263,6 +263,8 @@ export const ExecutionEnvironmentCapabilities = Schema.Struct({
   issueTrackerAccounts: Schema.optionalKey(Schema.Boolean),
   /** Keeps the factory files behind the agent graph: `factory.subscribe`, `.edit` and `.start`. */
   factory: Schema.optionalKey(Schema.Boolean),
+  /** Passes messages between sessions on the computers of one agent graph. */
+  factoryMessages: Schema.optionalKey(Schema.Boolean),
   /** Max count-windowed stream chunks a single WebSocket Ack releases when `?ackWindow=<n>` is set. */
   wsAckWindow: Schema.optionalKey(Schema.Int.check(Schema.isGreaterThanOrEqualTo(1))),
 });

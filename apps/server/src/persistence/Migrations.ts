@@ -154,6 +154,7 @@ import Migration0135 from "./Migrations/135_ScheduledTaskGateScript.ts";
 import Migration0136 from "./Migrations/136_DropUnusedNodeAndTurnItemIndexes.ts";
 import Migration0137 from "./Migrations/137_Members.ts";
 import Migration0138 from "./Migrations/138_Organization.ts";
+import Migration0139 from "./Migrations/139_FactoryMessages.ts";
 
 const migrationEntries = [
   [1, "OrchestrationEvents", Migration0001],
@@ -295,6 +296,7 @@ const migrationEntries = [
   [136, "DropUnusedNodeAndTurnItemIndexes", Migration0136],
   [137, "Members", Migration0137],
   [138, "Organization", Migration0138],
+  [139, "FactoryMessages", Migration0139],
 ] as const;
 
 export const migrationManifest = migrationEntries.map(([id, name]) => [id, name] as const);

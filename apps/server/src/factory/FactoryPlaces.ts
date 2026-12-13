@@ -55,6 +55,8 @@ export class FactoryPlaces extends Context.Service<
       link: AuthSessionId,
       report: FactoryReport,
     ) => Effect.Effect<void, FactoryReportRefused | FactoryEditError>;
+    /** Whether the link is the one that computer reports over, so it may act for it. */
+    readonly speaksFor: (link: AuthSessionId, computer: EnvironmentId) => Effect.Effect<boolean>;
   }
 >()("t3/factory/FactoryPlaces") {}
 
@@ -135,7 +137,11 @@ const make = Effect.gen(function* () {
       });
     }
     links.set(computer, link);
-    yield* put(id, { online: true, runs: said.runs });
+    yield* put(id, {
+      online: true,
+      ...(said.takes_messages === true ? { takes_messages: true } : {}),
+      runs: said.runs,
+    });
     const last_seen = DateTime.formatIso(yield* DateTime.now);
     const goOffline = Effect.suspend(() => {
       links.delete(computer);
@@ -148,7 +154,10 @@ const make = Effect.gen(function* () {
     );
   }, lock.withPermits(1));
 
-  return FactoryPlaces.of({ changes: SubscriptionRef.changes(places), report });
+  const speaksFor: FactoryPlaces["Service"]["speaksFor"] = (link, computer) =>
+    Effect.sync(() => links.get(computer) === link);
+
+  return FactoryPlaces.of({ changes: SubscriptionRef.changes(places), report, speaksFor });
 });
 
 export const layer = Layer.effect(FactoryPlaces, make);

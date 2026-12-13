@@ -117,6 +117,7 @@ describe("V2 preview upgrade", () => {
         [136, "DropUnusedNodeAndTurnItemIndexes"],
         [137, "Members"],
         [138, "Organization"],
+        [139, "FactoryMessages"],
       ]);
       assert.deepStrictEqual(yield* runMigrations(), []);
       assert.deepStrictEqual(yield* sql`SELECT * FROM orchestration_v2_legacy_imports`, imports);

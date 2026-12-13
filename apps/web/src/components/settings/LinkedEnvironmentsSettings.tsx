@@ -252,31 +252,57 @@ export function ShareRunsSwitch({
 }) {
   const gt = useGT();
   const descriptionId = useId();
-  const supported =
-    useAtomValue(serverEnvironment.configValueAtom(environmentId))?.environment.capabilities
-      .factory === true;
+  const messagesDescriptionId = useId();
+  const capabilities = useAtomValue(serverEnvironment.configValueAtom(environmentId))?.environment
+    .capabilities;
   const canChange = useAtomValue(serverEnvironment.updateSettings.permissionAtom(environmentId));
   const sharedWith = useEnvironmentSettings(environmentId, (settings) => settings.factoryReportsTo);
+  const takesMessages = useEnvironmentSettings(
+    environmentId,
+    (settings) => settings.factoryMessagesEnabled,
+  );
   const updateSettings = useUpdateEnvironmentSettings(environmentId);
-  if (!supported) return null;
+  if (capabilities?.factory !== true) return null;
+  const shared = sharedWith === link.environmentId;
   return (
-    <label className={cn("flex max-w-2xl items-start gap-2.5 text-xs", className)}>
-      <Switch
-        size="sm"
-        checked={sharedWith === link.environmentId}
-        disabled={!canChange}
-        aria-describedby={descriptionId}
-        onCheckedChange={(checked) =>
-          updateSettings({ factoryReportsTo: checked ? link.environmentId : null })
-        }
-      />
-      <span>
-        <span className="block font-medium text-foreground">{gt`Share what runs here`}</span>
-        <span id={descriptionId} className="text-muted-foreground">
-          {gt`Everyone who can open its agent graph sees the chats open on this machine: title, project, model and state. Messages stay here.`}
+    <div className={cn("flex max-w-2xl flex-col gap-2.5", className)}>
+      <label className="flex items-start gap-2.5 text-xs">
+        <Switch
+          size="sm"
+          checked={shared}
+          disabled={!canChange}
+          aria-describedby={descriptionId}
+          onCheckedChange={(checked) =>
+            updateSettings({ factoryReportsTo: checked ? link.environmentId : null })
+          }
+        />
+        <span>
+          <span className="block font-medium text-foreground">{gt`Share what runs here`}</span>
+          <span id={descriptionId} className="text-muted-foreground">
+            {gt`Everyone who can open its agent graph sees the chats open on this machine: title, project, model and state. Messages stay here, except what agents write to sessions there.`}
+          </span>
         </span>
-      </span>
-    </label>
+      </label>
+      {shared && capabilities?.factoryMessages === true && (
+        <label className="flex items-start gap-2.5 text-xs">
+          <Switch
+            size="sm"
+            checked={takesMessages}
+            disabled={!canChange}
+            aria-describedby={messagesDescriptionId}
+            onCheckedChange={(checked) => updateSettings({ factoryMessagesEnabled: checked })}
+          />
+          <span>
+            <span className="block font-medium text-foreground">
+              {gt`Let other sessions message these`}
+            </span>
+            <span id={messagesDescriptionId} className="text-muted-foreground">
+              {gt`Agents on the graph's other computers can write to the chats open here. A message starts work in the chat, with the chat's own permissions and account. Answers to chats here always arrive.`}
+            </span>
+          </span>
+        </label>
+      )}
+    </div>
   );
 }
 
