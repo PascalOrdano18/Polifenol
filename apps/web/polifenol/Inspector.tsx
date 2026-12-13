@@ -26,8 +26,10 @@ import {
   type Flow,
   type Node,
   type Person,
+  type PullRequest,
   type Selection,
 } from "./factory";
+import { PullDetails, PullList } from "./PullRequests";
 import { eventIcons, statusColors } from "./Map";
 import { Identity, IntegrationIcon } from "./Identity";
 
@@ -117,7 +119,7 @@ function Panel({
   return (
     <aside
       aria-label={title}
-      className={`absolute inset-y-0 right-0 z-20 flex shrink-0 flex-col border-l border-line bg-panel shadow-[-4px_0_20px_#14192206] ${expanded ? "w-full" : "w-[min(100%,410px)] min-[1440px]:relative"}`}
+      className={`absolute inset-y-0 right-0 z-20 flex shrink-0 flex-col border-l border-line bg-panel shadow-[-4px_0_20px_#14192206] ${expanded ? "w-full" : "w-[min(100%,410px)] min-[1180px]:relative"}`}
     >
       <div className="flex items-center gap-2 border-b border-line px-3 py-2.5">
         <button className="tool" aria-label="Back" onClick={back}>
@@ -158,6 +160,7 @@ type InspectorProps = {
   draft: string;
   setDraft: (value: string) => void;
   select: (selection: Selection | null) => void;
+  openPull: (pr: PullRequest) => void;
   enter: (node: Node) => void;
   viewer: Person;
   decisions: Decisions;
@@ -467,7 +470,7 @@ export function Inspector(props: InspectorProps) {
           {pulls.length > 0 && (
             <>
               <h3>Open PRs · {pulls.length}</h3>
-              <PullList select={select} pulls={pulls} />
+              <PullList openPull={props.openPull} pulls={pulls} />
             </>
           )}
           <h3>Connections · {list.length}</h3>
@@ -480,42 +483,8 @@ export function Inspector(props: InspectorProps) {
   );
 }
 
-function PullList({
-  select,
-  pulls,
-  expanded = false,
-}: {
-  select: InspectorProps["select"];
-  pulls: typeof pullRequests;
-  expanded?: boolean;
-}) {
-  return pulls.map((pr) => (
-    <details open={expanded} key={pr.number} className="border-b border-line py-3">
-      <summary className="cursor-pointer text-sm font-medium">
-        <span style={{ color: pr.color }} className="mr-2 font-mono text-xs">
-          #{pr.number}
-        </span>
-        {pr.title}
-        <span className="muted mt-1.5 flex items-center gap-2 text-xs">
-          <IntegrationIcon name="GitHub" />
-          {pr.repo} · {pr.status} · {pr.agents.length} agents
-        </span>
-      </summary>
-      {pr.agents.map((name) => (
-        <button key={name} className="row" onClick={() => select({ node: nodeFor(name) })}>
-          <Identity node={nodeFor(name)} size={24} />
-          {name}
-          {groupOf(name).name !== name && (
-            <span className="muted text-xs">{groupOf(name).name}</span>
-          )}
-          <ChevronRight size={14} className="ml-auto" />
-        </button>
-      ))}
-    </details>
-  ));
-}
-
 export function Directory({
+  openPull,
   mode,
   pull,
   back,
@@ -526,20 +495,55 @@ export function Directory({
   select,
   close,
 }: {
-  pull: (typeof pullRequests)[number] | undefined;
+  pull: PullRequest | undefined;
   mode: "Agents" | "Events" | "Search" | "Open PRs";
   back: () => void;
   query: string;
   setQuery: (query: string) => void;
   close: () => void;
-} & Pick<InspectorProps, "viewer" | "decisions" | "select">) {
-  if (mode === "Open PRs")
+} & Pick<InspectorProps, "viewer" | "decisions" | "select" | "openPull">) {
+  const matches = (value: string) => value.toLowerCase().includes(query.toLowerCase().trim());
+  if (pull) {
     return (
-      <Panel title={mode} back={back} close={close}>
-        <PullList select={select} pulls={pull ? [pull] : pullRequests} expanded={!!pull} />
+      <Panel title={"Pull request #" + pull.number} back={back} close={close}>
+        <PullDetails pr={pull} openChat={(name) => select({ node: nodeFor(name) })} />
       </Panel>
     );
-  const matches = (value: string) => value.toLowerCase().includes(query.toLowerCase().trim());
+  }
+  const isPullList = mode === "Open PRs";
+  const search = (
+    <input
+      autoFocus={!isPullList}
+      type="search"
+      value={query}
+      onChange={(e) => setQuery(e.target.value)}
+      className="shrink-0 rounded-lg border border-line bg-canvas px-3 py-2.5"
+      aria-label={isPullList ? "Search pull requests" : "Search"}
+      placeholder={
+        isPullList
+          ? "Search by title, number, repo or agent…"
+          : "Search agents, tools, PRs or events…"
+      }
+    />
+  );
+  if (isPullList) {
+    const pulls = pullRequests
+      .filter((pr) =>
+        matches([`#${pr.number}`, pr.title, pr.repo, pr.status, pr.branch, ...pr.agents].join(" ")),
+      )
+      .reverse();
+    return (
+      <Panel title="Pull requests" back={back} close={close}>
+        {search}
+        <h3>{pulls.length} open</h3>
+        {pulls.length > 0 ? (
+          <PullList pulls={pulls} openPull={openPull} />
+        ) : (
+          <p className="muted break-words">No open pull requests match “{query}”</p>
+        )}
+      </Panel>
+    );
+  }
   const results =
     mode === "Events"
       ? []
@@ -559,15 +563,7 @@ export function Directory({
     mode === "Agents" ? [] : events.filter((event) => matches(Object.values(event).join(" ")));
   return (
     <Panel title={mode} back={back} close={close}>
-      <input
-        autoFocus
-        type="search"
-        value={query}
-        onChange={(e) => setQuery(e.target.value)}
-        className="shrink-0 rounded-lg border border-line bg-canvas px-3 py-2.5"
-        aria-label="Search"
-        placeholder="Search agents, tools, PRs or events…"
-      />
+      {search}
       {results.length > 0 && <h3>Agents · {results.length}</h3>}
       {results.map((agent) => (
         <AgentRow

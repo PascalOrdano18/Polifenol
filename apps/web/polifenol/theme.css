@@ -11,6 +11,7 @@
   --color-accent: #05765f;
   --color-warning: #895006;
   --color-notice: #fff0cf;
+  --color-deletion: #ba303b;
   --color-wire: #acb6c6;
   --color-grid: #dde3eb;
   --font-sans: "Inter Variable", sans-serif;
@@ -34,6 +35,7 @@
     --color-accent: #74ecc5;
     --color-warning: #ffca76;
     --color-notice: #3b2b18;
+    --color-deletion: #ff8b94;
     --color-wire: #495567;
     --color-grid: #242b36;
   }

@@ -283,6 +283,7 @@ function GraphNode({
   zoom,
   focusedPull,
   openPull,
+  select,
   small,
 }: {
   node: Placed;
@@ -294,6 +295,7 @@ function GraphNode({
   viewer: Person;
   zoom: number;
   small: boolean;
+  select: (selection: Selection) => void;
   focusedPull: PullRequest | null;
   openPull: (pr: PullRequest) => void;
 }) {
@@ -305,6 +307,7 @@ function GraphNode({
   const provider = node.name === "Slack Intake" || node.name === "GitHub Sync";
   const logos = provider ? [] : integrations(node).filter((tool) => tool !== "Agents");
   const prs = openPulls(node);
+  const working = members.find((member) => member.name === focusedPull?.activeAgent);
   const disabled = node.visibility < 0.5;
   return (
     <div
@@ -371,6 +374,16 @@ function GraphNode({
           )}
         </span>
       </button>
+      {working && (
+        <button
+          className="absolute -top-7 left-1/2 flex -translate-x-1/2 items-center gap-1.5 rounded-md border border-accent/50 bg-panel px-2 py-1 text-[11px] font-semibold whitespace-nowrap text-accent hover:bg-hover"
+          aria-label={"Open chat with " + working.name}
+          onClick={() => select({ node: nodeFor(working.name) })}
+        >
+          <MessageSquare size={12} />
+          {cluster ? working.name : "Open chat"}
+        </button>
+      )}
       {zoom > 0.78 && (
         <div
           className={`absolute left-1/2 flex -translate-x-1/2 items-center w-max gap-1 whitespace-nowrap ${cluster ? "top-[calc(100%+33px)]" : "top-[calc(100%+28px)]"}`}
@@ -669,6 +682,7 @@ export function FactoryMap({
               small={small}
               focusedPull={focusedPull}
               openPull={openPull}
+              select={select}
               selected={active(node) || (!!focusedPull && matchesPull(node))}
               muted={(filters.mine && !mine(node)) || !relevant(node)}
               open={() => {

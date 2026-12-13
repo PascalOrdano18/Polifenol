@@ -27,7 +27,7 @@ import {
   team,
 } from "./factory";
 import { FactoryMap, type Filters } from "./Map";
-import { IntegrationIcon, PullButton } from "./Identity";
+import { IntegrationIcon } from "./Identity";
 import { PullRequestGlyph } from "../src/components/pullRequest/pullRequestIcons";
 import { Avatar, type Chats, Directory, Inspector } from "./Inspector";
 import "@fontsource-variable/inter";
@@ -103,8 +103,6 @@ function App() {
   const [history, setHistory] = useState<Page[]>([]);
   const page = history.at(-1) ?? home;
   const { directory, selected, expanded } = page;
-  const [highlightedPull, setHighlightedPull] = useState<PullRequest | null>(null);
-  const focusedPull = page.pull ?? highlightedPull;
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   const draftKey = viewer + "/" + (selected && "node" in selected ? selected.node.name : "");
   const [scope, setScope] = useState<Node | null>(null);
@@ -131,12 +129,20 @@ function App() {
   }
   function enter(node: Node | null) {
     setScope(node);
-    setHighlightedPull(null);
     setReset((current) => current + 1);
     select(null);
   }
+  function openPull(pr: PullRequest) {
+    if (page.pull === pr) return;
+    setHistory((current) => [...current, { ...home, directory: "Open PRs", pull: pr }]);
+    setPopup(null);
+  }
   function show(next: typeof directory) {
-    if (next === directory) back();
+    const previous = history.at(-2);
+    if (next === "Open PRs" && page.pull) {
+      if (previous?.directory === next && !previous.pull) back();
+      else setHistory((current) => [...current.slice(0, -1), { ...home, directory: next }]);
+    } else if (next === directory) back();
     else setHistory((current) => [...current, { ...home, directory: next }]);
     setPopup(null);
   }
@@ -149,7 +155,6 @@ function App() {
       if (e.key === "Escape") {
         if (popup) setPopup(null);
         else if (selected || directory) back();
-        else if (highlightedPull) setHighlightedPull(null);
         else enter(null);
       }
     }
@@ -202,7 +207,7 @@ function App() {
             )}
           </div>
         </div>
-        <nav className="flex h-full gap-2 xl:absolute xl:left-1/2 xl:-translate-x-1/2 sm:gap-6">
+        <nav className="flex h-full gap-1 xl:absolute xl:left-1/2 xl:-translate-x-1/2 sm:gap-3 lg:gap-6">
           {Object.entries(views).map(([name, Icon]) => (
             <button
               key={name}
@@ -217,6 +222,18 @@ function App() {
               <span className="hidden min-[560px]:block">{name}</span>
             </button>
           ))}
+          <button
+            className="tab gap-1.5"
+            aria-label="Open pull requests"
+            aria-pressed={directory === "Open PRs"}
+            onClick={() => show("Open PRs")}
+          >
+            <PullRequestGlyph.pullRequest size={16} className="hidden min-[560px]:block" />
+            PRs
+            <span className="hidden rounded-full bg-hover px-1.5 text-[11px] leading-[18px] min-[360px]:inline">
+              {pullRequests.length}
+            </span>
+          </button>
         </nav>
         <div className="flex items-center gap-2 md:gap-4">
           <button
@@ -312,30 +329,7 @@ function App() {
                 </button>
               </div>
             )}
-            <div className="flex min-w-0 flex-1 items-center justify-center-safe gap-2 overflow-x-auto py-1">
-              <button
-                aria-label="Open pull requests"
-                className="flex shrink-0 items-center gap-1.5 rounded px-1 py-1 hover:bg-hover"
-                onClick={() => show("Open PRs")}
-              >
-                <PullRequestGlyph.pullRequest size={15} />
-                {pullRequests.length}
-                <span className="hidden @[620px]:inline">open PRs</span>
-              </button>
-              {pullRequests.map((pr) => (
-                <PullButton
-                  key={pr.number}
-                  pr={pr}
-                  active={pr === focusedPull}
-                  showTitle
-                  open={() => {
-                    setHighlightedPull(pr === focusedPull ? null : pr);
-                    select(null);
-                  }}
-                />
-              ))}
-            </div>
-            <div data-menu className="relative">
+            <div data-menu className="relative ml-auto">
               <button
                 className="segment px-2"
                 aria-label="Filters"
@@ -389,10 +383,8 @@ function App() {
           </div>
           <FactoryMap
             key={reset}
-            focusedPull={focusedPull}
-            openPull={(pr) =>
-              setHistory((current) => [...current, { ...home, directory: "Open PRs", pull: pr }])
-            }
+            focusedPull={page.pull ?? null}
+            openPull={openPull}
             offsets={layouts[layoutKey] ?? {}}
             move={(name, delta) =>
               setLayouts((current) => {
@@ -420,13 +412,13 @@ function App() {
             query={page.query}
             setQuery={(query) => updatePage({ query })}
             close={() => select(null)}
-            {...{ viewer, decisions, select }}
+            {...{ viewer, decisions, select, openPull }}
           />
         )}
         {selected && (
           <Inspector
             key={"event" in selected ? selected.event.trigger : selected.node.name}
-            {...{ selected, select, viewer, decisions, enter, chats, back, expanded }}
+            {...{ selected, select, openPull, viewer, decisions, enter, chats, back, expanded }}
             tab={page.tab}
             setTab={(tab) => updatePage({ tab })}
             maximize={() => setHistory((current) => [...current, { ...page, expanded: true }])}

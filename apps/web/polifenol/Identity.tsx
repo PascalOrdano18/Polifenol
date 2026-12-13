@@ -123,34 +123,20 @@ export function PullButton({
   pr,
   open,
   active,
-  showTitle = false,
 }: {
   pr: PullRequest;
   open: () => void;
   active: boolean;
-  showTitle?: boolean;
 }) {
   return (
     <button
-      className={
-        showTitle
-          ? "pr-id shrink-0 @[990px]:px-2.5 @[990px]:py-1 @[990px]:text-xs"
-          : "pr-id shrink-0"
-      }
+      className="pr-id shrink-0"
       style={{ "--pr-color": pr.color } as CSSProperties}
-      aria-label={(showTitle ? "Highlight #" : "Open #") + pr.number + " · " + pr.title}
+      aria-label={"Open #" + pr.number + " · " + pr.title}
       aria-pressed={active}
       onClick={open}
     >
       #{pr.number}
-      {showTitle && (
-        <>
-          <span className="hidden font-medium @[990px]:inline">{pr.title}</span>
-          <span className="hidden border-l border-current/20 pl-2 ml-1 font-medium @[1230px]:inline">
-            {pr.status}
-          </span>
-        </>
-      )}
     </button>
   );
 }
