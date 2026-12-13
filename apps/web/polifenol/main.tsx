@@ -40,6 +40,7 @@ import { FactoryMap, initialView, type Filters } from "./Map";
 import { IntegrationIcon } from "./Identity";
 import { PullRequestGlyph } from "../src/components/pullRequest/pullRequestIcons";
 import { Avatar, type Chats, Directory, Inspector } from "./Inspector";
+import { initialViewer, PolifenolData, useOrganization } from "./data";
 import "@fontsource-variable/inter";
 import "./theme.css";
 
@@ -123,6 +124,7 @@ function initialTheme() {
 
 function App({ restored }: { restored: GraphSnapshot | null }) {
   const gt = useGT();
+  const organization = useOrganization();
   const newSession = gt`New session`;
   const [theme, setTheme] = useState<"light" | "dark">(initialTheme);
   const nextTheme = theme === "light" ? "dark" : "light";
@@ -135,9 +137,9 @@ function App({ restored }: { restored: GraphSnapshot | null }) {
     }
   }
   useEffect(() => {
-    document.title = "Polifenol · Flode Labs";
-  }, []);
-  const [viewer, setViewer] = useState<Person>(restored?.viewer ?? "Pascal");
+    document.title = "Polifenol · " + organization.name;
+  }, [organization.name]);
+  const [viewer, setViewer] = useState<Person>(initialViewer(restored?.viewer));
   const [history, setHistory] = useState<Page[]>(restored?.history ?? []);
   const page = history.at(-1) ?? home;
   const { directory, selected, expanded } = page;
@@ -265,7 +267,10 @@ function App({ restored }: { restored: GraphSnapshot | null }) {
               className="flex items-center gap-2 font-medium text-ink"
               onClick={() => setPopup(popup === "scope" ? null : "scope")}
             >
-              Flode Labs <ChevronDown size={14} className="muted" />
+              {organization.logoUrl && (
+                <img src={organization.logoUrl} alt="" className="size-5 rounded object-cover" />
+              )}
+              {organization.name} <ChevronDown size={14} className="muted" />
             </button>
             {popup === "scope" && (
               <div className="menu left-0">
@@ -594,6 +599,8 @@ const { catalogLocale } = resolveWebLocaleSelection(
 );
 createRoot(document.getElementById("root")!).render(
   <GTProvider locale={catalogLocale}>
-    <App restored={takeSnapshot()} />
+    <PolifenolData>
+      <App restored={takeSnapshot()} />
+    </PolifenolData>
   </GTProvider>,
 );
