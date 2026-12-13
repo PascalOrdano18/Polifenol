@@ -1,4 +1,9 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { GTProvider, useGT } from "gt-react";
+import { initializeI18n } from "../src/i18n/initializeI18n";
+import { resolveWebLocaleSelection } from "../src/i18n/locales";
+import { newSessionUrl } from "../src/polifenolSession";
+import { isHostedStaticApp } from "../src/hostedPairing";
 import { createRoot } from "react-dom/client";
 import {
   Activity,
@@ -8,6 +13,8 @@ import {
   Hand,
   Layers,
   Network,
+  Plus,
+  Unplug,
   Sun,
   Moon,
   Search,
@@ -21,13 +28,15 @@ import {
   type Selection,
   eventKinds,
   factory,
+  nodeFor,
   pending,
   people,
   pullRequests,
   team,
 } from "./factory";
-import type { Access } from "./permissions";
-import { FactoryMap, type Filters } from "./Map";
+import { providerNames, type Access, type Provider, type PermissionId } from "./permissions";
+import { Connections } from "./Connections";
+import { FactoryMap, initialView, type Filters } from "./Map";
 import { IntegrationIcon } from "./Identity";
 import { PullRequestGlyph } from "../src/components/pullRequest/pullRequestIcons";
 import { Avatar, type Chats, Directory, Inspector } from "./Inspector";
@@ -66,6 +75,7 @@ function Brand() {
 }
 
 type Page = {
+  service?: Provider;
   pull?: PullRequest;
   directory: "Agents" | "Events" | "Search" | "Open PRs" | null;
   selected: Selection | null;
@@ -74,6 +84,31 @@ type Page = {
   expanded: boolean;
 };
 const home: Page = { directory: null, selected: null, tab: "Chat", query: "", expanded: false };
+
+type GraphSnapshot = {
+  viewer: Person;
+  scope: Node | null;
+  filters: Filters;
+  camera: typeof initialView;
+  layouts: Record<string, Record<string, { x: number; y: number }>>;
+  access: Access;
+  decisions: Decisions;
+  history: Page[];
+  chats: Chats;
+  drafts: Record<string, string>;
+};
+
+// The T3 shell is a separate document. Restore this tab's graph only on the trip back.
+const snapshotKey = "polifenol.graph.v1";
+function takeSnapshot(): GraphSnapshot | null {
+  try {
+    const saved = window.sessionStorage.getItem(snapshotKey);
+    window.sessionStorage.removeItem(snapshotKey);
+    return saved ? JSON.parse(saved) : null;
+  } catch {
+    return null;
+  }
+}
 
 const themeKey = "polifenol.theme";
 function initialTheme() {
@@ -86,7 +121,9 @@ function initialTheme() {
   return window.matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark";
 }
 
-function App() {
+function App({ restored }: { restored: GraphSnapshot | null }) {
+  const gt = useGT();
+  const newSession = gt`New session`;
   const [theme, setTheme] = useState<"light" | "dark">(initialTheme);
   const nextTheme = theme === "light" ? "dark" : "light";
   function toggleTheme() {
@@ -100,25 +137,62 @@ function App() {
   useEffect(() => {
     document.title = "Polifenol · Flode Labs";
   }, []);
-  const [viewer, setViewer] = useState<Person>("Pascal");
-  const [history, setHistory] = useState<Page[]>([]);
+  const [viewer, setViewer] = useState<Person>(restored?.viewer ?? "Pascal");
+  const [history, setHistory] = useState<Page[]>(restored?.history ?? []);
   const page = history.at(-1) ?? home;
   const { directory, selected, expanded } = page;
-  const [drafts, setDrafts] = useState<Record<string, string>>({});
+  const connectionsPage = history.findLast((entry) => entry.service);
+  const [drafts, setDrafts] = useState<Record<string, string>>(restored?.drafts ?? {});
   const draftKey = viewer + "/" + (selected && "node" in selected ? selected.node.name : "");
-  const [scope, setScope] = useState<Node | null>(null);
-  const [filters, setFilters] = useState(defaults);
-  const [popup, setPopup] = useState<"team" | "filters" | "scope" | null>(null);
-  const [chats, setChats] = useState<Chats>({});
-  const [access, setAccess] = useState<Access>({});
-  const [decisions, setDecisions] = useState<Decisions>({});
+  const [scope, setScope] = useState<Node | null>(restored?.scope ?? null);
+  const [filters, setFilters] = useState(restored?.filters ?? defaults);
+  const [popup, setPopup] = useState<"team" | "filters" | "scope" | "offline" | null>(null);
+  const [chats, setChats] = useState<Chats>(restored?.chats ?? {});
+  const [access, setAccess] = useState<Access>(restored?.access ?? {});
+  const [decisions, setDecisions] = useState<Decisions>(restored?.decisions ?? {});
+  const camera = useRef(restored?.camera ?? initialView);
   const [reset, setReset] = useState(0);
-  const [layouts, setLayouts] = useState<Record<string, Record<string, { x: number; y: number }>>>(
-    {},
-  );
+  const [layouts, setLayouts] = useState<GraphSnapshot["layouts"]>(restored?.layouts ?? {});
   const layoutKey = scope?.name ?? "organization";
   const count = factory.flatMap((node) => pending(node, decisions, viewer)).length;
 
+  async function launchSession() {
+    // The standalone graph preview can run on Vite without T3's API proxy.
+    if (!desktop && !isHostedStaticApp()) {
+      const response = await fetch("/api/auth/session", {
+        signal: AbortSignal.timeout(5000),
+      }).catch(() => null);
+      if (!response?.headers.get("content-type")?.includes("application/json")) {
+        setPopup("offline");
+        return;
+      }
+    }
+    try {
+      const snapshot: GraphSnapshot = {
+        viewer,
+        scope,
+        filters,
+        camera: camera.current,
+        layouts,
+        access,
+        decisions,
+        history,
+        chats,
+        drafts,
+      };
+      window.sessionStorage.setItem(snapshotKey, JSON.stringify(snapshot));
+    } catch {
+      // A full or disabled session store shouldn't block launching T3.
+    }
+    location.assign(newSessionUrl);
+  }
+  function changeAccess(agent: string, ids: PermissionId[]) {
+    setAccess((current) => ({ ...current, [agent]: ids }));
+  }
+  function openService(service: Provider) {
+    setHistory((current) => [...current, { ...home, service }]);
+    setPopup(null);
+  }
   function back() {
     setHistory((current) => current.slice(0, -1));
   }
@@ -130,6 +204,7 @@ function App() {
     setPopup(null);
   }
   function enter(node: Node | null) {
+    camera.current = initialView;
     setScope(node);
     setReset((current) => current + 1);
     select(null);
@@ -156,7 +231,7 @@ function App() {
       }
       if (e.key === "Escape") {
         if (popup) setPopup(null);
-        else if (selected || directory) back();
+        else if (selected || directory || page.service) back();
         else enter(null);
       }
     }
@@ -209,19 +284,19 @@ function App() {
             )}
           </div>
         </div>
-        <nav className="flex h-full gap-1 xl:absolute xl:left-1/2 xl:-translate-x-1/2 sm:gap-3 lg:gap-6">
+        <nav className="flex h-full gap-0.5 sm:gap-2 xl:gap-5">
           {Object.entries(views).map(([name, Icon]) => (
             <button
               key={name}
               className="tab"
               aria-label={name}
-              aria-pressed={(directory ?? "Graph") === name}
+              aria-pressed={!page.service && (directory ?? "Graph") === name}
               onClick={() =>
                 name === "Graph" ? enter(null) : show(name === "Agents" ? "Agents" : "Events")
               }
             >
               <Icon size={16} />
-              <span className="hidden min-[560px]:block">{name}</span>
+              <span className="hidden min-[720px]:block">{name}</span>
             </button>
           ))}
           <button
@@ -235,6 +310,15 @@ function App() {
             <span className="hidden rounded-full bg-hover px-1.5 text-[11px] leading-[18px] min-[360px]:inline">
               {pullRequests.length}
             </span>
+          </button>
+          <button
+            className="tab"
+            aria-label="Connections"
+            aria-pressed={!!page.service}
+            onClick={() => (page.service ? back() : openService("GitHub"))}
+          >
+            <Unplug size={16} />
+            <span className="hidden min-[720px]:block">Connections</span>
           </button>
         </nav>
         <div className="flex items-center gap-2 md:gap-4">
@@ -302,7 +386,7 @@ function App() {
       </header>
       <main className="relative flex min-h-0 flex-1">
         <section
-          inert={expanded}
+          inert={expanded || !!page.service}
           className="@container relative flex min-w-0 flex-1 flex-col"
           aria-label="Agent graph"
         >
@@ -331,7 +415,17 @@ function App() {
                 </button>
               </div>
             )}
-            <div data-menu className="relative ml-auto">
+            {filters.integration && (
+              <button
+                className="chip ml-auto min-w-0 shrink gap-2 py-1.5"
+                aria-label="Clear service filter"
+                onClick={() => setFilters({ ...filters, integration: null })}
+              >
+                <IntegrationIcon name={filters.integration} />
+                <span className="truncate">{filters.integration}</span> <span aria-hidden>×</span>
+              </button>
+            )}
+            <div data-menu className={filters.integration ? "relative" : "relative ml-auto"}>
               <button
                 className="segment px-2"
                 aria-label="Filters"
@@ -344,19 +438,21 @@ function App() {
               {popup === "filters" && (
                 <div className="menu right-0">
                   <h3>Highlight integrations</h3>
-                  {([null, "Slack", "GitHub"] as const).map((integration) => (
-                    <button
-                      key={integration ?? "all"}
-                      className="row"
-                      onClick={() => setFilters({ ...filters, integration })}
-                    >
-                      {integration && <IntegrationIcon name={integration} />}
-                      {integration ?? "All integrations"}
-                      {filters.integration === integration && (
-                        <Check size={14} className="ml-auto" />
-                      )}
-                    </button>
-                  ))}
+                  <div className="max-h-52 overflow-y-auto">
+                    {[null, ...providerNames].map((integration) => (
+                      <button
+                        key={integration ?? "all"}
+                        className="row"
+                        onClick={() => setFilters({ ...filters, integration })}
+                      >
+                        {integration && <IntegrationIcon name={integration} />}
+                        {integration ?? "All integrations"}
+                        {filters.integration === integration && (
+                          <Check size={14} className="ml-auto" />
+                        )}
+                      </button>
+                    ))}
+                  </div>
                   <h3>Highlight events</h3>
                   {[null, ...eventKinds].map((kind) => (
                     <button
@@ -382,9 +478,28 @@ function App() {
                 </div>
               )}
             </div>
+            <div data-menu className="relative ml-1 shrink-0 @[540px]:ml-2">
+              <button
+                className="flex h-8 items-center justify-center gap-1.5 rounded-lg bg-accent px-2 font-semibold text-panel hover:brightness-110 @[540px]:px-3"
+                aria-label={newSession}
+                onClick={() => void launchSession()}
+              >
+                <Plus size={16} strokeWidth={2.4} />
+                <span className="hidden @[540px]:inline">{newSession}</span>
+              </button>
+              {popup === "offline" && (
+                <div className="menu right-0 w-60 p-3" role="status">
+                  {gt`You're not connected to a server yet.`}
+                </div>
+              )}
+            </div>
           </div>
           <FactoryMap
             key={reset}
+            startView={reset === 0 && restored ? restored.camera : initialView}
+            onViewChange={(next) => {
+              camera.current = next;
+            }}
             focusedPull={page.pull ?? null}
             openPull={openPull}
             offsets={layouts[layoutKey] ?? {}}
@@ -405,6 +520,20 @@ function App() {
             {...{ viewer, decisions, selected, select, scope, enter, filters, access }}
           />
         </section>
+        {connectionsPage?.service && (
+          <div hidden={!page.service} className="absolute inset-0 z-10">
+            <Connections
+              key={history.indexOf(connectionsPage)}
+              initialService={connectionsPage.service}
+              {...{ access, changeAccess, back }}
+              highlight={(service) => {
+                setFilters({ ...defaults, integration: service });
+                enter(null);
+              }}
+              inspect={(agent) => select({ node: nodeFor(agent.name) })}
+            />
+          </div>
+        )}
         {directory && (
           <Directory
             key={page.pull?.number ?? directory}
@@ -432,7 +561,8 @@ function App() {
               expanded,
               access,
             }}
-            changeAccess={(agent, ids) => setAccess((current) => ({ ...current, [agent]: ids }))}
+            changeAccess={changeAccess}
+            openService={openService}
             tab={page.tab}
             setTab={(tab) => updatePage({ tab })}
             maximize={() => setHistory((current) => [...current, { ...page, expanded: true }])}
@@ -456,4 +586,14 @@ function App() {
   );
 }
 
-createRoot(document.getElementById("root")!).render(<App />);
+initializeI18n();
+const { catalogLocale } = resolveWebLocaleSelection(
+  "system",
+  navigator.languages,
+  window.desktopBridge?.getPreferredSystemLanguages(),
+);
+createRoot(document.getElementById("root")!).render(
+  <GTProvider locale={catalogLocale}>
+    <App restored={takeSnapshot()} />
+  </GTProvider>,
+);

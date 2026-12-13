@@ -15,6 +15,7 @@ import {
   connections,
   events,
   groupOf,
+  integrations,
   nodeFor,
   nodeStatus,
   pending,
@@ -31,9 +32,9 @@ import {
 } from "./factory";
 import { PullDetails, PullList } from "./PullRequests";
 import { eventIcons, statusColors } from "./Map";
-import { Identity } from "./Identity";
+import { Identity, IntegrationIcon } from "./Identity";
 import { ToolAccess } from "./ToolAccess";
-import { granted, permissions, type Access, type PermissionId } from "./permissions";
+import { granted, permissions, type Provider, type Access, type PermissionId } from "./permissions";
 
 export function Avatar({ person }: { person: Person }) {
   const { color, photo } = team[person];
@@ -164,6 +165,7 @@ type InspectorProps = {
   draft: string;
   setDraft: (value: string) => void;
   access: Access;
+  openService: (service: Provider) => void;
   changeAccess: (agent: string, ids: PermissionId[]) => void;
   select: (selection: Selection | null, tab?: string) => void;
   openPull: (pr: PullRequest) => void;
@@ -472,6 +474,18 @@ export function Inspector(props: InspectorProps) {
       )}
       {(cluster || tab === "Connections") && (
         <>
+          <h3>External services</h3>
+          <div className="flex flex-wrap gap-2">
+            {integrations(node, props.access)
+              .filter((tool) => tool !== "Agents")
+              .map((tool) => (
+                <button key={tool} className="chip text-xs" onClick={() => props.openService(tool)}>
+                  <IntegrationIcon name={tool} />
+                  {tool}
+                  <ArrowRight size={12} />
+                </button>
+              ))}
+          </div>
           {pulls.length > 0 && (
             <>
               <h3>Open PRs · {pulls.length}</h3>
