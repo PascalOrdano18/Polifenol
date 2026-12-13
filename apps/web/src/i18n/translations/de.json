@@ -23744,5 +23744,54 @@
   "f932f388907dace5": "Prüfungen bestanden",
   "2a9208d614854a21": "Adds the project",
   "5452d344f16246dc": "Everyone who can open its agent graph sees the chats open on this machine: title, project, model and state. Messages stay here.",
-  "5f6e43fdbafe9a3b": "Send them this link. If they have T3 Code on their computer, they should paste it under Connect to cloud on the agent graph there instead of opening it. It works once, on one device, and expires in 7 days."
+  "5f6e43fdbafe9a3b": "Send them this link. If they have T3 Code on their computer, they should paste it under Connect to cloud on the agent graph there instead of opening it. It works once, on one device, and expires in 7 days.",
+  "016f1dd076c0c0f2": [["name"], " has no tasks yet, so none of its access is needed."],
+  "53c54622ccbed2ec": [["name"], " has no tasks yet, so it needs no access."],
+  "2827be1242dc5e39": ["None of the tasks of ", ["name"], " need a service."],
+  "d1794a2f18f8feeb": [
+    ["count", "plural", { "one": [["count"], " more task"], "other": [["count"], " more tasks"] }]
+  ],
+  "b13d6a9cd30682bd": [["name"], " needs ", ["services"], " to ", ["tasks"], "."],
+  "9415e5b780e8afe9": ["That access lets it ", ["purposes"], "."],
+  "cc61c0e08d01bcfe": "All",
+  "7b79d961477d4e6b": "Attention",
+  "78bc05766264f863": "Mine",
+  "3706dcbce695cd71": "Find an agent, team or owner",
+  "824afe6603906f12": "No team",
+  "d6f79f38195c3115": "Needs review",
+  "6bff2df85da3d475": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " more permission available"],
+        "other": [["count"], " more permissions available"]
+      }
+    ]
+  ],
+  "7847b7bf1b998676": ["Open ", ["name"], " on graph"],
+  "2a9f3e10e7bd6305": "No matching agents",
+  "697ba259ce8281cb": "Extra access · No assigned task",
+  "24f6b8098607c407": ["Missing · needed by ", { "i": 1, "v": "v" }],
+  "a4a4fc9547c68246": [{ "i": 1, "v": "n" }, " of ", { "i": 2, "v": "n" }],
+  "3fd02c324d259006": "Hide available permissions",
+  "2668a62cbd05c948": "Open on graph",
+  "4008b5148c762c0c": "Minimum access",
+  "50101f56f1f6c511": "what its tasks need",
+  "85eb7850776180f3": [
+    { "t": "span", "i": 1, "c": { "i": 2, "v": "n" } },
+    " ",
+    { "t": "span", "i": 3, "c": ["of ", { "i": 4, "v": "n" }, " granted"] }
+  ],
+  "8e53bd05c87393cc": [{ "t": "span", "i": 1, "c": { "i": 2, "v": "n" } }, " ", "missing"],
+  "ae6a450e34107d57": [{ "t": "span", "i": 1, "c": { "i": 2, "v": "n" } }, " ", "extra"],
+  "d078c1ffc2f0e313": "Connectors",
+  "c83aff43116d70fb": "It doesn't use any service yet.",
+  "1249b8f8ab93a7e8": ["Connect ", { "i": 1, "v": "v" }, " to"],
+  "b033375280cbe1e5": ["Connect ", { "i": 1, "v": "v" }, " to another service"],
+  "581d9c2d31f7ba61": "No agents yet. Add one on the graph to see what it can reach.",
+  "3a38d8a4f875951a": "Agents",
+  "e9786b99843d3afd": "Updates im Feed posten",
+  "767dbe59bd9c3c0b": "Im Feed um Entscheidungen bitten",
+  "d410bd96f2c044d6": "Feed"
 }

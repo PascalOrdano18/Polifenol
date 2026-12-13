@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { T, useGT } from "gt-react";
 import {
   ArrowLeft,
@@ -9,21 +9,19 @@ import {
   Network,
   Pencil,
   Plus,
-  Search,
   Users,
   X,
 } from "lucide-react";
 import { Button } from "../src/components/ui/button";
 import { useFactory } from "./context";
-import { type Agent, agentNode, groupOf, personName, withTools } from "./factory";
+import { AgentConnections } from "./AgentConnections";
+import { type Agent, agentNode, groupOf, personName } from "./factory";
 import type { FormTarget } from "./Form";
+import { GrantNotice, matches, SearchBox, useGrants } from "./grants";
 import { Identity, IntegrationIcon } from "./Identity";
 import { Integrations } from "./Integrations";
 
 const dragType = "application/x-polifenol-permission";
-const matches = (text: string, query: string) =>
-  text.toLowerCase().includes(query.toLowerCase().trim());
-
 type Props = {
   back: () => void;
   inspect: (agent: Agent) => void;
@@ -31,30 +29,6 @@ type Props = {
   openForm: (form: FormTarget) => void;
   initialService: string;
 };
-function SearchBox({
-  label,
-  value,
-  change,
-}: {
-  label: string;
-  value: string;
-  change: (value: string) => void;
-}) {
-  return (
-    <label className="flex items-center gap-2 rounded-lg border border-line bg-canvas px-3 py-2 text-muted focus-within:border-accent">
-      <Search size={15} className="shrink-0" />
-      <input
-        type="search"
-        aria-label={label}
-        placeholder={label}
-        value={value}
-        onChange={(e) => change(e.target.value)}
-        className="w-full min-w-0 text-[13px] text-ink outline-none placeholder:text-muted"
-      />
-    </label>
-  );
-}
-
 function ServiceList({ service, choose }: { service: string; choose: (service: string) => void }) {
   const { graph } = useFactory();
   const [query, setQuery] = useState("");
@@ -221,7 +195,9 @@ function AgentAccess({
 
 export function Connections({ back, ...props }: Props) {
   const gt = useGT();
-  const [showServices, setShowServices] = useState(props.initialService !== "");
+  const [tab, setTab] = useState<"integrations" | "agents" | "services">(
+    props.initialService === "" ? "integrations" : "services",
+  );
   return (
     <section
       aria-label="Company connections"
@@ -236,8 +212,8 @@ export function Connections({ back, ...props }: Props) {
           variant="ghost"
           size="sm"
           className="text-muted aria-pressed:bg-hover aria-pressed:text-ink"
-          aria-pressed={!showServices}
-          onClick={() => setShowServices(false)}
+          aria-pressed={tab === "integrations"}
+          onClick={() => setTab("integrations")}
         >
           <T>Integrations</T>
         </Button>
@@ -245,19 +221,34 @@ export function Connections({ back, ...props }: Props) {
           variant="ghost"
           size="sm"
           className="text-muted aria-pressed:bg-hover aria-pressed:text-ink"
-          aria-pressed={showServices}
-          onClick={() => setShowServices(true)}
+          aria-pressed={tab === "agents"}
+          onClick={() => setTab("agents")}
+        >
+          <T>Agents</T>
+        </Button>
+        <Button
+          variant="ghost"
+          size="sm"
+          className="text-muted aria-pressed:bg-hover aria-pressed:text-ink"
+          aria-pressed={tab === "services"}
+          onClick={() => setTab("services")}
         >
           <T>Graph services</T>
         </Button>
       </div>
-      {showServices ? <GraphServices {...props} /> : <Integrations />}
+      {tab === "services" ? (
+        <GraphServices {...props} />
+      ) : tab === "agents" ? (
+        <AgentConnections inspect={props.inspect} />
+      ) : (
+        <Integrations />
+      )}
     </section>
   );
 }
 
 function GraphServices({ inspect, highlight, openForm, initialService }: Omit<Props, "back">) {
-  const { graph, canEdit, quickSave } = useFactory();
+  const { graph, canEdit } = useFactory();
   const { permissions, services } = graph;
   const agents = [...graph.agents.values()];
   const [wanted, setService] = useState(initialService);
@@ -271,12 +262,7 @@ function GraphServices({ inspect, highlight, openForm, initialService }: Omit<Pr
   const [query, setQuery] = useState("");
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<"All" | "Assigned" | "Selected">("All");
-  const [notice, setNotice] = useState<{ agent: string; id: string; enable: boolean } | null>(null);
-  useEffect(() => {
-    if (!notice) return;
-    const timer = window.setTimeout(() => setNotice(null), 6000);
-    return () => window.clearTimeout(timer);
-  }, [notice]);
+  const grants = useGrants();
   const rows = agents
     .map((agent) => ({
       agent,
@@ -302,7 +288,6 @@ function GraphServices({ inspect, highlight, openForm, initialService }: Omit<Pr
     matches(permissions.get(id)!.action + " " + permissions.get(id)!.resource, search),
   );
   const shown = permissions.get(dragging ?? selected);
-  const told = notice && graph.agents.get(notice.agent);
   function choose(id: string) {
     setService(id);
     setSelected("");
@@ -311,14 +296,7 @@ function GraphServices({ inspect, highlight, openForm, initialService }: Omit<Pr
     setFilter("All");
   }
   function change(agent: Agent, id: string, enable: boolean) {
-    const { allowed } = agent;
-    if (!canEdit || allowed.includes(id) === enable) return;
-    if (dragging) setSelected(id);
-    quickSave(
-      [withTools(agent, enable ? [...allowed, id] : allowed.filter((item) => item !== id))],
-      `${enable ? "Give" : "Take from"} ${agent.name}: ${permissions.get(id)!.action}`,
-    );
-    setNotice({ agent: agent.id, id, enable });
+    if (grants.change(agent, id, enable) && dragging) setSelected(id);
   }
   return (
     <div className="connections-page relative flex min-h-0 flex-1 flex-col">
@@ -531,28 +509,7 @@ function GraphServices({ inspect, highlight, openForm, initialService }: Omit<Pr
           </div>
         </div>
       )}
-      {notice && told && permissions.has(notice.id) && (
-        <div
-          role="status"
-          className="absolute bottom-4 left-1/2 flex w-max max-w-[95%] -translate-x-1/2 items-center gap-4 rounded-xl border border-line bg-ink px-4 py-3 text-xs text-panel shadow-lg"
-        >
-          <span>
-            {told.name} · {permissions.get(notice.id)!.action}{" "}
-            {notice.enable ? "granted" : "removed"}
-            {notice.enable && !told.required.includes(notice.id) && " · Extra access"}
-            {!notice.enable && told.required.includes(notice.id) && " · Required by a task"}
-          </span>
-          <button
-            className="font-semibold underline underline-offset-2"
-            onClick={() => {
-              change(told, notice.id, !notice.enable);
-              setNotice(null);
-            }}
-          >
-            Undo
-          </button>
-        </div>
-      )}
+      <GrantNotice notice={grants.notice} change={change} dismiss={grants.dismiss} />
     </div>
   );
 }

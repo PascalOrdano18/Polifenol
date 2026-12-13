@@ -10,6 +10,7 @@ import {
   Hand,
   MessagesSquare,
   Network,
+  Newspaper,
   Plus,
   Search,
   Settings,
@@ -17,6 +18,7 @@ import {
   TriangleAlert,
   Unplug,
   Users,
+  X,
 } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 
@@ -38,6 +40,7 @@ import { FactoryProvider, useFactory } from "./context";
 import { agentNode, type Node, nodeAt, personName, type Selection, waitingOn } from "./factory";
 import { ConnectCloud } from "./ConnectCloud";
 import { ConnectVercel } from "./ConnectVercel";
+import { Feed, useFeed } from "./Feed";
 import { EntryForm, type FormTarget, nounOf } from "./Form";
 import { Avatar, Identity, IntegrationIcon } from "./Identity";
 import { Directory, type DirectoryMode, Inspector, Panel } from "./Inspector";
@@ -46,7 +49,7 @@ import { OrchestratorChat } from "./OrchestratorChat";
 import { PullDetails, type GraphPull } from "./PullDetails";
 import { useSampleActivity } from "./SampleActivity";
 
-const views = { Graph: Network, Agents: Bot, Flows: Activity };
+const views = { Graph: Network, Feed: Newspaper, Agents: Bot, Flows: Activity };
 const defaults: Filters = { mine: false, kind: null, service: null, labels: true };
 const addable: FormTarget[] = [
   { kind: "agents", id: null },
@@ -110,6 +113,8 @@ type Page = {
   form: FormTarget | null;
   /** Whether the panel that connects this computer to a server is open. */
   cloud: boolean;
+  /** The feed, in place of the map. */
+  feed: boolean;
   tab: string;
   query: string;
   expanded: boolean;
@@ -119,6 +124,7 @@ const home: Page = {
   selected: null,
   form: null,
   cloud: false,
+  feed: false,
   tab: "Chats",
   query: "",
   expanded: false,
@@ -156,6 +162,7 @@ function Graph({
   const [popup, setPopup] = useState<"filters" | "scope" | "add" | null>(null);
   const [reset, setReset] = useState(0);
   const count = graph.nodes.flatMap((node) => waitingOn(node, viewer)).length;
+  const feed = useFeed();
 
   const push = (change: Partial<Page>) => {
     setHistory((current) => [...current, { ...home, ...change }]);
@@ -218,6 +225,8 @@ function Graph({
   const connectionsPage = history.findLast((entry) => entry.service !== undefined);
   const onConnections = page.service !== undefined;
   const organization = members?.organization?.name ?? server.label;
+  const focusedFlow =
+    selected && "flow" in selected ? graph.flows.find(({ id }) => id === selected.flow) : undefined;
 
   return (
     <div
@@ -287,13 +296,24 @@ function Graph({
               key={name}
               className="tab"
               aria-label={name}
-              aria-pressed={!onConnections && (directory ?? "Graph") === name}
-              onClick={() =>
-                name === "Graph" ? enter(null) : show(name === "Agents" ? "Agents" : "Flows")
+              aria-pressed={
+                !onConnections &&
+                (name === "Feed" ? page.feed : !page.feed && (directory ?? "Graph") === name)
               }
+              onClick={() => {
+                if (name === "Graph") enter(null);
+                else if (name !== "Feed") show(name === "Agents" ? "Agents" : "Flows");
+                else if (page.feed) back();
+                else push({ feed: true });
+              }}
             >
               <Icon size={16} />
               <span className="hidden @[672px]:block">{name}</span>
+              {name === "Feed" && feed.needsReader > 0 && (
+                <span className="rounded-full bg-notice px-1.5 text-[11px] leading-[18px] font-semibold tabular-nums text-warning">
+                  {feed.needsReader}
+                </span>
+              )}
             </button>
           ))}
           <button
@@ -355,7 +375,7 @@ function Graph({
       )}
       <main className="relative flex min-h-0 flex-1">
         <section
-          inert={expanded || onConnections || (showingChat && !docked)}
+          inert={expanded || onConnections || page.feed || (showingChat && !docked)}
           className="@container relative flex min-w-0 flex-1 flex-col"
           aria-label="Agent graph"
         >
@@ -548,6 +568,22 @@ function Graph({
               }}
             />
           )}
+          {focusedFlow && (
+            <div className="absolute top-[64px] left-1/2 z-10 flex max-w-[calc(100%-2rem)] -translate-x-1/2 items-center gap-2 rounded-full border border-line bg-panel py-1.5 pr-1.5 pl-3.5 text-xs shadow-[0_2px_8px_#1b23310f]">
+              <span className="truncate">
+                <span className="text-muted">Showing </span>
+                <span className="font-medium">
+                  {focusedFlow.when ?? flowKinds[focusedFlow.type].label}
+                </span>
+              </span>
+              <button
+                className="flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-muted hover:bg-hover hover:text-ink"
+                onClick={back}
+              >
+                Show all <X size={12} />
+              </button>
+            </div>
+          )}
         </section>
         <OrchestratorChat
           visible={showingChat}
@@ -555,6 +591,7 @@ function Graph({
           setOpen={setChatOpen}
           add={() => openForm({ kind: "agents", id: null, preset: { name: "Orchestrator" } })}
         />
+        {page.feed && <Feed feed={feed} />}
         {connectionsPage?.service !== undefined && (
           <div hidden={!onConnections} className="absolute inset-0 z-10">
             <Connections
@@ -625,6 +662,7 @@ function Graph({
             key={"flow" in selected ? selected.flow : selected.node}
             {...{ selected, select, enter, back, expanded, openForm }}
             openService={(service) => push({ service })}
+            openTools={(node) => push({ selected: { node }, tab: "Tools" })}
             tab={page.tab}
             setTab={(tab) => updatePage({ tab })}
             maximize={() => setHistory((current) => [...current, { ...page, expanded: true }])}
