@@ -42,10 +42,11 @@ import {
   waitingOn,
 } from "./factory";
 import { Identity, IntegrationIcon, serviceMark } from "./Identity";
+import type { GraphPull } from "./PullDetails";
 import {
   SampleActivity,
   SampleControls,
-  useSampleActivity,
+  type useSampleActivity,
   type SampleRun,
 } from "./SampleActivity";
 
@@ -111,6 +112,8 @@ type MapProps = {
   enter: (node: Node | null) => void;
   selected: Selection | null;
   select: (selection: Selection | null) => void;
+  openPull: (pull: GraphPull) => void;
+  activity: ReturnType<typeof useSampleActivity>;
   filters: Filters;
 };
 
@@ -496,7 +499,7 @@ function GraphNode({
   showActivity,
   sample,
   playing,
-  focus,
+  openPull,
   sessions,
 }: {
   node: Placed;
@@ -510,7 +513,7 @@ function GraphNode({
   showActivity: boolean;
   sample: SampleRun | undefined;
   playing: boolean;
-  focus: (agent: string) => void;
+  openPull: MapProps["openPull"];
   sessions: Sessions;
 }) {
   const factory = useFactory();
@@ -633,25 +636,37 @@ function GraphNode({
             run={sample}
             playing={playing}
             zoom={zoom}
-            focus={() => focus(sample.agent)}
+            open={() => openPull({ sample })}
+          />
+        )}
+        {pulls.length > 0 && (
+          <LinkedPullBadge
+            pulls={pulls}
+            expanded={!!session && zoom > 1.5}
+            open={() => openPull({ pulls, current: pulls[0]! })}
           />
         )}
         {session && zoom > 1.5 ? (
           <SessionActivity session={session} pulls={pulls} zoom={zoom} />
         ) : (
-          <>
-            {pulls.length > 0 && <LinkedPullBadge pulls={pulls} expanded={false} />}
-            {session && <FileActivity session={session} />}
-          </>
+          session && <FileActivity session={session} />
         )}
       </div>
     </div>
   );
 }
 
-export function FactoryMap({ place, scope, enter, selected, select, filters }: MapProps) {
+export function FactoryMap({
+  place,
+  scope,
+  enter,
+  selected,
+  select,
+  filters,
+  openPull,
+  activity,
+}: MapProps) {
   const { graph, viewer, canEdit, environmentId, server } = useFactory();
-  const activity = useSampleActivity(scope, filters.mine);
   const samples = new Map<string, SampleRun>(activity.runs.map((run) => [run.agent, run]));
   const shells = useQuietThreadShells();
   const sessions = new Map(
@@ -722,11 +737,6 @@ export function FactoryMap({ place, scope, enter, selected, select, filters }: M
       zoom,
     );
   const nodes = layoutAt(view.zoom);
-  function focus(agent: string) {
-    const zoom = 4.5;
-    const node = layoutAt(zoom).find((item) => item.kind === "agent" && item.id === agent);
-    if (node) center(node, zoom);
-  }
   function center(node: Placed, zoom: number) {
     const offset = 80 * reveal(zoom, 1.5, 2.3) + 35 * reveal(zoom, 2.3, 4.3);
     moveCamera({ zoom, x: -node.x * fit, y: -(node.y + offset) * fit }, true);
@@ -976,7 +986,10 @@ export function FactoryMap({ place, scope, enter, selected, select, filters }: M
               sessions={sessions}
               sample={node.members.map((member) => samples.get(member.id)).find(Boolean)}
               playing={activity.playing}
-              focus={focus}
+              openPull={(pull) => {
+                window.clearTimeout(pendingClick.current);
+                openPull(pull);
+              }}
               zoom={zoom}
               compact={!landscape && !scope}
               movable={canEdit && node.area !== null}

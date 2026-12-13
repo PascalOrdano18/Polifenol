@@ -39,6 +39,8 @@ import { Avatar, Identity, IntegrationIcon } from "./Identity";
 import { Directory, type DirectoryMode, Inspector, Panel } from "./Inspector";
 import { FactoryMap, type Filters, flowKinds } from "./Map";
 import { OrchestratorChat } from "./OrchestratorChat";
+import { PullDetails, type GraphPull } from "./PullDetails";
+import { useSampleActivity } from "./SampleActivity";
 
 const views = { Graph: Network, Agents: Bot, Flows: Activity };
 const defaults: Filters = { mine: false, kind: null, service: null, labels: true };
@@ -90,6 +92,7 @@ type Page = {
   service?: string;
   directory: DirectoryMode | null;
   selected: Selection | null;
+  pull?: GraphPull;
   form: FormTarget | null;
   tab: string;
   query: string;
@@ -128,6 +131,7 @@ function Graph({
   const opened = nodeAt(graph, scopeKey);
   const scope = opened !== null && opened.inside.length > 0 ? opened : null;
   const [filters, setFilters] = useState(defaults);
+  const activity = useSampleActivity(scope, filters.mine);
   const [popup, setPopup] = useState<"filters" | "scope" | "add" | null>(null);
   const [reset, setReset] = useState(0);
   const count = graph.nodes.flatMap((node) => waitingOn(node, viewer)).length;
@@ -490,7 +494,11 @@ function Graph({
               place={(node, position) =>
                 quickSave([{ kind: "layout", id: node.key, after: position }], "Move " + node.name)
               }
-              {...{ selected, select, scope, enter, filters }}
+              {...{ selected, select, scope, enter, filters, activity }}
+              openPull={(pull) => {
+                if (page.pull) updatePage({ pull });
+                else push({ pull });
+              }}
             />
           )}
         </section>
@@ -535,6 +543,15 @@ function Graph({
             close={() => select(null)}
           >
             <EntryForm target={form} done={(id) => saved(form, id)} removed={removed} />
+          </Panel>
+        )}
+        {page.pull && (
+          <Panel title={gt`Pull request`} back={back} close={() => select(null)}>
+            <PullDetails
+              pull={page.pull}
+              tick={activity.tick}
+              select={(pull) => updatePage({ pull })}
+            />
           </Panel>
         )}
         {selected && (

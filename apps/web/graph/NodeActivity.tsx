@@ -4,7 +4,6 @@ import type { PullRequestState, ThreadId, ThreadPullRequestLink } from "@t3tools
 import { fileDisplayName } from "@t3tools/shared/path";
 import { useGT, useMessages } from "gt-react";
 import { Bot, Check } from "lucide-react";
-import { useOpenInSystemBrowser } from "../src/browser/useOpenInSystemBrowser";
 import { resolvePullRequestState } from "../src/components/pullRequest/pullRequestPresentation";
 import { PullRequestGlyph } from "../src/components/pullRequest/pullRequestIcons";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../src/components/ui/tooltip";
@@ -18,7 +17,7 @@ import { useLinkedThreadPullRequestSummary } from "../src/state/pullRequests";
 import type { Node } from "./factory";
 import { reveal, WorkBranch } from "./WorkBranch";
 
-type LinkedPull = { link: ThreadPullRequestLink; session: EnvironmentThreadShell };
+export type LinkedPull = { link: ThreadPullRequestLink; session: EnvironmentThreadShell };
 export type Sessions = ReadonlyMap<ThreadId, EnvironmentThreadShell>;
 
 export function linkedPulls(node: Node, server: string, sessions: Sessions) {
@@ -74,9 +73,16 @@ export function PullLabel({
   );
 }
 
-export function LinkedPullBadge({ pulls, expanded }: { pulls: LinkedPull[]; expanded: boolean }) {
+export function LinkedPullBadge({
+  pulls,
+  expanded,
+  open,
+}: {
+  pulls: LinkedPull[];
+  expanded: boolean;
+  open: () => void;
+}) {
   const { link, session } = pulls[0]!;
-  const open = useOpenInSystemBrowser(session.environmentId);
   const pr =
     useLinkedThreadPullRequestSummary(session.environmentId, session.projectId, link) ??
     link.snapshot;
@@ -87,7 +93,7 @@ export function LinkedPullBadge({ pulls, expanded }: { pulls: LinkedPull[]; expa
           <button
             type="button"
             className="flex max-w-full items-center gap-1 rounded-md bg-canvas px-1 py-0.5 text-[11px] hover:underline"
-            onClick={() => void open(link.url)}
+            onClick={open}
           />
         }
       >
@@ -202,43 +208,40 @@ export function SessionActivity({
     }
   };
   return (
-    <>
-      {pulls.length > 0 && <LinkedPullBadge pulls={pulls} expanded={true} />}
-      <WorkBranch
-        zoom={zoom}
-        first={{
-          id: session.id,
-          name: session.title,
-          icon: Bot,
-          active: running,
-          files: <FileActivity session={session} zoom={zoom} />,
-        }}
-        second={
-          task
-            ? {
-                id: task.id,
-                name: task.title || child?.title || task.remoteChild?.title || gt`Subagent`,
-                icon: replying ? Check : Bot,
-                active: working,
-                files: child && <FileActivity session={child} zoom={zoom} />,
-              }
-            : undefined
-        }
-        stage={stage()}
-        replying={replying}
-        signal={
-          merged
-            ? link?.url
-            : task && (working || replying)
-              ? task.id + task.status
-              : running
-                ? (change?.id ?? runId)
-                : undefined
-        }
-        branch={pr ? pr.headBranch + " → " + pr.baseBranch : (session.branch ?? undefined)}
-        merged={merged}
-      />
-    </>
+    <WorkBranch
+      zoom={zoom}
+      first={{
+        id: session.id,
+        name: session.title,
+        icon: Bot,
+        active: running,
+        files: <FileActivity session={session} zoom={zoom} />,
+      }}
+      second={
+        task
+          ? {
+              id: task.id,
+              name: task.title || child?.title || task.remoteChild?.title || gt`Subagent`,
+              icon: replying ? Check : Bot,
+              active: working,
+              files: child && <FileActivity session={child} zoom={zoom} />,
+            }
+          : undefined
+      }
+      stage={stage()}
+      replying={replying}
+      signal={
+        merged
+          ? link?.url
+          : task && (working || replying)
+            ? task.id + task.status
+            : running
+              ? (change?.id ?? runId)
+              : undefined
+      }
+      branch={pr ? pr.headBranch + " → " + pr.baseBranch : (session.branch ?? undefined)}
+      merged={merged}
+    />
   );
 }
 

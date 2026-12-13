@@ -23,6 +23,8 @@ const examples = [
   ["designer", "focus.css", "Focus.tsx"],
 ] as const;
 
+const mergeAge = 15;
+
 // One bounded frame, staggered so a merge happens every other step.
 function sampleFrame(tick: number) {
   const period = examples.length * 2;
@@ -42,7 +44,8 @@ function sampleFrame(tick: number) {
       agent,
       number,
       age,
-      merged: age >= 15,
+      started: tick - age,
+      merged: age >= mergeAge,
       patch: change(source, age + 1, 16 + (number % 27)),
       check: age >= 5 ? change(test, age - 4, 10 + (number % 19)) : null,
     };
@@ -50,6 +53,12 @@ function sampleFrame(tick: number) {
 }
 
 export type SampleRun = ReturnType<typeof sampleFrame>[number];
+
+export function selectedSample(run: SampleRun, tick: number) {
+  // Keep the final frame when this agent moves on to its next PR.
+  const frame = sampleFrame(Math.min(tick, run.started + mergeAge));
+  return frame.find((item) => item.number === run.number) ?? run;
+}
 
 export function useSampleActivity(scope: Node | null, mine: boolean) {
   const { graph, environmentId } = useFactory();
@@ -81,6 +90,7 @@ export function useSampleActivity(scope: Node | null, mine: boolean) {
     return () => window.clearInterval(timer);
   }, [playing]);
   return {
+    tick,
     available: runs.length > 0,
     enabled,
     setEnabled,
@@ -122,9 +132,9 @@ export function SampleControls({ activity }: { activity: ReturnType<typeof useSa
   );
 }
 
-function useStage(age: number) {
+export function useSampleStage(age: number) {
   const gt = useGT();
-  if (age >= 15) return gt`Merged`;
+  if (age >= mergeAge) return gt`Merged`;
   if (age >= 12) return gt`Checks passed`;
   if (age >= 10) return gt`Running checks`;
   if (age >= 6) return gt`Writing tests`;
@@ -135,24 +145,24 @@ function useStage(age: number) {
 export function SampleActivity({
   run,
   zoom,
-  focus,
+  open,
   playing,
 }: {
   run: SampleRun;
   zoom: number;
-  focus: () => void;
+  open: () => void;
   playing: boolean;
 }) {
   const gt = useGT();
   const { age, number, merged, patch, check } = run;
-  const stage = useStage(age);
+  const stage = useSampleStage(age);
   const replying = age >= 12;
   return (
     <>
       <button
         type="button"
-        onClick={focus}
-        aria-label={gt`Demo` + " · #" + number + " · " + stage + " · " + gt`Zoom in`}
+        onClick={open}
+        aria-label={gt`Pull request` + " #" + number + " · " + gt`Demo` + " · " + stage}
         className={`relative z-1 flex max-w-full items-center gap-1 rounded-md bg-canvas px-1 py-0.5 text-[11px] hover:underline ${zoom > 1.5 ? "self-center" : ""}`}
       >
         <FlaskConical className="shrink-0 text-muted" size={11} />
@@ -187,7 +197,7 @@ export function SampleActivity({
           }
           stage={stage}
           replying={replying}
-          signal={playing && age <= 15 ? String(age) : undefined}
+          signal={playing && age <= mergeAge ? String(age) : undefined}
           branch={`agent/${run.agent}-${number} → main`}
           merged={merged}
         />
