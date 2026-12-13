@@ -7,10 +7,10 @@
 
 @layer base {
   body {
-    color-scheme: dark;
-    accent-color: #82ecc9;
-    color: #edf0f5;
-    background: #0b0e13;
+    color-scheme: light;
+    accent-color: #345ce4;
+    color: #20242b;
+    background: #f8f9fa;
     font-size: 13px;
     -webkit-font-smoothing: antialiased;
   }
@@ -18,11 +18,11 @@
     cursor: pointer;
   }
   button:focus-visible {
-    outline: 2px solid #82ecc9;
+    outline: 2px solid #345ce4;
     outline-offset: 2px;
   }
   h3 {
-    @apply mt-6 mb-2 text-[11px] font-semibold tracking-widest text-[#969fad] uppercase;
+    @apply mt-6 mb-2 text-[11px] font-semibold tracking-widest text-[#636d7b] uppercase;
   }
 }
 
@@ -41,31 +41,39 @@
     -webkit-app-region: no-drag;
   }
   .map {
-    background-image: radial-gradient(circle, #29303b 0.8px, transparent 1px);
+    background-image: radial-gradient(circle, #dfe1e5 0.8px, transparent 1px);
     cursor: grab;
   }
-  .planet {
-    border: 1px solid color-mix(in srgb, currentColor 74%, transparent);
-    background-image:
-      radial-gradient(
-        ellipse at 38% -8%,
-        color-mix(in srgb, currentColor 44%, transparent),
-        transparent 70%
-      ),
-      radial-gradient(
-        circle at 50% 42%,
-        #11151e 20%,
-        color-mix(in srgb, currentColor 34%, #10141a) 78%
-      );
+  .node-tile {
+    background: #fff;
+    border: 1px solid #cdd1d7;
+    border-radius: 26%;
     box-shadow:
-      inset 0 0 10px color-mix(in srgb, currentColor 20%, transparent),
-      0 0 24px color-mix(in srgb, currentColor 10%, transparent);
+      0 2px 3px #1d27310c,
+      0 4px 12px #1d273109;
   }
-  .planet-button:is(:hover, :focus-visible, [aria-pressed="true"]) .planet {
+  .node-tile.cluster {
     box-shadow:
-      0 0 0 4px #0b0e13,
-      0 0 0 5px currentColor,
-      0 0 32px color-mix(in srgb, currentColor 28%, transparent);
+      0 3px 0 -1px white,
+      0 3px 0 #cdd1d7,
+      0 6px 0 -1px white,
+      0 6px 0 #cdd1d7,
+      0 9px 14px #1d273112;
+  }
+  .node-tile:is(:hover, :focus-visible, [aria-pressed="true"]) {
+    outline: 2px solid #355ee8;
+    outline-offset: 3px;
+  }
+  .pr-id {
+    @apply inline-flex items-center justify-center gap-1 rounded-md border px-1.5 py-0.5 text-[11px] leading-4 font-semibold tabular-nums;
+    color: var(--pr-color);
+    background: color-mix(in srgb, var(--pr-color) 8%, white);
+    border-color: color-mix(in srgb, var(--pr-color) 20%, white);
+  }
+  .pr-id:is(:hover, [aria-pressed="true"]) {
+    color: white;
+    background: var(--pr-color);
+    border-color: var(--pr-color);
   }
   .trace {
     transition: stroke 0.16s;
@@ -74,25 +82,25 @@
     opacity: 1;
     & .trace,
     & rect {
-      stroke: #79dfc2;
+      stroke: #355ee8;
       stroke-width: 1.6;
     }
     & text {
-      fill: #adffe4;
+      fill: #224bbe;
     }
   }
   .muted {
-    color: #9da6b5;
+    color: #636c79;
   }
   .tab {
-    @apply flex items-center justify-center gap-2 border-b-2 border-transparent px-1 py-3 font-medium text-[#989fac] hover:text-white aria-pressed:border-[#84f5cf] aria-pressed:text-[#90eed0];
+    @apply flex items-center justify-center gap-2 border-b-2 border-transparent px-1 py-3 font-medium text-[#636c79] hover:text-black aria-pressed:border-[#20242b] aria-pressed:text-[#20242b];
   }
   .floating,
   .menu {
-    @apply rounded-[10px] border border-[#30343d] bg-[#15181f] text-[#d0d6df] shadow-lg;
+    @apply rounded-[10px] border border-[#dce0e5] bg-white text-[#333942] shadow-xs;
   }
   .menu {
-    @apply absolute top-full z-30 mt-2 max-h-[72dvh] w-56 overflow-y-auto p-2;
+    @apply shadow-lg absolute top-full z-30 mt-2 max-h-[72dvh] w-56 overflow-y-auto p-2;
   }
   .menu h3 {
     @apply mt-2 px-2;
@@ -101,22 +109,22 @@
     @apply px-2 py-2;
   }
   .segment {
-    @apply flex h-[30px] items-center gap-2 rounded-md px-3 text-[#acb4c2] hover:text-white aria-pressed:bg-[#2a2e38] aria-pressed:text-white;
+    @apply flex h-[30px] items-center gap-2 rounded-md px-3 text-[#636c79] hover:text-black hover:bg-slate-50 aria-pressed:bg-[#eceef2] aria-pressed:text-[#15171a];
   }
   .row {
-    @apply flex w-full shrink-0 items-center gap-3 rounded-lg px-1 py-3 text-left hover:bg-white/5;
+    @apply flex w-full shrink-0 items-center gap-3 rounded-lg px-1 py-3 text-left hover:bg-slate-50;
   }
   .tool {
-    @apply grid size-[30px] place-items-center rounded-md hover:bg-white/10;
+    @apply grid size-[30px] place-items-center rounded-md hover:bg-[#eef0f3];
   }
   .tool svg {
     @apply size-4;
   }
   .chip,
   .primary {
-    @apply flex shrink-0 items-center justify-center gap-1.5 rounded-lg bg-white/10 px-3 py-2 font-semibold hover:brightness-110;
+    @apply flex shrink-0 items-center justify-center gap-1.5 rounded-lg bg-[#eef0f3] px-3 py-2 font-semibold hover:brightness-110;
   }
   .primary {
-    @apply bg-[#87efcf] text-[#16342d];
+    @apply bg-[#242932] text-white;
   }
 }

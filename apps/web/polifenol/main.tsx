@@ -15,6 +15,7 @@ import {
   type Decisions,
   type Node,
   type Person,
+  type PullRequest,
   type Selection,
   eventKinds,
   factory,
@@ -24,7 +25,7 @@ import {
   team,
 } from "./factory";
 import { FactoryMap, type Filters } from "./Map";
-import { IntegrationIcon } from "./Identity";
+import { IntegrationIcon, PullButton } from "./Identity";
 import { PullRequestGlyph } from "../src/components/pullRequest/pullRequestIcons";
 import { Avatar, type Chats, Directory, Inspector } from "./Inspector";
 import "@fontsource-variable/inter";
@@ -36,7 +37,7 @@ const defaults: Filters = {
   mine: false,
   kind: null,
   integration: null,
-  cursors: true,
+  cursors: false,
   labels: true,
 };
 
@@ -48,7 +49,7 @@ function Brand() {
         height="30"
         viewBox="-16 -16 32 32"
         fill="none"
-        stroke="#84f5cf"
+        stroke="#1c2533"
         strokeWidth="2.7"
         aria-hidden
       >
@@ -62,6 +63,7 @@ function Brand() {
 }
 
 type Page = {
+  pull?: PullRequest;
   directory: "Agents" | "Events" | "Search" | "Open PRs" | null;
   selected: Selection | null;
   tab: string;
@@ -78,6 +80,8 @@ function App() {
   const [history, setHistory] = useState<Page[]>([]);
   const page = history.at(-1) ?? home;
   const { directory, selected, expanded } = page;
+  const [highlightedPull, setHighlightedPull] = useState<PullRequest | null>(null);
+  const focusedPull = page.pull ?? highlightedPull;
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   const draftKey = viewer + "/" + (selected && "node" in selected ? selected.node.name : "");
   const [scope, setScope] = useState<Node | null>(null);
@@ -104,6 +108,7 @@ function App() {
   }
   function enter(node: Node | null) {
     setScope(node);
+    setHighlightedPull(null);
     setReset((current) => current + 1);
     select(null);
   }
@@ -121,13 +126,14 @@ function App() {
       if (e.key === "Escape") {
         if (popup) setPopup(null);
         else if (selected || directory) back();
+        else if (highlightedPull) setHighlightedPull(null);
         else enter(null);
       }
     }
     window.addEventListener("keydown", keydown);
     return () => window.removeEventListener("keydown", keydown);
   });
-  const activeFilter = filters.integration || filters.kind || !filters.cursors || !filters.labels;
+  const activeFilter = filters.integration || filters.kind || filters.cursors || !filters.labels;
 
   return (
     <div
@@ -140,16 +146,16 @@ function App() {
         data-platform={
           desktop ? (navigator.platform.startsWith("Mac") ? "mac" : "desktop") : undefined
         }
-        className="relative z-30 flex h-[62px] shrink-0 items-center justify-between border-b border-[#26292f] bg-[#101217] px-4 sm:px-6"
+        className="relative z-30 flex h-[56px] shrink-0 items-center justify-between border-b border-[#dfe2e6] bg-[#ffffff] px-4 sm:px-6"
       >
         <div className="flex items-center gap-4">
           <button onClick={() => enter(null)} aria-label="Polifenol home">
             <Brand />
           </button>
-          <span className="hidden text-lg text-white/20 lg:block">/</span>
+          <span className="hidden text-lg text-black/20 lg:block">/</span>
           <div data-menu className="relative hidden lg:block">
             <button
-              className="flex items-center gap-2 font-medium text-[#d3d8e1]"
+              className="flex items-center gap-2 font-medium text-[#414958]"
               onClick={() => setPopup(popup === "scope" ? null : "scope")}
             >
               Flode Labs <ChevronDown size={14} className="muted" />
@@ -163,7 +169,7 @@ function App() {
                   .filter((node) => node.members.length > 1)
                   .map((node) => (
                     <button className="row" key={node.name} onClick={() => enter(node)}>
-                      <Layers size={15} style={{ color: node.color }} />
+                      <Layers size={15} />
                       {node.name}
                     </button>
                   ))}
@@ -171,7 +177,7 @@ function App() {
             )}
           </div>
         </div>
-        <nav className="flex h-full gap-2 sm:absolute sm:left-1/2 sm:-translate-x-1/2 sm:gap-7">
+        <nav className="flex h-full gap-2 xl:absolute xl:left-1/2 xl:-translate-x-1/2 sm:gap-6">
           {Object.entries(views).map(([name, Icon]) => (
             <button
               key={name}
@@ -189,12 +195,12 @@ function App() {
         </nav>
         <div className="flex items-center gap-3 md:gap-5">
           <button
-            className="flex items-center gap-2 text-[#b4bac6] hover:text-white"
+            className="flex items-center gap-2 text-[#636c79] hover:text-black"
             aria-label="Search agents and events"
             onClick={() => show("Search")}
           >
             <Search size={17} />
-            <kbd className="hidden rounded border border-white/10 px-1.5 py-0.5 font-sans text-[11px] xl:block">
+            <kbd className="hidden rounded border border-black/10 px-1.5 py-0.5 font-sans text-[11px] xl:block">
               ⌘ K
             </kbd>
           </button>
@@ -208,15 +214,15 @@ function App() {
                 {people
                   .filter((person) => person !== viewer)
                   .map((person) => (
-                    <span className="rounded-full ring-2 ring-[#101217]" key={person}>
+                    <span className="rounded-full ring-2 ring-[#ffffff]" key={person}>
                       <Avatar person={person} />
                     </span>
                   ))}
               </span>
-              <span className="hidden h-5 w-px bg-white/10 md:block" />
+              <span className="hidden h-5 w-px bg-black/10 md:block" />
               <span className="relative">
                 <Avatar person={viewer} />
-                <i className="absolute -right-0.5 -bottom-0.5 size-2.5 rounded-full border-2 border-[#101217] bg-emerald-300" />
+                <i className="absolute -right-0.5 -bottom-0.5 size-2.5 rounded-full border-2 border-[#ffffff] bg-emerald-600" />
               </span>
               <ChevronDown size={13} className="muted hidden md:block" />
             </button>
@@ -235,7 +241,7 @@ function App() {
                   >
                     <Avatar person={person} />
                     {team[person].name}
-                    {viewer === person && <Check size={15} className="ml-auto text-emerald-300" />}
+                    {viewer === person && <Check size={15} className="ml-auto text-emerald-600" />}
                   </button>
                 ))}
               </div>
@@ -244,9 +250,117 @@ function App() {
         </div>
       </header>
       <main className="relative flex min-h-0 flex-1">
-        <section inert={expanded} className="relative flex min-w-0 flex-1" aria-label="Agent graph">
+        <section
+          inert={expanded}
+          className="@container relative flex min-w-0 flex-1 flex-col"
+          aria-label="Agent graph"
+        >
+          <div className="relative z-10 flex h-[50px] shrink-0 items-center justify-between gap-1 border-b border-[#e1e4e9] bg-white px-2 text-xs font-medium @[640px]:px-5">
+            {!scope && (
+              <div className="flex items-center gap-0.5 [&_button]:px-1.5 @[640px]:[&_button]:px-3">
+                <button
+                  className="segment"
+                  aria-pressed={!filters.mine}
+                  onClick={() => setFilters({ ...filters, mine: false })}
+                >
+                  <span className="hidden @[520px]:inline">Everyone</span>
+                  <span className="@[520px]:hidden">All</span>
+                </button>
+                <button
+                  className="segment"
+                  aria-label="Needs you"
+                  aria-pressed={filters.mine}
+                  onClick={() => setFilters({ ...filters, mine: true })}
+                >
+                  <Hand size={14} />
+                  <span className="hidden @[520px]:inline">Needs you</span>
+                  <span className="rounded bg-[#fbe6b7] px-1.5 text-[11px] leading-[18px] text-[#754807]">
+                    {count}
+                  </span>
+                </button>
+              </div>
+            )}
+            <div className="flex min-w-0 flex-1 items-center justify-center-safe gap-2 overflow-x-auto py-1">
+              <button
+                aria-label="Open pull requests"
+                className="flex shrink-0 items-center gap-1.5 rounded px-1 py-1 hover:bg-slate-100"
+                onClick={() => show("Open PRs")}
+              >
+                <PullRequestGlyph.pullRequest size={15} />
+                {pullRequests.length}
+                <span className="hidden @[620px]:inline">open PRs</span>
+              </button>
+              {pullRequests.map((pr) => (
+                <PullButton
+                  key={pr.number}
+                  pr={pr}
+                  active={pr === focusedPull}
+                  showTitle
+                  open={() => {
+                    setHighlightedPull(pr === focusedPull ? null : pr);
+                    select(null);
+                  }}
+                />
+              ))}
+            </div>
+            <div data-menu className="relative">
+              <button
+                className="segment px-2"
+                aria-label="Filters"
+                onClick={() => setPopup(popup === "filters" ? null : "filters")}
+              >
+                <SlidersHorizontal size={15} />
+                <span className="hidden @[640px]:block">Filters</span>
+                {activeFilter && <span className="size-1.5 rounded-full bg-emerald-600" />}
+              </button>
+              {popup === "filters" && (
+                <div className="menu right-0">
+                  <h3>Highlight integrations</h3>
+                  {([null, "Slack", "GitHub"] as const).map((integration) => (
+                    <button
+                      key={integration ?? "all"}
+                      className="row"
+                      onClick={() => setFilters({ ...filters, integration })}
+                    >
+                      {integration && <IntegrationIcon name={integration} />}
+                      {integration ?? "All integrations"}
+                      {filters.integration === integration && (
+                        <Check size={14} className="ml-auto" />
+                      )}
+                    </button>
+                  ))}
+                  <h3>Highlight events</h3>
+                  {[null, ...eventKinds].map((kind) => (
+                    <button
+                      className="row"
+                      key={kind ?? "All"}
+                      onClick={() => setFilters({ ...filters, kind })}
+                    >
+                      {kind ?? "All events"}
+                      {kind === filters.kind && <Check size={14} className="ml-auto" />}
+                    </button>
+                  ))}
+                  <h3>Display</h3>
+                  {(["cursors", "labels"] as const).map((key) => (
+                    <label className="row cursor-pointer" key={key}>
+                      <input
+                        type="checkbox"
+                        checked={filters[key]}
+                        onChange={() => setFilters({ ...filters, [key]: !filters[key] })}
+                      />
+                      {key === "cursors" ? "Team cursors" : "Event labels"}
+                    </label>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
           <FactoryMap
             key={reset}
+            focusedPull={focusedPull}
+            openPull={(pr) =>
+              setHistory((current) => [...current, { ...home, directory: "Open PRs", pull: pr }])
+            }
             offsets={layouts[layoutKey] ?? {}}
             move={(name, delta) =>
               setLayouts((current) => {
@@ -264,91 +378,11 @@ function App() {
             resetLayout={() => setLayouts((current) => ({ ...current, [layoutKey]: {} }))}
             {...{ viewer, decisions, selected, select, scope, enter, filters }}
           />
-          {!scope && (
-            <div className="floating absolute top-5 left-2 flex items-center gap-0.5 p-1 text-xs font-medium sm:left-5">
-              <button
-                className="segment"
-                aria-pressed={!filters.mine}
-                onClick={() => setFilters({ ...filters, mine: false })}
-              >
-                Everyone
-              </button>
-              <button
-                className="segment"
-                aria-pressed={filters.mine}
-                onClick={() => setFilters({ ...filters, mine: true })}
-              >
-                <Hand size={14} /> Needs you{" "}
-                <span className="rounded bg-[#4b351e] px-1.5 text-[11px] leading-[18px] text-[#ffbf65]">
-                  {count}
-                </span>
-              </button>
-            </div>
-          )}
-          <div data-menu className="absolute top-5 right-2 flex gap-1 sm:right-5 sm:gap-2">
-            {!scope && (
-              <button
-                aria-label="Open pull requests"
-                className="floating flex h-10 items-center gap-2 px-2.5 text-xs font-medium hover:brightness-125"
-                onClick={() => show("Open PRs")}
-              >
-                <PullRequestGlyph.pullRequest size={15} className="text-[#68d7ac]" />
-                {pullRequests.length}
-                <span className="hidden sm:inline">open PRs</span>
-              </button>
-            )}
-            <button
-              className="floating flex h-10 items-center gap-2 px-3 text-xs font-medium"
-              aria-label="Filters"
-              onClick={() => setPopup(popup === "filters" ? null : "filters")}
-            >
-              <SlidersHorizontal size={15} />
-              <span className="hidden sm:block">Filters</span>
-              {activeFilter && <span className="size-1.5 rounded-full bg-emerald-300" />}
-            </button>
-            {popup === "filters" && (
-              <div className="menu right-0">
-                <h3>Highlight integrations</h3>
-                {([null, "Slack", "GitHub"] as const).map((integration) => (
-                  <button
-                    key={integration ?? "all"}
-                    className="row"
-                    onClick={() => setFilters({ ...filters, integration })}
-                  >
-                    {integration && <IntegrationIcon name={integration} />}
-                    {integration ?? "All integrations"}
-                    {filters.integration === integration && <Check size={14} className="ml-auto" />}
-                  </button>
-                ))}
-                <h3>Highlight events</h3>
-                {[null, ...eventKinds].map((kind) => (
-                  <button
-                    className="row"
-                    key={kind ?? "All"}
-                    onClick={() => setFilters({ ...filters, kind })}
-                  >
-                    {kind ?? "All events"}
-                    {kind === filters.kind && <Check size={14} className="ml-auto" />}
-                  </button>
-                ))}
-                <h3>Display</h3>
-                {(["cursors", "labels"] as const).map((key) => (
-                  <label className="row cursor-pointer" key={key}>
-                    <input
-                      type="checkbox"
-                      checked={filters[key]}
-                      onChange={() => setFilters({ ...filters, [key]: !filters[key] })}
-                    />
-                    {key === "cursors" ? "Team cursors" : "Event labels"}
-                  </label>
-                ))}
-              </div>
-            )}
-          </div>
         </section>
         {directory && (
           <Directory
-            key={directory}
+            key={page.pull?.number ?? directory}
+            pull={page.pull}
             mode={directory}
             back={back}
             query={page.query}

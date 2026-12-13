@@ -49,7 +49,7 @@ function EventRow({ event, open }: { event: Flow; open: () => void }) {
   const Icon = eventIcons[event.kind];
   return (
     <button className="row" onClick={open}>
-      <span className="grid size-8 shrink-0 place-items-center rounded-lg border border-white/10 bg-white/5">
+      <span className="grid size-8 shrink-0 place-items-center rounded-lg border border-[#e4e6eb] bg-[#f7f8fa]">
         <Icon size={15} />
       </span>
       <span className="min-w-0 flex-1">
@@ -87,7 +87,7 @@ function AgentRow({
         </span>
       </span>
       {pending(node, decisions, viewer).length > 0 ? (
-        <Hand size={15} className="text-amber-300" />
+        <Hand size={15} className="text-amber-800" />
       ) : (
         <span
           className="size-1.5 rounded-full"
@@ -117,13 +117,13 @@ function Panel({
   return (
     <aside
       aria-label={title}
-      className={`absolute inset-y-0 right-0 z-20 flex shrink-0 flex-col border-l border-white/10 bg-[#111419] shadow-xl ${expanded ? "w-full" : "w-[min(100%,410px)] min-[1440px]:relative"}`}
+      className={`absolute inset-y-0 right-0 z-20 flex shrink-0 flex-col border-l border-[#e4e6eb] bg-white shadow-[-4px_0_20px_#14192206] ${expanded ? "w-full" : "w-[min(100%,410px)] min-[1440px]:relative"}`}
     >
-      <div className="flex items-center gap-2 border-b border-white/10 px-3 py-2.5">
+      <div className="flex items-center gap-2 border-b border-[#e4e6eb] px-3 py-2.5">
         <button className="tool" aria-label="Back" onClick={back}>
           <ArrowLeft />
         </button>
-        <h2 className="mr-auto font-medium text-[#cbd1db]">{title}</h2>
+        <h2 className="mr-auto font-medium text-[#343a45]">{title}</h2>
         {maximize && (
           <button
             className="tool"
@@ -171,7 +171,7 @@ function EventDetails({ event, select }: { event: Flow; select: InspectorProps["
   return (
     <>
       <h2 className="flex items-center gap-3 text-xl font-semibold">
-        <Icon size={20} className="text-[#86efce]" />
+        <Icon size={20} className="text-[#315bd8]" />
         {event.kind}
       </h2>
       <p className="muted mt-2 font-mono text-xs">
@@ -191,7 +191,7 @@ function EventDetails({ event, select }: { event: Flow; select: InspectorProps["
         </button>
       ))}
       <h3>Communication</h3>
-      <p className="rounded-xl border border-white/10 bg-white/5 p-4 leading-relaxed">
+      <p className="rounded-xl border border-[#e4e6eb] bg-[#f7f8fa] p-4 leading-relaxed">
         {event.message}
       </p>
     </>
@@ -208,8 +208,8 @@ function Decision({
   const mine = agent.request.person === viewer;
   const answer = decisions[agent.name];
   return (
-    <div className="mt-4 rounded-xl border border-[#6a502e] bg-[#2a2218] p-3">
-      <div className="flex items-center gap-2 font-medium text-amber-300">
+    <div className="mt-4 rounded-xl border border-[#f6d79d] bg-[#fffaee] p-3">
+      <div className="flex items-center gap-2 font-medium text-amber-800">
         <Hand size={14} />
         {answer ?? (mine ? "Needs you" : "Waiting on " + agent.request.person)}
       </div>
@@ -275,16 +275,16 @@ function Chat({
         ref={thread}
         role="log"
         aria-label="Conversation"
-        className={`min-h-0 flex-1 space-y-6 overflow-y-auto py-5 leading-[1.65] text-[#d6dbe4] ${expanded ? "text-[15px] sm:py-9" : "text-sm"}`}
+        className={`min-h-0 flex-1 space-y-6 overflow-y-auto py-5 leading-[1.65] text-[#3a414d] ${expanded ? "text-[15px] sm:py-9" : "text-sm"}`}
       >
         {incoming && (
           <button
-            className="flex w-full items-start gap-3 text-left hover:text-white"
+            className="flex w-full items-start gap-3 text-left hover:text-[#161a20]"
             onClick={() => select({ event: incoming })}
           >
             <Identity node={nodeFor(incoming.from)} size={30} />
             <span className="flex-1">
-              <span className="mb-1 flex items-center gap-2 text-[13px] font-semibold text-white">
+              <span className="mb-1 flex items-center gap-2 text-[13px] font-semibold text-[#161a20]">
                 {incoming.from}
                 <span className="muted text-xs font-normal">{incoming.kind}</span>
                 <ChevronRight size={13} className="muted" />
@@ -296,7 +296,7 @@ function Chat({
         <div className="flex items-start gap-3">
           <Identity node={node} size={30} />
           <div className="min-w-0 flex-1">
-            <div className="mb-1 flex items-center gap-2 text-[13px] font-semibold text-white">
+            <div className="mb-1 flex items-center gap-2 text-[13px] font-semibold text-[#161a20]">
               {agent.name}
               <span className="muted text-xs font-normal">{agent.model}</span>
             </div>
@@ -308,7 +308,7 @@ function Chat({
           <div key={message.id} className="flex items-start gap-3">
             <Avatar person={message.author} />
             <div className="min-w-0 flex-1">
-              <div className="mb-1 flex items-center gap-2 text-[13px] font-semibold text-white">
+              <div className="mb-1 flex items-center gap-2 text-[13px] font-semibold text-[#161a20]">
                 {team[message.author].name}
                 <time className="muted text-xs font-normal">{message.time}</time>
               </div>
@@ -318,7 +318,7 @@ function Chat({
         ))}
       </div>
       <form
-        className="my-4 shrink-0 rounded-xl border border-[#393f49] bg-[#1a1e25] p-3 shadow-sm focus-within:border-[#69988d]"
+        className="my-4 shrink-0 rounded-xl border border-[#dce0e5] bg-[#fff] p-3 shadow-sm focus-within:border-[#5374e0]"
         onSubmit={(event) => {
           event.preventDefault();
           const body = draft.trim();
@@ -333,7 +333,7 @@ function Chat({
         }}
       >
         <textarea
-          className="block max-h-[20dvh] min-h-12 w-full resize-none text-sm outline-none [field-sizing:content] placeholder:text-[#939ead]"
+          className="block max-h-[20dvh] min-h-12 w-full resize-none text-sm outline-none [field-sizing:content] placeholder:text-[#6b7581]"
           rows={2}
           value={draft}
           onChange={(event) => setDraft(event.target.value)}
@@ -351,7 +351,7 @@ function Chat({
           <button
             aria-label="Send message"
             disabled={!draft.trim()}
-            className="primary size-8 p-0 disabled:cursor-default disabled:bg-white/10 disabled:text-slate-400"
+            className="primary size-8 p-0 disabled:cursor-default disabled:bg-[#eef1f5] disabled:text-slate-400"
           >
             <ArrowUp size={17} />
           </button>
@@ -394,7 +394,7 @@ export function Inspector(props: InspectorProps) {
             {status}
             {!cluster && parent.members.length > 1 && (
               <button
-                className="flex items-center gap-1 hover:text-white"
+                className="flex items-center gap-1 hover:text-[#161a20]"
                 onClick={() => select({ node: parent })}
               >
                 · {parent.name}
@@ -431,7 +431,7 @@ export function Inspector(props: InspectorProps) {
         </>
       ) : (
         !expanded && (
-          <div className="mt-3 flex shrink-0 gap-4 border-b border-white/10">
+          <div className="mt-3 flex shrink-0 gap-4 border-b border-[#e4e6eb]">
             {["Chat", "Connections", "Tools"].map((item) => (
               <button
                 key={item}
@@ -445,7 +445,7 @@ export function Inspector(props: InspectorProps) {
           </div>
         )
       )}
-      {expanded && <hr className="mt-5 border-white/10" />}
+      {expanded && <hr className="mt-5 border-[#e4e6eb]" />}
       {chat && <Chat {...props} agent={agent} />}
       {!cluster && tab === "Tools" && (
         <>
@@ -455,7 +455,7 @@ export function Inspector(props: InspectorProps) {
           {agent.tools.map((tool) => {
             const [name, permission] = tool.split(" · ");
             return (
-              <div key={tool} className="flex items-center gap-2 border-b border-white/10 py-3">
+              <div key={tool} className="flex items-center gap-2 border-b border-[#e4e6eb] py-3">
                 <IntegrationIcon name={name!} />
                 {name}
                 <span className="muted ml-auto">{permission}</span>
@@ -485,14 +485,18 @@ export function Inspector(props: InspectorProps) {
 function PullList({
   select,
   pulls,
+  expanded = false,
 }: {
   select: InspectorProps["select"];
   pulls: typeof pullRequests;
+  expanded?: boolean;
 }) {
   return pulls.map((pr) => (
-    <details key={pr.number} className="border-b border-white/10 py-3">
+    <details open={expanded} key={pr.number} className="border-b border-[#e4e6eb] py-3">
       <summary className="cursor-pointer text-sm font-medium">
-        <span className="mr-2 font-mono text-xs text-emerald-300">#{pr.number}</span>
+        <span style={{ color: pr.color }} className="mr-2 font-mono text-xs">
+          #{pr.number}
+        </span>
         {pr.title}
         <span className="muted mt-1.5 flex items-center gap-2 text-xs">
           <IntegrationIcon name="GitHub" />
@@ -503,6 +507,9 @@ function PullList({
         <button key={name} className="row" onClick={() => select({ node: nodeFor(name) })}>
           <Identity node={nodeFor(name)} size={24} />
           {name}
+          {groupOf(name).name !== name && (
+            <span className="muted text-xs">{groupOf(name).name}</span>
+          )}
           <ChevronRight size={14} className="ml-auto" />
         </button>
       ))}
@@ -512,6 +519,7 @@ function PullList({
 
 export function Directory({
   mode,
+  pull,
   back,
   query,
   setQuery,
@@ -520,6 +528,7 @@ export function Directory({
   select,
   close,
 }: {
+  pull: (typeof pullRequests)[number] | undefined;
   mode: "Agents" | "Events" | "Search" | "Open PRs";
   back: () => void;
   query: string;
@@ -529,7 +538,7 @@ export function Directory({
   if (mode === "Open PRs")
     return (
       <Panel title={mode} back={back} close={close}>
-        <PullList select={select} pulls={pullRequests} />
+        <PullList select={select} pulls={pull ? [pull] : pullRequests} expanded={!!pull} />
       </Panel>
     );
   const matches = (value: string) => value.toLowerCase().includes(query.toLowerCase().trim());
@@ -557,7 +566,7 @@ export function Directory({
         type="search"
         value={query}
         onChange={(e) => setQuery(e.target.value)}
-        className="shrink-0 rounded-lg border border-white/15 bg-white/5 px-3 py-2.5"
+        className="shrink-0 rounded-lg border border-[#dce0e5] bg-[#f7f8fa] px-3 py-2.5"
         aria-label="Search"
         placeholder="Search agents, tools, PRs or events…"
       />

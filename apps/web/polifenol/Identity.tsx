@@ -1,3 +1,4 @@
+import type { CSSProperties } from "react";
 import {
   Activity,
   Bot,
@@ -25,7 +26,7 @@ import {
   Workflow,
   type LucideIcon,
 } from "lucide-react";
-import type { Node } from "./factory";
+import type { Node, PullRequest } from "./factory";
 import github from "./github.svg";
 import slack from "./slack.svg";
 import linear from "./linear.svg";
@@ -77,21 +78,21 @@ export function IntegrationIcon({ name, size = 14 }: { name: string; size?: numb
         draggable={false}
         alt={name}
         style={{ width: size, height: size }}
-        className={src === github ? "invert" : "object-contain"}
+        className="object-contain"
       />
     );
   const Icon = icons[name] ?? Layers;
-  return <Icon size={size} aria-label={name} className="text-[#abb6c5]" />;
+  return <Icon size={size} aria-label={name} className="text-[#687382]" />;
 }
 
 export function Identity({
   node,
   size = 32,
-  round = false,
+  tile = false,
 }: {
   node: Node;
   size?: number;
-  round?: boolean;
+  tile?: boolean;
 }) {
   const Icon = icons[node.name] ?? Bot;
   const provider =
@@ -99,17 +100,55 @@ export function Identity({
   return (
     <span
       className={
-        round
-          ? "planet grid shrink-0 place-items-center rounded-full"
-          : "grid shrink-0 place-items-center rounded-lg"
+        tile ? "grid shrink-0 place-items-center" : "grid shrink-0 place-items-center rounded-lg"
       }
-      style={{ width: size, height: size, color: node.color, backgroundColor: node.color + "16" }}
+      style={{
+        width: size,
+        height: size,
+        color: "#283040",
+        backgroundColor: tile ? undefined : "#f1f3f6",
+      }}
     >
       {provider ? (
-        <IntegrationIcon name={provider} size={Math.round(size * (round ? 0.48 : 0.6))} />
+        <IntegrationIcon name={provider} size={Math.round(size * (tile ? 0.48 : 0.6))} />
       ) : (
-        <Icon size={Math.round(size * (round ? 0.46 : 0.57))} strokeWidth={1.7} />
+        <Icon size={Math.round(size * (tile ? 0.46 : 0.57))} strokeWidth={1.7} />
       )}
     </span>
+  );
+}
+export function PullButton({
+  pr,
+  open,
+  active,
+  showTitle = false,
+}: {
+  pr: PullRequest;
+  open: () => void;
+  active: boolean;
+  showTitle?: boolean;
+}) {
+  return (
+    <button
+      className={
+        showTitle
+          ? "pr-id shrink-0 @[990px]:px-2.5 @[990px]:py-1 @[990px]:text-xs"
+          : "pr-id shrink-0"
+      }
+      style={{ "--pr-color": pr.color } as CSSProperties}
+      aria-label={(showTitle ? "Highlight #" : "Open #") + pr.number + " · " + pr.title}
+      aria-pressed={active}
+      onClick={open}
+    >
+      #{pr.number}
+      {showTitle && (
+        <>
+          <span className="hidden font-medium @[990px]:inline">{pr.title}</span>
+          <span className="hidden border-l border-current/20 pl-2 ml-1 font-medium @[1230px]:inline">
+            {pr.status}
+          </span>
+        </>
+      )}
+    </button>
   );
 }

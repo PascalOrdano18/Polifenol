@@ -19,6 +19,7 @@ import {
   type Flow,
   type Node,
   type Person,
+  type PullRequest,
   type Selection,
   events,
   factory,
@@ -30,7 +31,8 @@ import {
   pending,
   team,
 } from "./factory";
-import { Identity, IntegrationIcon } from "./Identity";
+import { PullRequestGlyph } from "../src/components/pullRequest/pullRequestIcons";
+import { Identity, IntegrationIcon, PullButton } from "./Identity";
 
 export const eventIcons = {
   Webhook,
@@ -39,7 +41,7 @@ export const eventIcons = {
   Trigger: Zap,
   Summon: Workflow,
 };
-export const statusColors = { Running: "#61dfb2", Waiting: "#ffc067", Idle: "#9397a3" };
+export const statusColors = { Running: "#099d73", Waiting: "#e18b12", Idle: "#9299a5" };
 export type Filters = {
   mine: boolean;
   kind: EventKind | null;
@@ -51,6 +53,8 @@ export type Filters = {
 type Point = { x: number; y: number };
 type Placed = Node & { size: number; visibility: number };
 type MapProps = {
+  focusedPull: PullRequest | null;
+  openPull: (pr: PullRequest) => void;
   offsets: Record<string, Point>;
   move: (name: string, delta: Point) => void;
   resetLayout: () => void;
@@ -77,6 +81,7 @@ function layout(scope: Node | null, width: number, height: number, zoom: number)
   const spread = Math.max(1, zoom);
   const unit = portrait ? Math.min(0.82, w / 550) : Math.min(1.12, w / 1300, h / 770);
   const progress = expansion(zoom);
+  const sizeFor = (node: Node) => unit * (58 + 12 * Math.min(openPulls(node).length, 4));
   if (scope) {
     const positions = portrait
       ? ([
@@ -91,11 +96,12 @@ function layout(scope: Node | null, width: number, height: number, zoom: number)
         ] as const);
     return scope.members.map((member, i) => {
       const [x, y] = positions[i]!;
+      const node = nodeFor(member.name);
       return {
-        ...nodeFor(member.name),
+        ...node,
         x: x * w * spread,
         y: y * h * spread,
-        size: 86 * unit,
+        size: sizeFor(node),
         visibility: 1,
       };
     });
@@ -106,10 +112,10 @@ function layout(scope: Node | null, width: number, height: number, zoom: number)
     const row = Math.sign(group.y - 0.45);
     const x = (portrait ? row * (cluster ? 0.25 : 0.23) : group.x - 0.5) * w * spread;
     const y =
-      (portrait ? side * (cluster ? 0.196 : 0.41) * (h - 160) : (group.y - 0.49) * (h - 85)) *
+      (portrait ? side * (cluster ? 0.196 : 0.41) * (h - 160) - 38 : (group.y - 0.54) * (h - 85)) *
       spread;
-    const size = unit * (side === 0 ? 108 : 62 + 12 * (group.members.length - 1));
-    if (!side) return [{ ...group, x: 0, y: -18 * spread, size, visibility: 1 }];
+    const size = sizeFor(group);
+    if (!side) return [{ ...group, x: 0, y: (portrait ? -45 : -42) * spread, size, visibility: 1 }];
     if (!cluster || !progress) return [{ ...group, x, y, size, visibility: 1 }];
 
     // Each child starts at its parent's position. Event endpoints follow it out.
@@ -120,11 +126,12 @@ function layout(scope: Node | null, width: number, height: number, zoom: number)
       const dy = portrait
         ? direction * (h - 160) * 0.103
         : row * h * (inward ? -0.142 : direction ? 0.042 : -0.012);
+      const node = nodeFor(agent.name);
       return {
-        ...nodeFor(agent.name),
+        ...node,
         x: x + dx * progress * spread,
         y: y + dy * progress * spread,
-        size: unit * 66,
+        size: sizeFor(node),
         visibility: progress,
       };
     });
@@ -198,7 +205,7 @@ function Wire({
 }) {
   const { path, arrow, x, y } = route(a, b);
   const Icon = eventIcons[event.kind];
-  const width = label ? 100 : 30;
+  const width = label ? 92 : 26;
   return (
     <g
       className="wire cursor-pointer outline-none"
@@ -219,7 +226,7 @@ function Wire({
       <path
         className="trace"
         d={path}
-        stroke="#49525e"
+        stroke="#adb5c2"
         strokeWidth="1.45"
         fill="none"
         strokeDasharray={event.kind === "Message" ? "5 5" : undefined}
@@ -227,7 +234,7 @@ function Wire({
       <g transform={arrow(Math.abs(a.x - b.x) < Math.abs(a.y - b.y) * 0.45 ? 32 : width / 2 + 12)}>
         <path
           d="M -4 -3 l 4 3 -4 3"
-          stroke="#929caa"
+          stroke="#6c7888"
           strokeWidth={1.4}
           fill="none"
           strokeLinecap="round"
@@ -240,12 +247,12 @@ function Wire({
           width={width}
           height="26"
           rx="13"
-          fill="#14171d"
-          stroke="#303640"
+          fill="#f8f9fa"
+          stroke="#e3e6eb"
         />
-        <Icon x={label ? -37 : -6} y={-6} size={12} strokeWidth={1.8} className="text-[#acb6c6]" />
+        <Icon x={label ? -34 : -6} y={-6} size={12} strokeWidth={1.8} className="text-[#626d7c]" />
         {label && (
-          <text x="8" y="4" textAnchor="middle" fontSize="11" fontWeight="500" fill="#b6bfcc">
+          <text x="8" y="4" textAnchor="middle" fontSize="11" fontWeight="500" fill="#56606f">
             {event.kind}
           </text>
         )}
@@ -263,6 +270,8 @@ function GraphNode({
   decisions,
   viewer,
   zoom,
+  focusedPull,
+  openPull,
   small,
 }: {
   node: Placed;
@@ -274,8 +283,10 @@ function GraphNode({
   viewer: Person;
   zoom: number;
   small: boolean;
+  focusedPull: PullRequest | null;
+  openPull: (pr: PullRequest) => void;
 }) {
-  const { size, color, members } = node;
+  const { size, members } = node;
   const cluster = members.length > 1;
   const mine = pending(node, decisions, viewer).length > 0;
   const status = nodeStatus(node, decisions);
@@ -283,65 +294,56 @@ function GraphNode({
   const provider = node.name === "Slack Intake" || node.name === "GitHub Sync";
   const logos = provider ? [] : integrations(node).filter((tool) => tool !== "Agents");
   const prs = openPulls(node);
-  const showDetails = zoom > 1.15 || provider;
-  const caption = prs.map((pr) => "#" + pr.number).join(" ");
+  const disabled = node.visibility < 0.5;
   return (
-    <button
-      type="button"
-      data-node={node.name}
-      className="planet-button group absolute -translate-x-1/2 -translate-y-1/2 cursor-grab rounded-full hover:z-10 focus-visible:z-10 active:cursor-grabbing"
-      disabled={node.visibility < 0.5}
+    <div
+      className="absolute -translate-x-1/2 -translate-y-1/2 hover:z-10 focus-within:z-10"
       style={{
         left: node.x,
         top: node.y,
-        color,
-        opacity: (muted ? 0.22 : 1) * node.visibility,
+        width: size,
+        height: size,
+        opacity: (muted ? 0.23 : 1) * node.visibility,
         scale: 0.4 + 0.6 * node.visibility,
-        pointerEvents: node.visibility < 0.5 ? "none" : "auto",
       }}
-      aria-label={
-        node.name + (mine ? ", needs you" : "") + (cluster ? ", open cluster details" : "")
-      }
-      aria-pressed={selected}
-      onClick={open}
-      onDoubleClick={expand}
+      inert={disabled}
     >
-      <Identity node={node} size={size} round />
-      {cluster && (
-        <span
-          className="pointer-events-none absolute -inset-[12%] rounded-full border border-dashed"
-          style={{ borderColor: color + "76" }}
-        >
-          {members.map((member, index) => {
-            const angle = (index * 2 * Math.PI) / members.length - 0.66;
-            return (
-              <span
-                key={member.name}
-                className="absolute size-[5px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-current"
-                style={{
-                  left: 50 + 50 * Math.cos(angle) + "%",
-                  top: 50 + 50 * Math.sin(angle) + "%",
-                }}
-              />
-            );
-          })}
-        </span>
-      )}
-      {wait && (
-        <span
-          className={`absolute flex items-center gap-1 whitespace-nowrap rounded-full border px-1.5 py-1 text-[10px] leading-3 font-medium ${small ? "-top-2 -right-3" : "-top-3 left-[82%]"} ${mine ? "border-[#795528] bg-[#342611] text-[#ffca80]" : "border-[#444650] bg-[#1d2027] text-[#cbd1db]"}`}
-        >
-          <Hand size={12} />
-          {!small && (mine ? "Needs you" : wait.person)}
-        </span>
-      )}
-      <span
-        style={{ opacity: Math.min(1, node.visibility * 1.5) }}
-        className={`absolute left-1/2 flex -translate-x-1/2 flex-col items-center gap-1.5 whitespace-nowrap ${cluster ? "top-[121%]" : "top-[110%]"}`}
+      <button
+        type="button"
+        data-node={node.name}
+        className={`node-tile relative grid size-full cursor-grab place-items-center active:cursor-grabbing ${cluster ? "cluster" : ""}`}
+        aria-label={
+          node.name +
+          ", " +
+          prs.length +
+          " open PRs" +
+          (mine ? ", needs you" : "") +
+          (cluster ? ", open cluster details" : "")
+        }
+        style={{
+          outlineColor: focusedPull && prs.includes(focusedPull) ? focusedPull.color : undefined,
+        }}
+        aria-pressed={selected}
+        onClick={open}
+        onDoubleClick={expand}
       >
+        <Identity node={node} size={size - 2} tile />
+        {wait && (
+          <span
+            className={`absolute -top-3 -left-4 flex items-center gap-1 whitespace-nowrap rounded-md border px-1.5 py-1 text-[10px] font-semibold ${mine ? "border-amber-300 bg-amber-100 text-amber-900" : "border-gray-300 bg-white text-slate-600"}`}
+          >
+            <Hand size={12} />
+            {!small && (mine ? "You" : wait.person)}
+          </span>
+        )}
+        {prs.length > 0 && (
+          <span className="absolute -right-3 -bottom-1 flex items-center gap-0.5 rounded-md bg-[#273246] px-1.5 py-0.5 text-[11px] font-semibold text-white ring-2 ring-white">
+            <PullRequestGlyph.pullRequest size={12} />
+            {prs.length}
+          </span>
+        )}
         <span
-          className="flex items-center gap-1.5 font-semibold tracking-[-.01em] text-[#ebeff6] [text-shadow:0_1px_4px_#0b0e13,0_0_8px_#0b0e13]"
-          style={{ fontSize: small ? 11.5 : node.name === "Orchestrator" ? 16 : 13 }}
+          className={`absolute left-1/2 flex -translate-x-1/2 items-center gap-1.5 whitespace-nowrap rounded bg-[#f8f9fa] px-1 py-0.5 text-[13px] leading-4 font-semibold tracking-[-.015em] ${cluster ? "top-[calc(100%+11px)]" : "top-[calc(100%+6px)]"}`}
         >
           <span
             className="size-1.5 rounded-full"
@@ -349,24 +351,36 @@ function GraphNode({
             aria-label={status}
           />
           {node.name}
+          {cluster && (
+            <span className="muted flex items-center text-[11px] font-medium">
+              {members.length}
+              <ChevronRight size={10} />
+            </span>
+          )}
         </span>
-        {zoom > 0.78 && (
-          <span className="flex items-center gap-1.5 text-[11px] font-medium text-[#aab3c2]">
-            {logos.map((tool) => (
-              <IntegrationIcon key={tool} name={tool} size={12} />
-            ))}
-            {cluster ? (
-              <span className="flex items-center gap-0.5">
-                {members.length}
-                <ChevronRight size={10} />
-              </span>
-            ) : (
-              showDetails && caption
-            )}
-          </span>
-        )}
-      </span>
-    </button>
+      </button>
+      {zoom > 0.78 && (
+        <div
+          className={`absolute left-1/2 flex -translate-x-1/2 items-center w-max gap-1 whitespace-nowrap ${cluster ? "top-[calc(100%+33px)]" : "top-[calc(100%+28px)]"}`}
+        >
+          {logos.length > 0 && (
+            <span className="flex shrink-0 items-center gap-1 rounded bg-[#f8f9fa] px-1 py-0.5">
+              {logos.map((tool) => (
+                <IntegrationIcon key={tool} name={tool} size={13} />
+              ))}
+            </span>
+          )}
+          {prs.map((pr) => (
+            <PullButton
+              key={pr.number}
+              pr={pr}
+              active={pr === focusedPull}
+              open={() => openPull(pr)}
+            />
+          ))}
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -376,7 +390,7 @@ function Cursor({ person, node }: { person: Person; node: Placed }) {
       className="pointer-events-none absolute"
       style={{
         left: node.x + node.size * 0.56,
-        top: node.y + node.size * 0.29,
+        top: node.y - node.size * 0.29,
         opacity: node.visibility,
         color: team[person].color,
       }}
@@ -394,6 +408,8 @@ function Cursor({ person, node }: { person: Person; node: Placed }) {
 
 export function FactoryMap({
   offsets,
+  focusedPull,
+  openPull,
   move,
   resetLayout,
   scope,
@@ -481,10 +497,12 @@ export function FactoryMap({
       selectedGroup?.members.length === 1 &&
       groupOf(selectedGroup.name).name === node.name);
   const mine = (node: Node) => pending(node, decisions, viewer).length > 0;
+  const matchesPull = (node: Node) => !focusedPull || openPulls(node).includes(focusedPull);
   const involved = (node: Placed) =>
     !filters.integration ||
     integrations(node).some((tool) => tool.startsWith(filters.integration!));
   const relevant = (node: Placed) =>
+    matchesPull(node) &&
     involved(node) &&
     (!filters.kind ||
       links.some(
@@ -609,6 +627,8 @@ export function FactoryMap({
                   }
                   muted={
                     !!(
+                      !matchesPull(a) ||
+                      !matchesPull(b) ||
                       (!involved(a) && !involved(b)) ||
                       (filters.mine && !mine(a) && !mine(b)) ||
                       (filters.kind && filters.kind !== event.kind)
@@ -635,7 +655,9 @@ export function FactoryMap({
               viewer={viewer}
               zoom={zoom}
               small={small}
-              selected={active(node)}
+              focusedPull={focusedPull}
+              openPull={openPull}
+              selected={active(node) || (!!focusedPull && matchesPull(node))}
               muted={(filters.mine && !mine(node)) || !relevant(node)}
               open={() => {
                 window.clearTimeout(pendingClick.current);
@@ -702,7 +724,7 @@ export function FactoryMap({
           <RotateCcw size={14} /> Reset
         </button>
       </div>
-      <div className="pointer-events-none absolute bottom-8 left-1/2 hidden -translate-x-1/2 gap-5 text-xs text-[#a4adbc] md:flex">
+      <div className="pointer-events-none absolute bottom-8 left-1/2 hidden -translate-x-1/2 gap-5 text-xs text-[#596472] md:flex">
         {Object.entries(statusColors).map(([status, color]) => (
           <span className="flex items-center gap-2" key={status}>
             <span className="size-1.5 rounded-full" style={{ background: color }} />
@@ -736,7 +758,7 @@ export function FactoryMap({
                 key={event.from + event.to}
                 d={route(a, b).path}
                 fill="none"
-                stroke="#60656f"
+                stroke="#b5bdc9"
                 strokeWidth={7}
               />
             ))}
@@ -747,7 +769,7 @@ export function FactoryMap({
                 cy={node.y}
                 opacity={node.visibility}
                 r={node.size * 0.21}
-                fill={node.color}
+                fill="#485267"
               />
             ))}
             <rect

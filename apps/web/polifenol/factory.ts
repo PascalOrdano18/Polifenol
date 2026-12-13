@@ -3,10 +3,10 @@ import mateo from "./mateo.jpg";
 import sofia from "./sofia.jpg";
 
 export const team = {
-  Pascal: { name: "Pascal Ordano", photo: "", color: "#99f5d6" },
-  Julia: { name: "Julia Reyes", photo: julia, color: "#c69bff" },
-  Mateo: { name: "Mateo Costa", photo: mateo, color: "#78b7ff" },
-  Sofia: { name: "Sofia Díaz", photo: sofia, color: "#ffae8e" },
+  Pascal: { name: "Pascal Ordano", photo: "", color: "#d8e3ff" },
+  Julia: { name: "Julia Reyes", photo: julia, color: "#ccbbfa" },
+  Mateo: { name: "Mateo Costa", photo: mateo, color: "#9fc8f8" },
+  Sofia: { name: "Sofia Díaz", photo: sofia, color: "#ffbfa7" },
 };
 
 export type Person = keyof typeof team;
@@ -24,7 +24,6 @@ export type Agent = {
 
 export type Node = {
   name: string;
-  color: string;
   x: number;
   y: number;
   members: Agent[];
@@ -37,7 +36,6 @@ const codex = "GPT-5.3 Codex";
 export const factory: Node[] = [
   {
     name: "Slack Intake",
-    color: "#55d9ee",
     x: 0.095,
     y: 0.29,
     members: [
@@ -52,7 +50,6 @@ export const factory: Node[] = [
   },
   {
     name: "Product",
-    color: "#b699ff",
     x: 0.287,
     y: 0.17,
     members: [
@@ -82,7 +79,6 @@ export const factory: Node[] = [
   },
   {
     name: "GitHub Sync",
-    color: "#9db9fc",
     x: 0.095,
     y: 0.66,
     members: [
@@ -98,7 +94,6 @@ export const factory: Node[] = [
   },
   {
     name: "Engineering",
-    color: "#609eff",
     x: 0.294,
     y: 0.754,
     members: [
@@ -127,7 +122,6 @@ export const factory: Node[] = [
   },
   {
     name: "Orchestrator",
-    color: "#68ffce",
     x: 0.5,
     y: 0.448,
     members: [
@@ -142,7 +136,6 @@ export const factory: Node[] = [
   },
   {
     name: "Cyber Security",
-    color: "#ff916e",
     x: 0.702,
     y: 0.17,
     members: [
@@ -173,7 +166,6 @@ export const factory: Node[] = [
   },
   {
     name: "QA Agent",
-    color: "#fb91c9",
     x: 0.905,
     y: 0.29,
     members: [
@@ -188,7 +180,6 @@ export const factory: Node[] = [
   },
   {
     name: "Infrastructure",
-    color: "#56ded4",
     x: 0.706,
     y: 0.754,
     members: [
@@ -218,7 +209,6 @@ export const factory: Node[] = [
   },
   {
     name: "Release Manager",
-    color: "#ffcb69",
     x: 0.905,
     y: 0.66,
     members: [
@@ -424,6 +414,7 @@ export function nodeFor(name: string): Node {
 export const pullRequests = [
   {
     number: 842,
+    color: "#2858c7",
     title: "Export filtered reports as CSV",
     repo: "flode/reports",
     status: "Approved",
@@ -440,12 +431,15 @@ export const pullRequests = [
   },
   {
     number: 843,
+    color: "#7845b4",
     title: "Prepare the v2.8.0 release notes",
     repo: "flode/reports",
     status: "In review",
     agents: ["GitHub Sync", "Release Manager", "Code Review"],
   },
 ];
+
+export type PullRequest = (typeof pullRequests)[number];
 
 export function openPulls(node: Node) {
   return pullRequests.filter((pr) => node.members.some((agent) => pr.agents.includes(agent.name)));
