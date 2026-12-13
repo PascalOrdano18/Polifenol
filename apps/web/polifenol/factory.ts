@@ -24,6 +24,7 @@ export type Agent = {
 
 export type Node = {
   name: string;
+  color: string;
   x: number;
   y: number;
   members: Agent[];
@@ -36,6 +37,7 @@ const codex = "GPT-5.3 Codex";
 export const factory: Node[] = [
   {
     name: "Slack Intake",
+    color: "light-dark(#0c859a, #70d4ee)",
     x: 0.095,
     y: 0.29,
     members: [
@@ -50,6 +52,7 @@ export const factory: Node[] = [
   },
   {
     name: "Product",
+    color: "light-dark(#7239d0, #bb95ff)",
     x: 0.287,
     y: 0.17,
     members: [
@@ -79,6 +82,7 @@ export const factory: Node[] = [
   },
   {
     name: "GitHub Sync",
+    color: "light-dark(#48587b, #afc1ef)",
     x: 0.095,
     y: 0.66,
     members: [
@@ -94,6 +98,7 @@ export const factory: Node[] = [
   },
   {
     name: "Engineering",
+    color: "light-dark(#235fd4, #72aaff)",
     x: 0.294,
     y: 0.754,
     members: [
@@ -122,6 +127,7 @@ export const factory: Node[] = [
   },
   {
     name: "Orchestrator",
+    color: "light-dark(#00785a, #57e0b1)",
     x: 0.5,
     y: 0.448,
     members: [
@@ -136,6 +142,7 @@ export const factory: Node[] = [
   },
   {
     name: "Cyber Security",
+    color: "light-dark(#c45120, #ff955e)",
     x: 0.702,
     y: 0.17,
     members: [
@@ -166,6 +173,7 @@ export const factory: Node[] = [
   },
   {
     name: "QA Agent",
+    color: "light-dark(#b7296a, #ff83bb)",
     x: 0.905,
     y: 0.29,
     members: [
@@ -180,6 +188,7 @@ export const factory: Node[] = [
   },
   {
     name: "Infrastructure",
+    color: "light-dark(#007b82, #48d5dc)",
     x: 0.706,
     y: 0.754,
     members: [
@@ -209,6 +218,7 @@ export const factory: Node[] = [
   },
   {
     name: "Release Manager",
+    color: "light-dark(#996009, #ffcc53)",
     x: 0.905,
     y: 0.66,
     members: [
@@ -414,7 +424,7 @@ export function nodeFor(name: string): Node {
 export const pullRequests = [
   {
     number: 842,
-    color: "#2858c7",
+    color: "light-dark(#2858c7, #8dbaff)",
     title: "Export filtered reports as CSV",
     repo: "flode/reports",
     status: "Approved",
@@ -431,7 +441,7 @@ export const pullRequests = [
   },
   {
     number: 843,
-    color: "#7845b4",
+    color: "light-dark(#7845b4, #d0acff)",
     title: "Prepare the v2.8.0 release notes",
     repo: "flode/reports",
     status: "In review",

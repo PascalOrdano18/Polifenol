@@ -78,11 +78,11 @@ export function IntegrationIcon({ name, size = 14 }: { name: string; size?: numb
         draggable={false}
         alt={name}
         style={{ width: size, height: size }}
-        className="object-contain"
+        className={src === github ? "github-logo object-contain" : "object-contain"}
       />
     );
   const Icon = icons[name] ?? Layers;
-  return <Icon size={size} aria-label={name} className="text-[#687382]" />;
+  return <Icon size={size} aria-label={name} className="text-muted" />;
 }
 
 export function Identity({
@@ -105,8 +105,10 @@ export function Identity({
       style={{
         width: size,
         height: size,
-        color: "#283040",
-        backgroundColor: tile ? undefined : "#f1f3f6",
+        color: node.color,
+        backgroundColor: tile
+          ? undefined
+          : `color-mix(in srgb, ${node.color} 14%, var(--color-panel))`,
       }}
     >
       {provider ? (

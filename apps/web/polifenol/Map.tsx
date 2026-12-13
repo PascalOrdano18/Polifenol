@@ -41,7 +41,11 @@ export const eventIcons = {
   Trigger: Zap,
   Summon: Workflow,
 };
-export const statusColors = { Running: "#099d73", Waiting: "#e18b12", Idle: "#9299a5" };
+export const statusColors = {
+  Running: "light-dark(#099d73,#3dd6a0)",
+  Waiting: "light-dark(#e18b12,#ffbd53)",
+  Idle: "#9299a5",
+};
 export type Filters = {
   mine: boolean;
   kind: EventKind | null;
@@ -226,7 +230,7 @@ function Wire({
       <path
         className="trace"
         d={path}
-        stroke="#adb5c2"
+        stroke="var(--color-wire)"
         strokeWidth="1.45"
         fill="none"
         strokeDasharray={event.kind === "Message" ? "5 5" : undefined}
@@ -234,7 +238,7 @@ function Wire({
       <g transform={arrow(Math.abs(a.x - b.x) < Math.abs(a.y - b.y) * 0.45 ? 32 : width / 2 + 12)}>
         <path
           d="M -4 -3 l 4 3 -4 3"
-          stroke="#6c7888"
+          stroke="var(--color-muted)"
           strokeWidth={1.4}
           fill="none"
           strokeLinecap="round"
@@ -247,12 +251,19 @@ function Wire({
           width={width}
           height="26"
           rx="13"
-          fill="#f8f9fa"
-          stroke="#e3e6eb"
+          fill="var(--color-canvas)"
+          stroke="var(--color-line)"
         />
-        <Icon x={label ? -34 : -6} y={-6} size={12} strokeWidth={1.8} className="text-[#626d7c]" />
+        <Icon x={label ? -34 : -6} y={-6} size={12} strokeWidth={1.8} className="text-muted" />
         {label && (
-          <text x="8" y="4" textAnchor="middle" fontSize="11" fontWeight="500" fill="#56606f">
+          <text
+            x="8"
+            y="4"
+            textAnchor="middle"
+            fontSize="11"
+            fontWeight="500"
+            fill="var(--color-muted)"
+          >
             {event.kind}
           </text>
         )}
@@ -321,6 +332,7 @@ function GraphNode({
           (cluster ? ", open cluster details" : "")
         }
         style={{
+          color: node.color,
           outlineColor: focusedPull && prs.includes(focusedPull) ? focusedPull.color : undefined,
         }}
         aria-pressed={selected}
@@ -330,20 +342,20 @@ function GraphNode({
         <Identity node={node} size={size - 2} tile />
         {wait && (
           <span
-            className={`absolute -top-3 -left-4 flex items-center gap-1 whitespace-nowrap rounded-md border px-1.5 py-1 text-[10px] font-semibold ${mine ? "border-amber-300 bg-amber-100 text-amber-900" : "border-gray-300 bg-white text-slate-600"}`}
+            className={`absolute -top-3 -left-4 flex items-center gap-1 whitespace-nowrap rounded-md border px-1.5 py-1 text-[10px] font-semibold ${mine ? "border-warning/40 bg-notice text-warning" : "border-line bg-panel text-muted"}`}
           >
             <Hand size={12} />
             {!small && (mine ? "You" : wait.person)}
           </span>
         )}
         {prs.length > 0 && (
-          <span className="absolute -right-3 -bottom-1 flex items-center gap-0.5 rounded-md bg-[#273246] px-1.5 py-0.5 text-[11px] font-semibold text-white ring-2 ring-white">
+          <span className="absolute -right-3 -bottom-1 flex items-center gap-0.5 rounded-md bg-ink px-1.5 py-0.5 text-[11px] font-semibold text-panel ring-2 ring-canvas">
             <PullRequestGlyph.pullRequest size={12} />
             {prs.length}
           </span>
         )}
         <span
-          className={`absolute left-1/2 flex -translate-x-1/2 items-center gap-1.5 whitespace-nowrap rounded bg-[#f8f9fa] px-1 py-0.5 text-[13px] leading-4 font-semibold tracking-[-.015em] ${cluster ? "top-[calc(100%+11px)]" : "top-[calc(100%+6px)]"}`}
+          className={`absolute left-1/2 flex -translate-x-1/2 items-center gap-1.5 whitespace-nowrap rounded bg-canvas px-1 py-0.5 text-ink text-[13px] leading-4 font-semibold tracking-[-.015em] ${cluster ? "top-[calc(100%+11px)]" : "top-[calc(100%+6px)]"}`}
         >
           <span
             className="size-1.5 rounded-full"
@@ -364,7 +376,7 @@ function GraphNode({
           className={`absolute left-1/2 flex -translate-x-1/2 items-center w-max gap-1 whitespace-nowrap ${cluster ? "top-[calc(100%+33px)]" : "top-[calc(100%+28px)]"}`}
         >
           {logos.length > 0 && (
-            <span className="flex shrink-0 items-center gap-1 rounded bg-[#f8f9fa] px-1 py-0.5">
+            <span className="flex shrink-0 items-center gap-1 rounded bg-canvas px-1 py-0.5">
               {logos.map((tool) => (
                 <IntegrationIcon key={tool} name={tool} size={13} />
               ))}
@@ -712,7 +724,7 @@ export function FactoryMap({
         <button className="tool" aria-label="Zoom in" onClick={() => zoomAt(1.2)}>
           <Plus />
         </button>
-        <span className="mx-1 h-4 w-px bg-white/15" />
+        <span className="mx-1 h-4 w-px bg-line" />
         <button
           className="segment"
           aria-label="Reset layout"
@@ -724,7 +736,7 @@ export function FactoryMap({
           <RotateCcw size={14} /> Reset
         </button>
       </div>
-      <div className="pointer-events-none absolute bottom-8 left-1/2 hidden -translate-x-1/2 gap-5 text-xs text-[#596472] md:flex">
+      <div className="pointer-events-none absolute bottom-8 left-1/2 hidden -translate-x-1/2 gap-5 text-xs text-muted md:flex">
         {Object.entries(statusColors).map(([status, color]) => (
           <span className="flex items-center gap-2" key={status}>
             <span className="size-1.5 rounded-full" style={{ background: color }} />
@@ -758,7 +770,7 @@ export function FactoryMap({
                 key={event.from + event.to}
                 d={route(a, b).path}
                 fill="none"
-                stroke="#b5bdc9"
+                stroke="var(--color-wire)"
                 strokeWidth={7}
               />
             ))}
@@ -769,7 +781,7 @@ export function FactoryMap({
                 cy={node.y}
                 opacity={node.visibility}
                 r={node.size * 0.21}
-                fill="#485267"
+                fill={node.color}
               />
             ))}
             <rect

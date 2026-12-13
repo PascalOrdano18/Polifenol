@@ -8,6 +8,8 @@ import {
   Hand,
   Layers,
   Network,
+  Sun,
+  Moon,
   Search,
   SlidersHorizontal,
 } from "lucide-react";
@@ -49,7 +51,7 @@ function Brand() {
         height="30"
         viewBox="-16 -16 32 32"
         fill="none"
-        stroke="#1c2533"
+        stroke="var(--color-accent)"
         strokeWidth="2.7"
         aria-hidden
       >
@@ -72,7 +74,28 @@ type Page = {
 };
 const home: Page = { directory: null, selected: null, tab: "Chat", query: "", expanded: false };
 
+const themeKey = "polifenol.theme";
+function initialTheme() {
+  try {
+    const saved = window.localStorage.getItem(themeKey);
+    if (saved === "light" || saved === "dark") return saved;
+  } catch {
+    // Storage may be disabled for local previews.
+  }
+  return window.matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark";
+}
+
 function App() {
+  const [theme, setTheme] = useState<"light" | "dark">(initialTheme);
+  const nextTheme = theme === "light" ? "dark" : "light";
+  function toggleTheme() {
+    setTheme(nextTheme);
+    try {
+      window.localStorage.setItem(themeKey, nextTheme);
+    } catch {
+      // Keep the choice for the current window.
+    }
+  }
   useEffect(() => {
     document.title = "Polifenol · Flode Labs";
   }, []);
@@ -137,7 +160,9 @@ function App() {
 
   return (
     <div
-      className="flex h-dvh flex-col overflow-hidden"
+      data-theme={theme}
+      style={{ colorScheme: theme }}
+      className="flex h-dvh flex-col overflow-hidden bg-canvas text-ink"
       onPointerDown={(e) => {
         if (!(e.target as Element).closest("[data-menu]")) setPopup(null);
       }}
@@ -146,16 +171,16 @@ function App() {
         data-platform={
           desktop ? (navigator.platform.startsWith("Mac") ? "mac" : "desktop") : undefined
         }
-        className="relative z-30 flex h-[56px] shrink-0 items-center justify-between border-b border-[#dfe2e6] bg-[#ffffff] px-4 sm:px-6"
+        className="relative z-30 flex h-[56px] shrink-0 items-center justify-between border-b border-line bg-panel px-4 sm:px-6"
       >
         <div className="flex items-center gap-4">
           <button onClick={() => enter(null)} aria-label="Polifenol home">
             <Brand />
           </button>
-          <span className="hidden text-lg text-black/20 lg:block">/</span>
+          <span className="hidden text-lg text-muted/40 lg:block">/</span>
           <div data-menu className="relative hidden lg:block">
             <button
-              className="flex items-center gap-2 font-medium text-[#414958]"
+              className="flex items-center gap-2 font-medium text-ink"
               onClick={() => setPopup(popup === "scope" ? null : "scope")}
             >
               Flode Labs <ChevronDown size={14} className="muted" />
@@ -189,18 +214,25 @@ function App() {
               }
             >
               <Icon size={16} />
-              <span className="hidden min-[460px]:block">{name}</span>
+              <span className="hidden min-[560px]:block">{name}</span>
             </button>
           ))}
         </nav>
-        <div className="flex items-center gap-3 md:gap-5">
+        <div className="flex items-center gap-2 md:gap-4">
           <button
-            className="flex items-center gap-2 text-[#636c79] hover:text-black"
+            className="tool text-muted hover:text-ink"
+            aria-label={"Switch to " + nextTheme + " theme"}
+            onClick={toggleTheme}
+          >
+            {theme === "dark" ? <Sun /> : <Moon />}
+          </button>
+          <button
+            className="flex items-center gap-2 text-muted hover:text-ink"
             aria-label="Search agents and events"
             onClick={() => show("Search")}
           >
             <Search size={17} />
-            <kbd className="hidden rounded border border-black/10 px-1.5 py-0.5 font-sans text-[11px] xl:block">
+            <kbd className="hidden rounded border border-line px-1.5 py-0.5 font-sans text-[11px] xl:block">
               ⌘ K
             </kbd>
           </button>
@@ -214,15 +246,15 @@ function App() {
                 {people
                   .filter((person) => person !== viewer)
                   .map((person) => (
-                    <span className="rounded-full ring-2 ring-[#ffffff]" key={person}>
+                    <span className="rounded-full ring-2 ring-panel" key={person}>
                       <Avatar person={person} />
                     </span>
                   ))}
               </span>
-              <span className="hidden h-5 w-px bg-black/10 md:block" />
+              <span className="hidden h-5 w-px bg-line md:block" />
               <span className="relative">
                 <Avatar person={viewer} />
-                <i className="absolute -right-0.5 -bottom-0.5 size-2.5 rounded-full border-2 border-[#ffffff] bg-emerald-600" />
+                <i className="absolute -right-0.5 -bottom-0.5 size-2.5 rounded-full border-2 border-panel bg-emerald-600" />
               </span>
               <ChevronDown size={13} className="muted hidden md:block" />
             </button>
@@ -241,7 +273,7 @@ function App() {
                   >
                     <Avatar person={person} />
                     {team[person].name}
-                    {viewer === person && <Check size={15} className="ml-auto text-emerald-600" />}
+                    {viewer === person && <Check size={15} className="ml-auto text-accent" />}
                   </button>
                 ))}
               </div>
@@ -255,7 +287,7 @@ function App() {
           className="@container relative flex min-w-0 flex-1 flex-col"
           aria-label="Agent graph"
         >
-          <div className="relative z-10 flex h-[50px] shrink-0 items-center justify-between gap-1 border-b border-[#e1e4e9] bg-white px-2 text-xs font-medium @[640px]:px-5">
+          <div className="relative z-10 flex h-[50px] shrink-0 items-center justify-between gap-1 border-b border-line bg-panel px-2 text-xs font-medium @[640px]:px-5">
             {!scope && (
               <div className="flex items-center gap-0.5 [&_button]:px-1.5 @[640px]:[&_button]:px-3">
                 <button
@@ -274,7 +306,7 @@ function App() {
                 >
                   <Hand size={14} />
                   <span className="hidden @[520px]:inline">Needs you</span>
-                  <span className="rounded bg-[#fbe6b7] px-1.5 text-[11px] leading-[18px] text-[#754807]">
+                  <span className="rounded bg-notice px-1.5 text-[11px] leading-[18px] text-warning">
                     {count}
                   </span>
                 </button>
@@ -283,7 +315,7 @@ function App() {
             <div className="flex min-w-0 flex-1 items-center justify-center-safe gap-2 overflow-x-auto py-1">
               <button
                 aria-label="Open pull requests"
-                className="flex shrink-0 items-center gap-1.5 rounded px-1 py-1 hover:bg-slate-100"
+                className="flex shrink-0 items-center gap-1.5 rounded px-1 py-1 hover:bg-hover"
                 onClick={() => show("Open PRs")}
               >
                 <PullRequestGlyph.pullRequest size={15} />

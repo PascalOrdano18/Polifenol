@@ -1212,7 +1212,7 @@ export const make = Effect.gen(function* () {
       },
     );
     loadApplication();
-    if (environment.isDevelopment) {
+    if (environment.isDevelopment && !environment.polifenol) {
       window.webContents.openDevTools({ mode: "detach" });
     }
 
