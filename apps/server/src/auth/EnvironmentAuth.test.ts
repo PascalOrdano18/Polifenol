@@ -9,6 +9,7 @@ import {
 import { expect, it } from "@effect/vitest";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
+import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
 import * as Redacted from "effect/Redacted";
 import * as TestClock from "effect/testing/TestClock";
@@ -747,7 +748,16 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodePlatformCrypto.layer))(
         expect(asMember.scopes).not.toContain(AuthAccessWriteScope);
 
         yield* members.update({ memberId: invite.member.id, role: "admin" });
-        expect((yield* serverAuth.authenticateHttpRequest(request)).scopes).toContain(
+        const asAdmin = yield* serverAuth.authenticateHttpRequest(request);
+        expect(asAdmin.scopes).toContain(AuthAccessWriteScope);
+
+        // A socket keeps the scopes it opened with, so demoting its member closes it.
+        const openSocket = yield* sessions
+          .awaitInvalidation(asAdmin.sessionId)
+          .pipe(Effect.forkScoped({ startImmediately: true }));
+        yield* members.update({ memberId: invite.member.id, role: "member" });
+        yield* Fiber.join(openSocket);
+        expect((yield* serverAuth.authenticateHttpRequest(request)).scopes).not.toContain(
           AuthAccessWriteScope,
         );
 
@@ -763,7 +773,10 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodePlatformCrypto.layer))(
           (yield* Effect.flip(serverAuth.createBrowserSession(unspent.credential, requestMetadata)))
             ._tag,
         ).toBe("ServerAuthInvalidCredentialError");
-      }).pipe(Effect.provide(MemberService.layer.pipe(Layer.provideMerge(layerEnvironmentAuth())))),
+      }).pipe(
+        Effect.scoped,
+        Effect.provide(MemberService.layer.pipe(Layer.provideMerge(layerEnvironmentAuth()))),
+      ),
     );
 
     it.effect(
