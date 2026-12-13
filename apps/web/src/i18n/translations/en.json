@@ -23182,7 +23182,6 @@
   "e4fb6f05a843a642": "Email (optional)",
   "882899ce03a4baa3": "Role",
   "df19b16d96c7305d": "Send them this pairing code. To share it as a link or QR code for another address, use the pending link under Authorized clients.",
-  "3e4dc8b21736ff76": "Send them this link. It works once, on one device, and expires in 7 days.",
   "3719e4ffbc0829ba": ["Runs on ", ["name"], "'s account"],
   "5496ee8e7e867ea0": [["name"], "'s account"],
   "3ef90201446ef7d6": [
@@ -23324,7 +23323,6 @@
   "b96a5a528c5c96dd": "T3 Live",
   "233e7dc856bfbcb0": "No sessions yet",
   "b9bbd8ced937fcdd": "Share what runs here",
-  "1e104d11e30640a4": "Everyone who can open its agent graph sees the chats and Claude Code sessions open on this machine: title, project, model and state. Messages stay here.",
   "8894e04d96d7b74f": "share what runs here agent graph",
   "c661057c27ff62a1": "Agent graph",
   "f8fc21689d0f12d7": "Open agent graph",
@@ -23373,5 +23371,8 @@
   "9d8eaf2db6aef5b5": "Spawned",
   "d214ea6f26024cf5": "Handoff",
   "d60b6b409d88cae5": "Merged",
-  "f932f388907dace5": "Checks passed"
+  "f932f388907dace5": "Checks passed",
+  "2a9208d614854a21": "Adds the project",
+  "5452d344f16246dc": "Everyone who can open its agent graph sees the chats open on this machine: title, project, model and state. Messages stay here.",
+  "5f6e43fdbafe9a3b": "Send them this link. If they have T3 Code on their computer, they should paste it under Connect to cloud on the agent graph there instead of opening it. It works once, on one device, and expires in 7 days."
 }

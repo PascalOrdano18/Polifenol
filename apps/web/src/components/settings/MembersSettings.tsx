@@ -14,6 +14,7 @@ import { T, useGT, useMessages, msg, part, plural } from "gt-react";
 import { useId, useState } from "react";
 
 import { requestConfirmDialog } from "~/confirmDialog";
+import { useEnvironmentHttpBaseUrl } from "~/state/environments";
 import { memberEnvironment } from "~/state/members";
 import { useEnvironmentQuery } from "~/state/query";
 import { useAtomCommand } from "~/state/use-atom-command";
@@ -43,12 +44,9 @@ const ROLE_LABELS = {
 
 export function MembersSettings({
   environmentId,
-  servedByEnvironment,
   sessionCounts,
 }: {
   readonly environmentId: EnvironmentId;
-  /** Whether this page is served by the environment, so its own address is the invite link. */
-  readonly servedByEnvironment: boolean;
   /** Each member's signed-in sessions; null when this client cannot read access. */
   readonly sessionCounts: ReadonlyMap<MemberId, number> | null;
 }) {
@@ -56,6 +54,7 @@ export function MembersSettings({
   const snapshot = useEnvironmentQuery(
     memberEnvironment.snapshot({ environmentId, input: {} }),
   ).data;
+  const address = useEnvironmentHttpBaseUrl(environmentId);
   const canInvite = useAtomValue(memberEnvironment.invite.permissionAtom(environmentId));
   const invite = useAtomCommand(memberEnvironment.invite);
   const [inviteOpen, setInviteOpen] = useState(false);
@@ -107,11 +106,7 @@ export function MembersSettings({
           if (await issueInvite(input)) setInviteOpen(false);
         }}
       />
-      <InviteLinkDialog
-        issued={issued}
-        servedByEnvironment={servedByEnvironment}
-        onClose={() => setIssued(null)}
-      />
+      <InviteLinkDialog issued={issued} address={address} onClose={() => setIssued(null)} />
     </SettingsSection>
   );
 }
@@ -368,18 +363,19 @@ function InviteMemberDialog({
 
 function InviteLinkDialog({
   issued,
-  servedByEnvironment,
+  address,
   onClose,
 }: {
   readonly issued: MembersInviteResult | null;
-  readonly servedByEnvironment: boolean;
+  /** Where this app reaches the environment, which an invite link opens. */
+  readonly address: string | null;
   readonly onClose: () => void;
 }) {
   const gt = useGT();
   const { copyToClipboard, isCopied } = useCopyToClipboard();
   const url =
-    issued !== null && servedByEnvironment
-      ? resolveCurrentOriginPairingUrl(issued.credential)
+    issued !== null && address !== null
+      ? resolveCurrentOriginPairingUrl(issued.credential, address, issued.computerCode)
       : null;
   const shared = url ?? issued?.credential ?? "";
   return (
@@ -401,7 +397,11 @@ function InviteLinkDialog({
                 use the pending link under Authorized clients.
               </T>
             ) : (
-              <T>Send them this link. It works once, on one device, and expires in 7 days.</T>
+              <T>
+                Send them this link. If they have T3 Code on their computer, they should paste it
+                under Connect to cloud on the agent graph there instead of opening it. It works
+                once, on one device, and expires in 7 days.
+              </T>
             )}
           </DialogDescription>
         </DialogHeader>

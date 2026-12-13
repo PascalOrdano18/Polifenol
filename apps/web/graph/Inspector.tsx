@@ -1,8 +1,9 @@
-import type { FactoryFlowType, ProjectId } from "@t3tools/contracts";
+import type { FactoryFlowType, FactoryPlaceProblem, ProjectId } from "@t3tools/contracts";
 import { Link } from "@tanstack/react-router";
 import {
   ArrowLeft,
   ArrowRight,
+  ArrowUpRight,
   ChevronRight,
   Hand,
   Maximize2,
@@ -18,6 +19,7 @@ import { useState, type ReactNode } from "react";
 
 import { useProjects } from "../src/state/entities";
 import { formatRelativeTimeLabel } from "../src/timestampFormat";
+import { SettingsLink, VercelToken } from "./ConnectVercel";
 import { agentWarning, useFactory, useProjectTitle } from "./context";
 import {
   type Agent,
@@ -25,10 +27,12 @@ import {
   agentNode,
   chatKey,
   connections,
+  engineOf,
   type Flow,
   type Graph,
   groupOf,
   integrations,
+  isVercel,
   type Node,
   nodeAt,
   nodeStatus,
@@ -38,6 +42,7 @@ import {
   type Run,
   type Selection,
   statusOfRun,
+  vercelUrl,
   waitingOn,
   withTools,
 } from "./factory";
@@ -76,7 +81,7 @@ function AgentRow({ agent, open }: { agent: Agent; open: () => void }) {
       <span className="min-w-0 flex-1">
         <span className="block truncate">{agent.name}</span>
         <span className="muted mt-0.5 block truncate text-xs">
-          {personName(factory.graph, agent.owner)} · {agent.entry.model}
+          {personName(factory.graph, agent.owner)} · {engineOf(agent.entry)}
         </span>
       </span>
       {warning && <TriangleAlert size={14} className="text-warning" aria-label={warning} />}
@@ -216,9 +221,10 @@ function RunRow({ run, select }: { run: Run } & Pick<Open, "select">) {
 }
 
 function ChatDetails({ run, select }: { run: Run } & Pick<Open, "select">) {
-  const { graph, server } = useFactory();
+  const { graph } = useFactory();
   const project = useProjectTitle()(run);
   const place = placeName(graph, run.environment);
+  const vercel = isVercel(graph.definitions, run.environment);
   const facts = [
     ["State", runWords[run.state]],
     ["Last change", formatRelativeTimeLabel(run.updated_at)],
@@ -227,23 +233,23 @@ function ChatDetails({ run, select }: { run: Run } & Pick<Open, "select">) {
   ].filter(([, value]) => value);
   return (
     <>
-      <ChatLink
-        run={run}
-        className="primary mt-5 w-fit"
-        otherwise={
-          <div className="mt-5">
-            <Note>
-              {run.environment === server
-                ? "This session runs in a terminal, outside T3 Code."
-                : run.thread === undefined
-                  ? `This session runs in a terminal on ${place}.`
-                  : `This chat is on ${place}. It opens in T3 Code there.`}
-            </Note>
-          </div>
-        }
-      >
-        Open chat <ArrowRight size={13} />
-      </ChatLink>
+      {vercel ? (
+        <VercelLink place={run.environment} run={run.id}>
+          Open run on Vercel
+        </VercelLink>
+      ) : (
+        <ChatLink
+          run={run}
+          className="primary mt-5 w-fit"
+          otherwise={
+            <div className="mt-5">
+              <Note>This chat is on {place}. It opens in T3 Code there.</Note>
+            </div>
+          }
+        >
+          Open chat <ArrowRight size={13} />
+        </ChatLink>
+      )}
       <dl className="mt-5 grid grid-cols-[auto_minmax(0,1fr)] gap-x-6 gap-y-2.5 leading-5">
         {facts.map(([name, value]) => (
           <div key={name} className="contents">
@@ -265,13 +271,109 @@ function ChatDetails({ run, select }: { run: Run } & Pick<Open, "select">) {
   );
 }
 
+const problemWords: Record<FactoryPlaceProblem, string> = {
+  not_connected: "Vercel isn't connected",
+  token_refused: "Vercel refused the connection",
+  not_found: "Not found on Vercel",
+  unreachable: "Vercel can't be reached",
+};
+
 /** Whether what a place does is known now. */
 function placeWords({ main, status }: Place, type: string | undefined) {
   if (main) return "This server";
-  if (status === undefined) return type === "vercel" ? "Not connected yet" : "Not heard from yet";
+  if (status === undefined)
+    return type === "vercel" ? "Reading from Vercel…" : "Not heard from yet";
+  if (status.problem) return problemWords[status.problem];
   if (status.online) return "Online";
   return (
     "Offline" + (status.last_seen ? ", last seen " + formatRelativeTimeLabel(status.last_seen) : "")
+  );
+}
+
+function VercelLink({
+  place,
+  run,
+  children,
+}: {
+  place: string;
+  run?: string;
+  children: ReactNode;
+}) {
+  const { graph } = useFactory();
+  return (
+    <a
+      className={`${run === undefined ? "chip text-xs" : "primary"} mt-5 w-fit`}
+      href={vercelUrl(graph.definitions, place, run)}
+      target="_blank"
+      rel="noreferrer noopener"
+    >
+      {children} <ArrowUpRight size={14} />
+    </a>
+  );
+}
+
+function ProjectProblem({ place, problem }: { place: string; problem: FactoryPlaceProblem }) {
+  const { graph } = useFactory();
+  if (problem === "not_connected")
+    return (
+      <>
+        <p className="mb-4 leading-5">Connect this server to Vercel to see what runs here.</p>
+        <VercelToken />
+      </>
+    );
+  const { vercel_team: team, vercel_project: project } = graph.definitions.environments[place]!;
+  return (
+    <p className="rounded-lg border border-warning/40 bg-notice px-3 py-2 text-xs leading-5 wrap-anywhere text-warning">
+      {problem === "unreachable" ? (
+        "Vercel can't be read right now. This is tried again every minute."
+      ) : (
+        <>
+          {problem === "token_refused"
+            ? `Vercel doesn't let this server read ${team}/${project}. Its token was revoked, or is for another team.`
+            : `The team ${team} has no project called ${project}.`}{" "}
+          {problem === "token_refused" ? (
+            <>
+              Connect a new one in <SettingsLink />.
+            </>
+          ) : (
+            "If it was renamed, edit this place."
+          )}
+        </>
+      )}
+    </p>
+  );
+}
+
+function ProjectDetails({
+  node,
+  place: { id, status },
+  select,
+}: { node: Node; place: Place } & Pick<Open, "select">) {
+  const { graph } = useFactory();
+  const agents = [...graph.agents.values()].filter(({ entry }) => entry.runs_on === id);
+  return (
+    <>
+      {status?.problem ? (
+        <div className="mt-5">
+          <ProjectProblem place={id} problem={status.problem} />
+        </div>
+      ) : (
+        <VercelLink place={id}>Open on Vercel</VercelLink>
+      )}
+      <h3>Agents · {agents.length}</h3>
+      {agents.map((agent) => (
+        <AgentRow key={agent.id} agent={agent} open={() => select({ node: "agent." + agent.id })} />
+      ))}
+      {agents.length === 0 && (
+        <p className="muted leading-5">
+          None yet. Each workflow of this project is added here once it has run.
+        </p>
+      )}
+      {node.runs.length > 0 && <h3>Other runs · {node.runs.length}</h3>}
+      {node.runs.map((run) => (
+        <RunRow key={run.id} run={run} select={select} />
+      ))}
+    </>
   );
 }
 
@@ -300,6 +402,29 @@ function PlaceDetails({
         </p>
       )}
     </>
+  );
+}
+
+function WorkflowRuns({ agent, select }: { agent: Agent } & Pick<Open, "select">) {
+  const { graph } = useFactory();
+  return (
+    <div className="min-h-0 flex-1 overflow-y-auto pb-5">
+      <div className="mt-5">
+        <Note>
+          This is a workflow of {placeName(graph, agent.entry.runs_on)} on Vercel. Your code there
+          starts it.
+        </Note>
+      </div>
+      <h3>Runs · {agent.runs.length}</h3>
+      {agent.runs.map((run) => (
+        <RunRow key={chatKey(run)} run={run} select={select} />
+      ))}
+      {!agent.runs.length && (
+        <p className="muted leading-5">
+          Nothing running. Runs show up here with what they're doing.
+        </p>
+      )}
+    </div>
   );
 }
 
@@ -546,8 +671,12 @@ export function Inspector({
   const place = node.kind === "place" ? graph.places.get(node.id) : undefined;
   if (place || node.kind === "chat") {
     const entry = graph.definitions.environments[node.id];
+    const vercel = isVercel(graph.definitions, place ? node.id : node.runs[0]!.environment);
     return (
-      <Panel title={place ? "Place" : "Chat"} {...{ close, back }}>
+      <Panel
+        title={place ? (vercel ? "Vercel project" : "Place") : vercel ? "Run" : "Chat"}
+        {...{ close, back }}
+      >
         <div className="flex shrink-0 items-center gap-3">
           <Identity node={node} size={40} />
           <div className="mr-auto min-w-0">
@@ -578,7 +707,9 @@ export function Inspector({
             </button>
           )}
         </div>
-        {place ? (
+        {place && vercel ? (
+          <ProjectDetails {...{ node, place, select }} />
+        ) : place ? (
           <PlaceDetails {...{ node, place, enter, select }} />
         ) : (
           <ChatDetails run={node.runs[0]!} select={select} />
@@ -640,7 +771,8 @@ export function Inspector({
       </div>
       {agent && !expanded && (
         <p className="muted mt-2 truncate text-xs">
-          {agent.entry.provider} · {agent.entry.model} · on {placeName(graph, agent.entry.runs_on)}
+          {[agent.entry.provider, engineOf(agent.entry)].filter(Boolean).join(" · ")} · on{" "}
+          {placeName(graph, agent.entry.runs_on)}
         </p>
       )}
       {warning && (
@@ -695,7 +827,13 @@ export function Inspector({
         </>
       )}
       {expanded && <hr className="mt-5 border-line" />}
-      {agent && current === "Chats" && <Runs agent={agent} select={select} />}
+      {agent &&
+        current === "Chats" &&
+        (isVercel(graph.definitions, agent.entry.runs_on) ? (
+          <WorkflowRuns agent={agent} select={select} />
+        ) : (
+          <Runs agent={agent} select={select} />
+        ))}
       {agent && tools && (
         <ToolAccess
           agent={agent}
@@ -740,7 +878,7 @@ export function Directory({
           matches(
             [
               agent.name,
-              agent.entry.model,
+              engineOf(agent.entry),
               personName(graph, agent.owner),
               groupOf(graph, agent).name,
               ...agent.runs.map((run) => run.title),

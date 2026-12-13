@@ -11,6 +11,7 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as PubSub from "effect/PubSub";
+import * as Redacted from "effect/Redacted";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import { HttpClient, HttpClientRequest } from "effect/http";
@@ -96,6 +97,8 @@ export class VercelApp extends Context.Service<
     readonly connected: Effect.Effect<boolean>;
     readonly describe: Effect.Effect<IntegrationVercel>;
     readonly subscribe: Stream.Stream<IntegrationVercel>;
+    /** The saved token now and after each change, for what this server itself reads from Vercel. */
+    readonly token: Stream.Stream<Option.Option<Redacted.Redacted>>;
     /** Saves a token Vercel accepts, or forgets it with null. */
     readonly connect: (token: string | null) => Effect.Effect<void, IntegrationError>;
     readonly deployments: (
@@ -346,18 +349,27 @@ const make = Effect.gen(function* () {
     },
   );
 
-  return VercelApp.of({
-    connected: Effect.map(stored, Option.isSome),
-    describe,
-    subscribe: Stream.unwrap(
+  const watch = <A>(read: Effect.Effect<A>) =>
+    Stream.unwrap(
       Effect.gen(function* () {
         // Subscribed before the first read, so a change in between is not missed.
         const subscription = yield* PubSub.subscribe(changes);
         return Stream.concat(
-          Stream.fromEffect(describe),
-          Stream.fromSubscription(subscription).pipe(Stream.mapEffect(() => describe)),
+          Stream.fromEffect(read),
+          Stream.fromSubscription(subscription).pipe(Stream.mapEffect(() => read)),
         );
       }),
+    );
+
+  return VercelApp.of({
+    connected: Effect.map(stored, Option.isSome),
+    describe,
+    subscribe: watch(describe),
+    token: watch(
+      Effect.map(
+        stored,
+        Option.map(({ token }) => Redacted.make(token)),
+      ),
     ),
     connect,
     deployments,

@@ -54,7 +54,7 @@ type Factory = {
   viewer: string | null;
   providers: readonly ServerProvider[];
   /** The other member whose account a provider signs in with. Only they can start agents on it. */
-  accountOf: (provider: string) => Member | undefined;
+  accountOf: (provider: string | undefined) => Member | undefined;
   /** Id of the connected server in environments.yaml, or the one it gets with its first agent. */
   server: string;
   /** Writes the changes to the files. Gives back what went wrong, or null. */
@@ -71,7 +71,7 @@ type Factory = {
 const FactoryContext = createContext<Factory | null>(null);
 
 const runsOn = (entry: unknown) => (entry as { runs_on?: string } | null)?.runs_on;
-/** The members the changes give an agent to and the file doesn't have yet, as changes of their own. */
+/** The members the changes make an owner and the file doesn't have yet, as changes of their own. */
 const missingOwners = (
   definitions: FactoryDefinitions,
   people: FactoryDefinitions["people"],
@@ -80,7 +80,9 @@ const missingOwners = (
   [
     ...new Set(
       changes.flatMap(({ kind, after }) =>
-        kind === "agents" ? ((after as { owner?: string } | null)?.owner ?? []) : [],
+        kind === "agents" || kind === "environments"
+          ? ((after as { owner?: string } | null)?.owner ?? [])
+          : [],
       ),
     ),
   ].flatMap((id): Change[] =>
@@ -161,11 +163,13 @@ export function FactoryProvider({
     viewer,
     providers,
     accountOf: (provider) =>
-      otherProviderInstanceOwner(
-        members?.members,
-        members?.me,
-        accounts[ProviderInstanceId.make(provider)],
-      ),
+      provider === undefined
+        ? undefined
+        : otherProviderInstanceOwner(
+            members?.members,
+            members?.me,
+            accounts[ProviderInstanceId.make(provider)],
+          ),
     server,
     save,
     quickSave: (changes, summary) =>
@@ -208,6 +212,7 @@ export function agentWarning(agent: Agent, { server, providers }: Factory): stri
   // Providers arrive after the files do, and none yet is not the same as none.
   if (agent.entry.runs_on !== server || providers.length === 0) return null;
   const { provider: id, model } = agent.entry;
+  if (id === undefined || model === undefined) return null;
   const provider = providers.find((item) => item.instanceId === id);
   if (provider === undefined) return `This server has no provider called ${id}.`;
   const name = provider.displayName ?? id;

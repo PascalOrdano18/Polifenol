@@ -80,7 +80,7 @@ export function OrchestratorChat({
       >
         <div className="flex h-[50px] shrink-0 items-center gap-2 border-b border-line px-3">
           <Identity
-            node={{ kind: "agent", name, color: agent?.color ?? "var(--color-accent)" }}
+            node={{ kind: "agent", id: name, name, color: agent?.color ?? "var(--color-accent)" }}
             size={28}
           />
           <h2 className="mr-auto truncate font-semibold">{name}</h2>

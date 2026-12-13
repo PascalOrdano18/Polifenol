@@ -56,7 +56,10 @@ import {
   BranchToolbarBranchSelector,
   type BranchToolbarBranchSelectorHandle,
 } from "./BranchToolbarBranchSelector";
-import { BranchToolbarEnvironmentSelector } from "./BranchToolbarEnvironmentSelector";
+import {
+  BranchToolbarEnvironmentSelector,
+  CloudTargetLabel,
+} from "./BranchToolbarEnvironmentSelector";
 import { openAddProjectToMachine } from "./AddProjectToMachineDialog";
 import { type AddProjectTarget, useAddProjectTargets } from "../hooks/useAddProjectTargets";
 import { BranchToolbarEnvModeSelector } from "./BranchToolbarEnvModeSelector";
@@ -99,6 +102,8 @@ export interface BranchToolbarHandle {
   openBranchPicker: () => void;
   usePreviousWorktree: () => void;
 }
+
+const isCloud = ({ machine }: AddProjectTarget) => machine === "cloud";
 
 interface BranchToolbarProps {
   layout?: "composer" | "panel";
@@ -246,6 +251,8 @@ const RunContextSelector = memo(function RunContextSelector({
         ? resolveEnvModeLabel("worktree", m)
         : resolveCurrentWorkspaceLabel(activeWorktreePath, m);
   const isPanel = displayMode === "panel";
+  const cloudTargets = addTargets.filter(isCloud);
+  const otherTargets = addTargets.filter((target) => !isCloud(target));
   const workspaceModesLocked = envModeLocked || !offersWorkspaceModes;
   const isLocked = envLocked || (workspaceModesLocked && (!isPanel || !showEnvironmentPicker));
   const workspacePath =
@@ -445,7 +452,15 @@ const RunContextSelector = memo(function RunContextSelector({
                   );
                 })}
               </MenuRadioGroup>
-              {addTargets.length > 0 ? (
+              {cloudTargets.map((target) => (
+                <MenuItem
+                  key={target.environmentId}
+                  onClick={() => onAddToMachine(target.environmentId)}
+                >
+                  <CloudTargetLabel target={target} />
+                </MenuItem>
+              ))}
+              {otherTargets.length > 0 ? (
                 <MenuSub>
                   <MenuSubTrigger>
                     <span className={ADD_TO_MACHINE_LABEL_CLASS}>
@@ -456,7 +471,7 @@ const RunContextSelector = memo(function RunContextSelector({
                     </span>
                   </MenuSubTrigger>
                   <MenuSubPopup {...(!isPanel ? composerFloatingLayerProps : {})}>
-                    {addTargets.map((target) => (
+                    {otherTargets.map((target) => (
                       <MenuItem
                         key={target.environmentId}
                         onClick={() => onAddToMachine(target.environmentId)}
@@ -887,8 +902,9 @@ export const BranchToolbar = memo(function BranchToolbar({
                 envLocked={envLocked}
                 environmentId={environmentId}
                 availableEnvironments={availableEnvironments}
+                cloudTargets={addTargets.filter(isCloud)}
                 {...(showEnvironmentPicker ? { onEnvironmentChange } : {})}
-                {...(addTargets.length > 0 ? { onAddToMachine: () => onAddToMachine(null) } : {})}
+                {...(addTargets.length > 0 ? { onAddToMachine } : {})}
               />
               {showGitControls ? (
                 <Separator

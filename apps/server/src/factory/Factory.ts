@@ -37,6 +37,7 @@ import { forkParked } from "../serverActivation.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import * as FactoryFiles from "./FactoryFiles.ts";
 import * as FactoryPlaces from "./FactoryPlaces.ts";
+import * as FactoryVercel from "./FactoryVercel.ts";
 import { stringifyEntries } from "./factoryYaml.ts";
 import * as threadRuns from "./threadRuns.ts";
 
@@ -101,6 +102,7 @@ const make = Effect.gen(function* () {
     | DocumentText.DocumentText
   >();
   const places = yield* FactoryPlaces.FactoryPlaces;
+  const projects = yield* FactoryVercel.FactoryVercel;
   const fileSystem = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   const chats = yield* threadRuns.make;
@@ -110,8 +112,9 @@ const make = Effect.gen(function* () {
 
   const changes = Stream.zipLatestWith(
     Stream.zipLatest(files.changes, SubscriptionRef.changes(chats.runs)),
-    places.changes,
-    ([state, runs], elsewhere) => snapshotOf(state, runs, elsewhere),
+    Stream.zipLatest(places.changes, projects.changes),
+    ([state, runs], [computers, onVercel]) =>
+      snapshotOf(state, runs, new Map([...computers, ...onVercel])),
   );
 
   // Outside the factory's folder, so what is happening never shows up in its git history.
@@ -162,7 +165,13 @@ const make = Effect.gen(function* () {
     if (agent === undefined) {
       return yield* new FactoryStartError({ agent: input.agent, reason: "unknown_agent" });
     }
-    if (agent.runs_on !== factoryMainEnvironment(definitions)) {
+    const { provider, model, permissions } = agent;
+    if (
+      agent.runs_on !== factoryMainEnvironment(definitions) ||
+      provider === undefined ||
+      model === undefined ||
+      permissions === undefined
+    ) {
       return yield* new FactoryStartError({ agent: input.agent, reason: "runs_elsewhere" });
     }
     const newId = randomUuidV4;
@@ -174,10 +183,10 @@ const make = Effect.gen(function* () {
         title: truncate(input.prompt),
         generateTitle: true,
         modelSelection: {
-          instanceId: ProviderInstanceId.make(agent.provider),
-          model: agent.model,
+          instanceId: ProviderInstanceId.make(provider),
+          model,
         },
-        runtimeMode: agent.permissions,
+        runtimeMode: permissions,
         interactionMode: "default",
         workspaceStrategy: { type: "root" },
         initialMessage: {

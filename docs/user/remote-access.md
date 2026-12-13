@@ -108,11 +108,15 @@ Open a delegated task or thread link on a linked machine to follow it live (read
 
 ### Share what runs on your computer
 
-If your organization keeps its agent graph on a server, your own computer can appear on it. Link your computer to that server (**Read only** is enough), then turn on **Share what runs here** on that link in **Settings → Environments**.
+If your organization keeps its agent graph on a server, your own computer can appear on it. Ask an admin for an invite (**Settings → Organization → Invite**). In T3 Code on your computer, open the agent graph, choose **Connect to cloud** and paste the link. Paste it instead of opening it: it works once. That signs you in to the server and shows your computer on its graph. Choose **Stop showing** in the same place to turn it off.
 
-Everyone who can open the graph then sees the chats and Claude Code sessions open on your computer, including sessions in your own terminals: title, project, model and state. Messages and files stay on your computer, and the server cannot start anything there. Sharing is off until you turn it on. Turning it off clears your computer's chats from the graph right away.
+If your computer is already linked to the server, you can also turn on **Share what runs here** on that link in **Settings → Environments**.
+
+Everyone who can open the graph then sees the chats open in T3 Code on your computer: title, project, model and state. Sessions you start in a terminal are not shown. Messages and files stay on your computer, and the server cannot start anything there. Sharing is off until you turn it on. Turning it off clears your computer's chats from the graph right away.
 
 When your computer is asleep or offline, the graph shows it as offline after about 90 seconds. A computer shares with one server at a time.
+
+To start a session on the server instead of your computer, pick it under **Run on** in a new session. If the project isn't there yet, it is cloned there first, so it needs a Git remote that the server can read.
 
 ### Continue a thread on another machine
 
@@ -137,6 +141,24 @@ If a subagent’s separate checkout has only pushed commits that the thread’s 
 If the other machine has one of these subagent branches checked out at a different commit, the move is refused. Switch that worktree to another branch before you try again.
 
 Over a link with less than full access, the thread arrives limited the way that link's delegated work is: it runs at most in the link's mode, and its agent cannot change your other threads there or use that machine's links. Moving it from an app that is also connected to the other machine lifts this. Otherwise open the thread there and choose **Make it a normal thread**.
+
+## Show a Vercel project on the agent graph
+
+Agents that run as [Vercel Workflows](https://vercel.com/docs/workflows) can be on the graph too. On the graph, choose **Add → Vercel project**. The first time, it asks for a Vercel token scoped to your team, the same one that **Settings → Integrations** uses. Then pick the project and who owns its agents. Nothing changes in the project itself.
+
+Each workflow becomes an agent once it has run. Rename it, put it in a team or change its owner like any other agent. If you delete one, it stays away, even when it runs again: to get it back, take its name out of `workflows` in that project's entry in `environments.yaml`. A server connects to one Vercel team at a time.
+
+The graph shows the runs in production, about 10 seconds behind. A workflow can say what it is working on, and who it needs:
+
+```ts
+import { setAttributes } from "workflow";
+
+await setAttributes({ title: "Release 2.4", needs: "julia" });
+```
+
+`title` names the run. While the run waits for an answer, `needs` marks it as needing somebody instead of only waiting.
+
+Vercel workflows cannot be started from the graph. Vercel also limits how far back runs can be looked up, one day on its Hobby plan. A workflow that last ran before that is added the next time it runs, and a run that has been open for longer can be missing after the server restarts.
 
 ## Manage or revoke access
 

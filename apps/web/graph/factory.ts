@@ -204,8 +204,9 @@ export function buildGraph(
   const placeNodes = [...places.values()].flatMap(({ id, name, main, status }): Node[] => {
     const key = "environment." + id;
     const inside = [...chats.values()].filter((chat) => chat.within === key);
-    // Someone's computer stays on the map while it is quiet, so it is clear that it is connected.
-    if (inside.length === 0 && (main || status === undefined)) return [];
+    // What was connected stays on the map while it is quiet, so it is clear that it is connected.
+    const connected = status !== undefined || isVercel(definitions, id);
+    if (inside.length === 0 && (main || !connected)) return [];
     return [
       {
         kind: "place",
@@ -265,6 +266,20 @@ export function groupOf(graph: Graph, agent: Agent): Node {
     agentNode(agent)
   );
 }
+
+export const isVercel = ({ environments }: FactoryDefinitions, place: string) =>
+  environments[place]?.type === "vercel";
+/** Where a Vercel project's workflows are on Vercel, or one run of them. */
+export function vercelUrl({ environments }: FactoryDefinitions, place: string, run?: string) {
+  const { vercel_team: team, vercel_project: project } = environments[place] ?? {};
+  const workflows = `https://vercel.com/${team}/${project}/workflows`;
+  return run === undefined
+    ? workflows
+    : `${workflows}/runs/${encodeURIComponent(run)}?environment=production`;
+}
+/** What an agent is at work: the model it starts with, or the file and function of its workflow. */
+export const engineOf = ({ model, workflow }: FactoryAgent) =>
+  model ?? workflow?.replace(/^workflow\/\/(\.\/)?/, "").replaceAll("//", " · ") ?? "";
 
 export const agentName = (graph: Graph, id: string) => graph.agents.get(id)?.name ?? id;
 export const personName = (graph: Graph, id: string) => graph.definitions.people[id]?.name ?? id;
@@ -379,7 +394,17 @@ export function removal(
       if (from === id || to === id) changes.push({ kind: "flows", id: flow, after: null });
     unplace("agent." + id);
   }
-  if (kind === "environments") unplace("environment." + id);
+  if (kind === "environments") {
+    unplace("environment." + id);
+    // They are the project's workflows, so without it there is nothing they stand for.
+    const own = isVercel(definitions, id)
+      ? Object.keys(definitions.agents).filter((agent) => definitions.agents[agent]!.runs_on === id)
+      : [];
+    for (const change of own.flatMap((agent) => removal(definitions, "agents", agent)))
+      // A flow between two of them goes with either.
+      if (!changes.some((other) => other.kind === change.kind && other.id === change.id))
+        changes.push(change);
+  }
   if (kind === "teams") {
     for (const [agent, { team, ...entry }] of Object.entries(definitions.agents)) {
       if (team !== id) continue;

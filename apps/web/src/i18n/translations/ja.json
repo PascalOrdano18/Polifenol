@@ -22447,7 +22447,6 @@
   "e4fb6f05a843a642": "メールアドレス（任意）",
   "882899ce03a4baa3": "役割",
   "df19b16d96c7305d": "このペアリングコードを送ってください。別のアドレス用のリンクやQRコードとして共有するには、承認済みクライアントにある保留中のリンクを使います。",
-  "3e4dc8b21736ff76": "このリンクを送ってください。1台のデバイスで1回だけ使え、7日後に期限切れになります。",
   "3719e4ffbc0829ba": [["name"], " のアカウントで実行"],
   "5496ee8e7e867ea0": [["name"], " のアカウント"],
   "3ef90201446ef7d6": [
@@ -22585,7 +22584,6 @@
   "b96a5a528c5c96dd": "T3 Live",
   "233e7dc856bfbcb0": "セッションはまだありません",
   "b9bbd8ced937fcdd": "ここで実行中のものを共有",
-  "1e104d11e30640a4": "共有先のエージェントグラフを開ける人全員に、このマシンで開いているチャットと Claude Code セッションのタイトル、プロジェクト、モデル、状態が表示されます。メッセージは共有されません。",
   "8894e04d96d7b74f": "ここで実行中 共有 エージェント グラフ",
   "c661057c27ff62a1": "エージェントグラフ",
   "f8fc21689d0f12d7": "エージェントグラフを開く",
@@ -22634,5 +22632,8 @@
   "9d8eaf2db6aef5b5": "起動",
   "d214ea6f26024cf5": "引き継ぎ",
   "d60b6b409d88cae5": "マージ済み",
-  "f932f388907dace5": "チェック成功"
+  "f932f388907dace5": "チェック成功",
+  "2a9208d614854a21": "Adds the project",
+  "5452d344f16246dc": "Everyone who can open its agent graph sees the chats open on this machine: title, project, model and state. Messages stay here.",
+  "5f6e43fdbafe9a3b": "Send them this link. If they have T3 Code on their computer, they should paste it under Connect to cloud on the agent graph there instead of opening it. It works once, on one device, and expires in 7 days."
 }

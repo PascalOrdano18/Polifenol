@@ -23482,7 +23482,6 @@
   "e4fb6f05a843a642": "Correo electrónico (opcional)",
   "882899ce03a4baa3": "Rol",
   "df19b16d96c7305d": "Envíale este código de emparejamiento. Para compartirlo como enlace o código QR para otra dirección, usa el enlace pendiente en Clientes autorizados.",
-  "3e4dc8b21736ff76": "Envíale este enlace. Funciona una vez, en un dispositivo, y caduca en 7 días.",
   "3719e4ffbc0829ba": ["Corre con la cuenta de ", ["name"]],
   "5496ee8e7e867ea0": ["Cuenta de ", ["name"]],
   "3ef90201446ef7d6": [
@@ -23624,7 +23623,6 @@
   "b96a5a528c5c96dd": "T3 Live",
   "233e7dc856bfbcb0": "Todavía no hay sesiones",
   "b9bbd8ced937fcdd": "Compartir lo que se ejecuta aquí",
-  "1e104d11e30640a4": "Cualquiera que pueda abrir su grafo de agentes ve los chats y las sesiones de Claude Code abiertos en esta máquina: título, proyecto, modelo y estado. Los mensajes se quedan aquí.",
   "8894e04d96d7b74f": "compartir lo que se ejecuta aquí grafo de agentes",
   "c661057c27ff62a1": "Grafo de agentes",
   "f8fc21689d0f12d7": "Abrir grafo de agentes",
@@ -23673,5 +23671,8 @@
   "9d8eaf2db6aef5b5": "Creado",
   "d214ea6f26024cf5": "Traspaso",
   "d60b6b409d88cae5": "Fusionado",
-  "f932f388907dace5": "Controles superados"
+  "f932f388907dace5": "Controles superados",
+  "2a9208d614854a21": "Adds the project",
+  "5452d344f16246dc": "Everyone who can open its agent graph sees the chats open on this machine: title, project, model and state. Messages stay here.",
+  "5f6e43fdbafe9a3b": "Send them this link. If they have T3 Code on their computer, they should paste it under Connect to cloud on the agent graph there instead of opening it. It works once, on one device, and expires in 7 days."
 }

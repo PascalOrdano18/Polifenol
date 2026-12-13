@@ -468,13 +468,14 @@ export function resolveAdvertisedEndpointPairingUrl(
 export function resolveCurrentOriginPairingUrl(
   credential: string,
   currentHref: string = window.location.href,
+  computerCode?: string,
 ): string | null {
   const url = new URL("/pair", currentHref);
   // The packaged desktop window loads from t3code://app, which no other device can open.
   if ((url.protocol !== "http:" && url.protocol !== "https:") || isLoopbackHostname(url.hostname)) {
     return null;
   }
-  return setPairingTokenOnUrl(url, credential).toString();
+  return setPairingTokenOnUrl(url, credential, computerCode).toString();
 }
 
 export function isHostedAppPairingUrl(value: string): boolean {

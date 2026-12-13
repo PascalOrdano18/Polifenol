@@ -24975,7 +24975,6 @@
   "e4fb6f05a843a642": "Эл. почта (необязательно)",
   "882899ce03a4baa3": "Роль",
   "df19b16d96c7305d": "Отправьте этот код сопряжения. Чтобы поделиться им как ссылкой или QR-кодом для другого адреса, используйте ожидающую ссылку в разделе «Авторизованные клиенты».",
-  "3e4dc8b21736ff76": "Отправьте эту ссылку. Она работает один раз, на одном устройстве, и истекает через 7 дней.",
   "3719e4ffbc0829ba": ["Работает с аккаунтом ", ["name"]],
   "5496ee8e7e867ea0": ["Аккаунт: ", ["name"]],
   "3ef90201446ef7d6": [
@@ -25119,7 +25118,6 @@
   "b96a5a528c5c96dd": "T3 Live",
   "233e7dc856bfbcb0": "Пока нет сеансов",
   "b9bbd8ced937fcdd": "Показывать, что здесь работает",
-  "1e104d11e30640a4": "Все, кто может открыть граф агентов там, видят открытые на этом компьютере чаты и сеансы Claude Code: название, проект, модель и состояние. Сообщения остаются здесь.",
   "8894e04d96d7b74f": "показывать что здесь работает граф агентов",
   "c661057c27ff62a1": "Граф агентов",
   "f8fc21689d0f12d7": "Открыть граф агентов",
@@ -25168,5 +25166,8 @@
   "9d8eaf2db6aef5b5": "Запущено",
   "d214ea6f26024cf5": "Передача",
   "d60b6b409d88cae5": "Объединено",
-  "f932f388907dace5": "Проверки пройдены"
+  "f932f388907dace5": "Проверки пройдены",
+  "2a9208d614854a21": "Adds the project",
+  "5452d344f16246dc": "Everyone who can open its agent graph sees the chats open on this machine: title, project, model and state. Messages stay here.",
+  "5f6e43fdbafe9a3b": "Send them this link. If they have T3 Code on their computer, they should paste it under Connect to cloud on the agent graph there instead of opening it. It works once, on one device, and expires in 7 days."
 }

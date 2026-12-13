@@ -1,4 +1,4 @@
-import type { EnvironmentId } from "@t3tools/contracts";
+import { EnvironmentId, resolveEnvironmentMachineKind } from "@t3tools/contracts";
 import { useNavigate } from "@tanstack/react-router";
 import { useGT } from "gt-react";
 import {
@@ -6,6 +6,7 @@ import {
   Bot,
   Check,
   ChevronDown,
+  Cloud,
   Hand,
   MessagesSquare,
   Network,
@@ -28,13 +29,16 @@ import { useMediaQuery } from "../src/hooks/useMediaQuery";
 import { isMacPlatform } from "../src/lib/utils";
 import { liveUrl } from "../src/polifenolSession";
 import { useServerConfigs } from "../src/state/entities";
+import { useEnvironmentSettings } from "../src/hooks/useSettings";
 import { useEnvironments, usePrimaryEnvironmentId } from "../src/state/environments";
 import { factoryEnvironment } from "../src/state/factory";
 import { useEnvironmentQuery } from "../src/state/query";
 import { Connections } from "./Connections";
 import { FactoryProvider, useFactory } from "./context";
 import { agentNode, type Node, nodeAt, personName, type Selection, waitingOn } from "./factory";
-import { EntryForm, type EntryKind, type FormTarget, nouns } from "./Form";
+import { ConnectCloud } from "./ConnectCloud";
+import { ConnectVercel } from "./ConnectVercel";
+import { EntryForm, type FormTarget, nounOf } from "./Form";
 import { Avatar, Identity, IntegrationIcon } from "./Identity";
 import { Directory, type DirectoryMode, Inspector, Panel } from "./Inspector";
 import { FactoryMap, type Filters, flowKinds } from "./Map";
@@ -44,7 +48,17 @@ import { useSampleActivity } from "./SampleActivity";
 
 const views = { Graph: Network, Agents: Bot, Flows: Activity };
 const defaults: Filters = { mine: false, kind: null, service: null, labels: true };
-const addable: EntryKind[] = ["agents", "teams", "flows", "services", "people", "environments"];
+const addable: FormTarget[] = [
+  { kind: "agents", id: null },
+  { kind: "teams", id: null },
+  { kind: "flows", id: null },
+  { kind: "services", id: null },
+  { kind: "people", id: null },
+  { kind: "environments", id: null, preset: { type: "t3" } },
+  { kind: "environments", id: null, preset: { type: "vercel" } },
+];
+const NO_SERVER = EnvironmentId.make("none");
+const connectsVercel = ({ id, preset }: FormTarget) => id === null && preset?.type === "vercel";
 
 function Brand() {
   return (
@@ -94,6 +108,8 @@ type Page = {
   selected: Selection | null;
   pull?: GraphPull;
   form: FormTarget | null;
+  /** Whether the panel that connects this computer to a server is open. */
+  cloud: boolean;
   tab: string;
   query: string;
   expanded: boolean;
@@ -102,20 +118,25 @@ const home: Page = {
   directory: null,
   selected: null,
   form: null,
+  cloud: false,
   tab: "Chats",
   query: "",
   expanded: false,
 };
 
 type Server = { id: EnvironmentId; label: string };
+/** The server on this computer, and the one whose graph it shows up on. */
+type Computer = { id: EnvironmentId; sharedWith: EnvironmentId | null };
 
 function Graph({
   servers,
   server,
+  computer,
   openServer,
 }: {
   servers: Server[];
   server: Server;
+  computer: Computer | null;
   openServer: (id: EnvironmentId) => void;
 }) {
   const { graph, problems, directory: folder, canEdit, members, viewer, quickSave } = useFactory();
@@ -158,7 +179,8 @@ function Graph({
     else push({ directory: next });
   }
   const openForm = (target: FormTarget) => push({ form: target });
-  function saved({ kind, id }: FormTarget, entry: string) {
+  function saved(target: FormTarget, entry: string) {
+    const { kind, id } = target;
     const selection: Selection | null =
       kind === "agents"
         ? { node: "agent." + entry }
@@ -166,7 +188,9 @@ function Graph({
           ? { node: "team." + entry }
           : kind === "flows"
             ? { flow: entry }
-            : null;
+            : connectsVercel(target)
+              ? { node: "environment." + entry }
+              : null;
     setHistory((current) => {
       const before = current.slice(0, -1);
       if (id !== null) return before;
@@ -427,6 +451,18 @@ function Graph({
                 </div>
               )}
             </div>
+            {computer && (
+              <button
+                className="segment px-2"
+                aria-pressed={page.cloud}
+                onClick={() => (page.cloud ? back() : push({ cloud: true }))}
+              >
+                <Cloud size={15} className={computer.sharedWith ? "text-accent" : undefined} />
+                <span className="hidden @[640px]:inline">
+                  {computer.sharedWith ? "Connected" : "Connect to cloud"}
+                </span>
+              </button>
+            )}
             <button
               className="segment px-2"
               onClick={() => openCommandPalette({ open: "new-thread-in" })}
@@ -447,24 +483,25 @@ function Graph({
                 </button>
                 {popup === "add" && (
                   <div className="menu right-0 w-44">
-                    {addable.map((kind) => (
-                      <button
-                        className="row capitalize disabled:opacity-50"
-                        key={kind}
-                        disabled={kind === "flows" && graph.agents.size < 2}
-                        onClick={() =>
-                          openForm({
-                            kind,
-                            id: null,
-                            ...(kind === "agents" && scope?.kind === "team"
-                              ? { preset: { team: scope.id } }
-                              : {}),
-                          })
-                        }
-                      >
-                        {nouns[kind]}
-                      </button>
-                    ))}
+                    {addable.map((target) => {
+                      const noun = nounOf(graph.definitions, target);
+                      return (
+                        <button
+                          className="row disabled:opacity-50"
+                          key={noun}
+                          disabled={target.kind === "flows" && graph.agents.size < 2}
+                          onClick={() =>
+                            openForm(
+                              target.kind === "agents" && scope?.kind === "team"
+                                ? { ...target, preset: { team: scope.id } }
+                                : target,
+                            )
+                          }
+                        >
+                          {noun[0]!.toUpperCase() + noun.slice(1)}
+                        </button>
+                      );
+                    })}
                   </div>
                 )}
               </div>
@@ -479,12 +516,22 @@ function Graph({
                   up on this graph.
                 </p>
                 {canEdit && (
-                  <button
-                    className="primary mx-auto mt-4"
-                    onClick={() => openForm({ kind: "agents", id: null })}
-                  >
-                    <Plus size={14} /> Add agent
-                  </button>
+                  <div className="mt-4 flex flex-wrap justify-center gap-2">
+                    <button
+                      className="primary"
+                      onClick={() => openForm({ kind: "agents", id: null })}
+                    >
+                      <Plus size={14} /> Add agent
+                    </button>
+                    <button
+                      className="chip"
+                      onClick={() =>
+                        openForm({ kind: "environments", id: null, preset: { type: "vercel" } })
+                      }
+                    >
+                      Connect Vercel project
+                    </button>
+                  </div>
                 )}
               </div>
             </div>
@@ -538,11 +585,30 @@ function Graph({
         {form && (
           <Panel
             key={form.kind + (form.id ?? "")}
-            title={(form.id === null ? "Add " : "Edit ") + nouns[form.kind]}
+            title={
+              (connectsVercel(form) ? "Connect " : form.id === null ? "Add " : "Edit ") +
+              nounOf(graph.definitions, form)
+            }
             back={back}
             close={() => select(null)}
           >
-            <EntryForm target={form} done={(id) => saved(form, id)} removed={removed} />
+            {connectsVercel(form) ? (
+              <ConnectVercel done={(id) => saved(form, id)} />
+            ) : (
+              <EntryForm target={form} done={(id) => saved(form, id)} removed={removed} />
+            )}
+          </Panel>
+        )}
+        {page.cloud && computer && (
+          <Panel title="Connect to cloud" back={back} close={() => select(null)}>
+            <ConnectCloud
+              computer={computer.id}
+              servers={servers.filter(({ id }) => id !== computer.id)}
+              done={(id) => {
+                setHistory([]);
+                openServer(id);
+              }}
+            />
           </Panel>
         )}
         {page.pull && (
@@ -589,10 +655,12 @@ function Message({ children }: { children: ReactNode }) {
 function LiveGraph({
   servers,
   server,
+  computer,
   openServer,
 }: {
   servers: Server[];
   server: Server;
+  computer: Computer | null;
   openServer: (id: EnvironmentId) => void;
 }) {
   const live = useEnvironmentQuery(
@@ -602,15 +670,30 @@ function LiveGraph({
     return <Message>{live.error ?? "Reading the graph from " + server.label + "…"}</Message>;
   return (
     <FactoryProvider environmentId={server.id} label={server.label} snapshot={live.data}>
-      <Graph {...{ servers, server, openServer }} />
+      <Graph {...{ servers, server, computer, openServer }} />
     </FactoryProvider>
   );
+}
+
+/** This computer's server, unless it is the cloud one that others connect to. */
+function useComputer(): Computer | null {
+  const primary = usePrimaryEnvironmentId();
+  const config = useServerConfigs().get(primary ?? NO_SERVER) ?? null;
+  const sharedWith = useEnvironmentSettings(
+    primary ?? NO_SERVER,
+    ({ factoryReportsTo }) => factoryReportsTo,
+  );
+  return primary === null ||
+    (sharedWith === null && resolveEnvironmentMachineKind(config) === "cloud")
+    ? null
+    : { id: primary, sharedWith };
 }
 
 export function GraphPage() {
   const { environments, isReady } = useEnvironments();
   const configs = useServerConfigs();
   const primary = usePrimaryEnvironmentId();
+  const computer = useComputer();
   const [chosen, choose] = useState<EnvironmentId | null>(null);
   const servers = environments
     .filter(
@@ -619,10 +702,11 @@ export function GraphPage() {
     .map(({ environmentId: id, label }) => ({ id, label }));
   const server =
     servers.find(({ id }) => id === chosen) ??
+    servers.find(({ id }) => id === computer?.sharedWith) ??
     servers.find(({ id }) => id === primary) ??
     servers[0];
   if (server)
-    return <LiveGraph key={server.id} servers={servers} server={server} openServer={choose} />;
+    return <LiveGraph key={server.id} {...{ servers, server, computer }} openServer={choose} />;
   const connecting =
     !isReady || environments.some(({ environmentId }) => !configs.has(environmentId));
   return (

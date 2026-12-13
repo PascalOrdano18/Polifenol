@@ -6,6 +6,7 @@ import {
   FactoryDefinitions,
   factoryFileName,
   type FactoryKind,
+  type FactoryPlaceType,
   type FactoryProblem,
   type FactoryReference,
 } from "@t3tools/contracts";
@@ -210,6 +211,30 @@ export const readFactory = (
   const circular = Object.entries(definitions.flows).flatMap(([id, flow]) =>
     flow.from === flow.to ? [problem("flows", [id, "to"], "An arrow joins two agents")] : [],
   );
+  /** The fields for one type of place, where the entry is not, or is not on, a place of that type. */
+  const misplacedIn = (
+    kind: "environments" | "agents",
+    id: string,
+    entry: Entries,
+    type: FactoryPlaceType | undefined,
+  ) =>
+    FACTORY_ENTRIES[kind].ast.propertySignatures.flatMap(({ name, type: ast }) => {
+      const field = String(name);
+      const placeType = SchemaAST.resolve(ast)?.factoryPlaceType;
+      const isFor = placeType === type;
+      if (type === undefined || placeType === undefined || isFor === field in entry) return [];
+      return isFor
+        ? [
+            problem(
+              kind,
+              [id],
+              kind === "agents"
+                ? `An agent on a ${type} place needs ${field}`
+                : `A ${type} place needs ${field}`,
+            ),
+          ]
+        : [problem(kind, [id, field], `This is only for ${placeType} places`)];
+    });
   const mains = Object.entries(definitions.environments).filter(([, { main }]) => main === true);
   const unclear = mains.flatMap(([id, { type }], index) =>
     index > 0
@@ -218,7 +243,16 @@ export const readFactory = (
         ? []
         : [problem("environments", [id, "main"], "The main environment is a t3 server")],
   );
-  return { definitions, problems: [...dangling, ...circular, ...unclear] };
+  const { environments, agents } = definitions;
+  const misplaced = [
+    ...Object.entries(environments).flatMap(([id, entry]) =>
+      misplacedIn("environments", id, entry, entry.type),
+    ),
+    ...Object.entries(agents).flatMap(([id, entry]) =>
+      misplacedIn("agents", id, entry, environments[entry.runs_on]?.type),
+    ),
+  ];
+  return { definitions, problems: [...dangling, ...circular, ...unclear, ...misplaced] };
 };
 
 /** Turn `before` into `after` inside `document`, touching only what differs. */

@@ -672,6 +672,8 @@ export class EnvironmentAuth extends Context.Service<
       readonly access: AuthMcpClientAccess;
       readonly peerLink: boolean;
       readonly client: AuthClientMetadata;
+      /** Who the code that approved it belongs to, so it ends when they are removed. */
+      readonly memberId?: MemberId;
       /**
        * `otherSessionRevocationCount` read before the sign-in was approved. The session is
        * refused when "revoke all others" has run since.
@@ -686,15 +688,15 @@ export class EnvironmentAuth extends Context.Service<
       ServerAuthInvalidCredentialError | ServerAuthInternalError
     >;
     /**
-     * Spends a code covering all granted scopes and returns the level it approves. A level-bound
-     * code must name `access`. Rejects desktop grants and leaves refused codes unspent.
+     * Spends a code covering all granted scopes and returns the level it approves, and the member
+     * it was made for. A level-bound code must name `access`. Rejects desktop grants and leaves refused codes unspent.
      */
     readonly consumeMcpApprovalCode: (
       code: string,
       access: AuthMcpClientAccess,
       peerLink?: boolean,
     ) => Effect.Effect<
-      AuthMcpClientAccess,
+      { readonly access: AuthMcpClientAccess; readonly memberId?: MemberId },
       ServerAuthMcpApprovalCodeError | ServerAuthInternalError
     >;
   }
@@ -1769,6 +1771,7 @@ export const make = Effect.gen(function* () {
         ttl: MCP_CLIENT_SESSION_TTL,
         ...(input.access === "read-only" ? {} : { runtimeModeCeiling: input.access }),
         peerLink: input.peerLink,
+        ...(input.memberId ? { memberId: input.memberId } : {}),
         client: { ...input.client, label: input.label, deviceType: "bot" },
       })
       .pipe(
@@ -1806,7 +1809,10 @@ export const make = Effect.gen(function* () {
       Effect.flatMap((grant) =>
         grant.method !== "one-time-token" && grant.method !== "reusable-dev-token"
           ? Effect.fail(new ServerAuthMcpApprovalCodeError({ reason: "not_a_pairing_code" }))
-          : Effect.succeed(mcpApprovalLevel(grant.subject) ?? access),
+          : Effect.succeed({
+              access: mcpApprovalLevel(grant.subject) ?? access,
+              ...(grant.memberId ? { memberId: grant.memberId } : {}),
+            }),
       ),
       Effect.withSpan("EnvironmentAuth.consumeMcpApprovalCode"),
     );

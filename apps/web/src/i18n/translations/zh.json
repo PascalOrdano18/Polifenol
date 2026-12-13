@@ -21901,7 +21901,6 @@
   "e4fb6f05a843a642": "邮箱（可选）",
   "882899ce03a4baa3": "角色",
   "df19b16d96c7305d": "把这个配对码发给对方。如需以其他地址的链接或二维码分享，请使用“已授权的客户端”中待使用的链接。",
-  "3e4dc8b21736ff76": "把这个链接发给对方。它只能在一台设备上使用一次，7 天后过期。",
   "3719e4ffbc0829ba": ["使用 ", ["name"], " 的账户运行"],
   "5496ee8e7e867ea0": [["name"], " 的账户"],
   "3ef90201446ef7d6": ["使用 ", ["name"], " 的账户登录。只有本人或管理员可以更改。"],
@@ -22038,7 +22037,6 @@
   "b96a5a528c5c96dd": "T3 Live",
   "233e7dc856bfbcb0": "暂无会话",
   "b9bbd8ced937fcdd": "共享此处运行的内容",
-  "1e104d11e30640a4": "所有能打开对方智能体图的人都能看到此机器上打开的聊天和 Claude Code 会话：标题、项目、模型和状态。消息内容不会共享。",
   "8894e04d96d7b74f": "共享 此处运行 智能体 图",
   "c661057c27ff62a1": "智能体图",
   "f8fc21689d0f12d7": "打开智能体图",
@@ -22087,5 +22085,8 @@
   "9d8eaf2db6aef5b5": "已创建",
   "d214ea6f26024cf5": "交接",
   "d60b6b409d88cae5": "已合并",
-  "f932f388907dace5": "检查通过"
+  "f932f388907dace5": "检查通过",
+  "2a9208d614854a21": "Adds the project",
+  "5452d344f16246dc": "Everyone who can open its agent graph sees the chats open on this machine: title, project, model and state. Messages stay here.",
+  "5f6e43fdbafe9a3b": "Send them this link. If they have T3 Code on their computer, they should paste it under Connect to cloud on the agent graph there instead of opening it. It works once, on one device, and expires in 7 days."
 }

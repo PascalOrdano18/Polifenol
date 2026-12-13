@@ -22279,7 +22279,6 @@
   "e4fb6f05a843a642": "이메일(선택)",
   "882899ce03a4baa3": "역할",
   "df19b16d96c7305d": "이 페어링 코드를 보내세요. 다른 주소용 링크나 QR 코드로 공유하려면 승인된 클라이언트의 대기 중인 링크를 사용하세요.",
-  "3e4dc8b21736ff76": "이 링크를 보내세요. 한 기기에서 한 번만 사용할 수 있으며 7일 후 만료됩니다.",
   "3719e4ffbc0829ba": [["name"], " 님의 계정으로 실행"],
   "5496ee8e7e867ea0": [["name"], " 님의 계정"],
   "3ef90201446ef7d6": [
@@ -22417,7 +22416,6 @@
   "b96a5a528c5c96dd": "T3 Live",
   "233e7dc856bfbcb0": "아직 세션이 없습니다",
   "b9bbd8ced937fcdd": "여기서 실행 중인 항목 공유",
-  "1e104d11e30640a4": "공유 대상의 에이전트 그래프를 열 수 있는 모든 사람이 이 컴퓨터에 열려 있는 채팅과 Claude Code 세션의 제목, 프로젝트, 모델, 상태를 볼 수 있습니다. 메시지는 공유되지 않습니다.",
   "8894e04d96d7b74f": "여기서 실행 중인 항목 공유 에이전트 그래프",
   "c661057c27ff62a1": "에이전트 그래프",
   "f8fc21689d0f12d7": "에이전트 그래프 열기",
@@ -22466,5 +22464,8 @@
   "9d8eaf2db6aef5b5": "생성됨",
   "d214ea6f26024cf5": "인계",
   "d60b6b409d88cae5": "병합됨",
-  "f932f388907dace5": "검사 통과"
+  "f932f388907dace5": "검사 통과",
+  "2a9208d614854a21": "Adds the project",
+  "5452d344f16246dc": "Everyone who can open its agent graph sees the chats open on this machine: title, project, model and state. Messages stay here.",
+  "5f6e43fdbafe9a3b": "Send them this link. If they have T3 Code on their computer, they should paste it under Connect to cloud on the agent graph there instead of opening it. It works once, on one device, and expires in 7 days."
 }

@@ -65,6 +65,7 @@ import * as Factory from "../factory/Factory.ts";
 import * as FactoryFiles from "../factory/FactoryFiles.ts";
 import * as FactoryPlaces from "../factory/FactoryPlaces.ts";
 import * as FactoryReporter from "../factory/FactoryReporter.ts";
+import * as FactoryVercel from "../factory/FactoryVercel.ts";
 import * as WorkflowRuntime from "../workflows/WorkflowRuntime.ts";
 import * as ThreadIssueService from "./ThreadIssueService.ts";
 import * as ThreadImportService from "./ThreadImportService.ts";
@@ -313,7 +314,7 @@ const layerWorkflowsProvided = WorkflowRuntime.layer.pipe(
   Layer.provide(PeerMcpClient.layer.pipe(Layer.provideMerge(PeerLinks.layer))),
 );
 const layerFactoryProvided = Layer.merge(Factory.layer, FactoryReporter.layer).pipe(
-  Layer.provideMerge(FactoryPlaces.layer),
+  Layer.provideMerge(Layer.merge(FactoryPlaces.layer, FactoryVercel.layer)),
   Layer.provide(FactoryFiles.layer),
   Layer.provide(
     Layer.mergeAll(

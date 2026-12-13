@@ -23323,7 +23323,6 @@
   "e4fb6f05a843a642": "E-post (valfritt)",
   "882899ce03a4baa3": "Roll",
   "df19b16d96c7305d": "Skicka den här parkopplingskoden. Om du vill dela den som länk eller QR-kod för en annan adress använder du den väntande länken under Auktoriserade klienter.",
-  "3e4dc8b21736ff76": "Skicka den här länken. Den fungerar en gång, på en enhet, och upphör om 7 dagar.",
   "3719e4ffbc0829ba": ["Körs med kontot för ", ["name"]],
   "5496ee8e7e867ea0": ["Kontot för ", ["name"]],
   "3ef90201446ef7d6": [
@@ -23465,7 +23464,6 @@
   "b96a5a528c5c96dd": "T3 Live",
   "233e7dc856bfbcb0": "Inga sessioner ännu",
   "b9bbd8ced937fcdd": "Dela det som körs här",
-  "1e104d11e30640a4": "Alla som kan öppna agentgrafen där ser chattarna och Claude Code-sessionerna som är öppna på den här datorn: titel, projekt, modell och status. Meddelandena stannar här.",
   "8894e04d96d7b74f": "dela det som körs här agentgraf",
   "c661057c27ff62a1": "Agentgraf",
   "f8fc21689d0f12d7": "Öppna agentgrafen",
@@ -23514,5 +23512,8 @@
   "9d8eaf2db6aef5b5": "Skapad",
   "d214ea6f26024cf5": "Överlämning",
   "d60b6b409d88cae5": "Sammanslagen",
-  "f932f388907dace5": "Kontroller godkända"
+  "f932f388907dace5": "Kontroller godkända",
+  "2a9208d614854a21": "Adds the project",
+  "5452d344f16246dc": "Everyone who can open its agent graph sees the chats open on this machine: title, project, model and state. Messages stay here.",
+  "5f6e43fdbafe9a3b": "Send them this link. If they have T3 Code on their computer, they should paste it under Connect to cloud on the agent graph there instead of opening it. It works once, on one device, and expires in 7 days."
 }

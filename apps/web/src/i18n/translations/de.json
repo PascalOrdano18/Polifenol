@@ -23552,7 +23552,6 @@
   "e4fb6f05a843a642": "E-Mail (optional)",
   "882899ce03a4baa3": "Rolle",
   "df19b16d96c7305d": "Gib diesen Kopplungscode weiter. Um ihn als Link oder QR-Code für eine andere Adresse zu teilen, nutze den offenen Link unter Autorisierte Clients.",
-  "3e4dc8b21736ff76": "Gib diesen Link weiter. Er funktioniert einmal, auf einem Gerät, und läuft in 7 Tagen ab.",
   "3719e4ffbc0829ba": ["Läuft über das Konto von ", ["name"]],
   "5496ee8e7e867ea0": ["Konto von ", ["name"]],
   "3ef90201446ef7d6": [
@@ -23694,7 +23693,6 @@
   "b96a5a528c5c96dd": "T3 Live",
   "233e7dc856bfbcb0": "Noch keine Sitzungen",
   "b9bbd8ced937fcdd": "Teilen, was hier läuft",
-  "1e104d11e30640a4": "Alle, die den Agentengraphen dort öffnen können, sehen die auf diesem Rechner offenen Chats und Claude-Code-Sitzungen: Titel, Projekt, Modell und Status. Nachrichten bleiben hier.",
   "8894e04d96d7b74f": "teilen was hier läuft agenten graph",
   "c661057c27ff62a1": "Agenten-Graph",
   "f8fc21689d0f12d7": "Agenten-Graph öffnen",
@@ -23743,5 +23741,8 @@
   "9d8eaf2db6aef5b5": "Gestartet",
   "d214ea6f26024cf5": "Übergabe",
   "d60b6b409d88cae5": "Zusammengeführt",
-  "f932f388907dace5": "Prüfungen bestanden"
+  "f932f388907dace5": "Prüfungen bestanden",
+  "2a9208d614854a21": "Adds the project",
+  "5452d344f16246dc": "Everyone who can open its agent graph sees the chats open on this machine: title, project, model and state. Messages stay here.",
+  "5f6e43fdbafe9a3b": "Send them this link. If they have T3 Code on their computer, they should paste it under Connect to cloud on the agent graph there instead of opening it. It works once, on one device, and expires in 7 days."
 }

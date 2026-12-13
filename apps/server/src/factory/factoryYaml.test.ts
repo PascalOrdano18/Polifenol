@@ -123,6 +123,23 @@ describe("readFactory", () => {
       problem: { file: "agents.yaml", line: 14, message: /github\.merge$/ },
     },
     {
+      name: "an agent that does not say how much it may do",
+      change: { agents: agents.replace("  permissions: auto\n", "") },
+      problem: {
+        file: "agents.yaml",
+        line: 4,
+        message: /^backend: .* t3 place needs permissions$/,
+      },
+    },
+    {
+      name: "a limit that would not hold on Vercel",
+      change: {
+        environments: `${texts.environments}factories: { type: vercel, owner: ana, vercel_team: a, vercel_project: b }\n`,
+        agents: agents.replace("main-server", "factories\n  workflow: release"),
+      },
+      problem: { file: "agents.yaml", line: 9, message: /provider: This is only for t3 places$/ },
+    },
+    {
       name: "an id written twice",
       change: { teams: "a: { name: A }\na: { name: B }\n" },
       problem: { file: "teams.yaml", line: 2, message: /unique/ },

@@ -59,13 +59,18 @@ export class FactoryPlaces extends Context.Service<
 >()("t3/factory/FactoryPlaces") {}
 
 const ID_MAX_LENGTH = 48;
-const idFrom = (label: string) =>
+export const idFrom = (label: string, otherwise: string) =>
   label
     .toLowerCase()
     .replace(/['’]/gu, "")
     .replace(/[^a-z0-9]+/gu, "-")
     .slice(0, ID_MAX_LENGTH - 4)
-    .replace(/^-+|-+$/gu, "") || "computer";
+    .replace(/^-+|-+$/gu, "") || otherwise;
+export const freeId = (wanted: FactoryId, taken: object): FactoryId => {
+  let id = wanted;
+  for (let copy = 2; Object.hasOwn(taken, id); copy += 1) id = `${wanted}-${copy}`;
+  return id;
+};
 
 /** The entry of the computer: its own, one a person wrote for it, or a new one. */
 const entryFor = (
@@ -75,7 +80,7 @@ const entryFor = (
   const entries = Object.entries(environments);
   const own = entries.find(([, entry]) => entry.t3_environment === environment_id);
   if (own !== undefined) return { id: own[0], change: null };
-  const wanted = idFrom(label);
+  const wanted = idFrom(label, "computer");
   const written = entries.find(
     ([id, entry]) =>
       entry.type === "t3" &&
@@ -87,10 +92,8 @@ const entryFor = (
     const [id, before] = written;
     return { id, change: { before, after: { ...before, t3_environment: environment_id } } };
   }
-  let id = wanted;
-  for (let copy = 2; Object.hasOwn(environments, id); copy += 1) id = `${wanted}-${copy}`;
   const after = { type: "t3" as const, name: label, t3_environment: environment_id };
-  return { id, change: { before: null, after } };
+  return { id: freeId(wanted, environments), change: { before: null, after } };
 };
 
 const make = Effect.gen(function* () {
