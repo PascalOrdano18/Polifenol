@@ -7337,36 +7337,10 @@
   "99020a2649fd8ba8": "¡Danos una estrella en GitHub para que lo sepamos!",
   "0bd1b8f50cb4b363": "Dar estrella en GitHub",
   "a9c009ddc444e832": "Descartar",
-  "6df5a5badc04a75a": "Este equipo está apagado",
-  "ae659281075cedc6": "No hay ningún equipo conectado",
-  "3ad17519c118edf8": "Vuelve a encenderlo o conecta otro equipo.",
-  "1fa714c0c7855545": "Tus agentes se ejecutan en tu equipo.",
-  "5ba39b13f1bfe4f5": "Tus agentes se ejecutan en tu equipo. Inicia T3 Code allí primero.",
   "0e2f68b7c6915c72": "Abrir Entornos",
   "6b4bbecf3df324fa": "Reintentar inicio de sesión",
   "83be7aade7ff6360": "Sesión iniciada",
   "ec21b232e0eacd4a": "Iniciar sesión",
-  "665d27df5960e6b2": "Esperando a tu equipo…",
-  "c65de112b48a66ed": "Añadir enlace de emparejamiento",
-  "bc8ab792af1d656f": "Ejecuta en tu equipo:",
-  "0ba14e4e920cfa00": "O descarga la app de escritorio",
-  "0e79b7a6508a6286": "Después",
-  "363b9991fa23d36b": [
-    "Omite la instalación si ya tienes ",
-    {
-      "t": "code",
-      "i": 1,
-      "c": "t3"
-    },
-    ". Si no se encuentra",
-    " ",
-    {
-      "t": "code",
-      "i": 2,
-      "c": "t3"
-    },
-    " después de instalarlo, añade a tu PATH la carpeta que indique el instalador."
-  ],
   "ba27e7c4e7a7e907": "No se puede abrir el archivo de atajos de teclado",
   "36c667ef3056f8c7": "Error desconocido al abrir el archivo.",
   "72a2da9567734e5e": [
@@ -9088,9 +9062,6 @@
   "32f0bf2767460473": "Recargar app",
   "636ff2633ab8e813": "Usar el frontend incluido",
   "e1ee7933d7e81c9e": "Informe de error",
-  "dc51ec5b41e61ba0": "Inicio",
-  "a1c2e064ead9e88d": "No se pudo iniciar un hilo nuevo",
-  "c9f0735ef91f895b": "El proyecto sigue disponible. Vuelve a intentar abrir el borrador.",
   "b3036052b23a9f21": "No se pudo abrir el enlace",
   "967eb96bfc72256f": ["Vuelve a conectar ", ["label"], " para configurar sus proveedores."],
   "e005ab50ede7a5e6": "Conecta un entorno para configurar sus proveedores.",
@@ -13548,7 +13519,6 @@
   "6d3317b4cf8f0db7": "Hacer checkout",
   "904fe8fd1930af4f": "Volver a abrirlo",
   "7e9bfc5116140d9e": "Usar sin proyecto",
-  "27642c7640321f3b": "No se pudo abrir el prompt enlazado",
   "261991dd979b4b5a": "No se pudo copiar el enlace del prompt",
   "c677c4eeee78cf78": "Este prompt tenía caracteres ocultos; puede ser malicioso",
   "19abc2b1ac4dbf6e": "Prompt añadido desde un enlace",
@@ -23524,5 +23494,13 @@
   "73183af38d972cb3": "Conéctate al servidor de esta computadora para ver su organización.",
   "f0192b4bb4a6addd": "mi nombre nombre visible rol cuenta yo renombrar",
   "81fdd98a66258a6c": "empresa equipo nombre logo renombrar marca",
-  "b595d2952bfe8693": "personas invitar equipo administrador miembro rol quitar usuarios"
+  "b595d2952bfe8693": "personas invitar equipo administrador miembro rol quitar usuarios",
+  "b69496a92e1da529": "Volver al panel",
+  "ebbde66c93038383": "Agregá un proyecto para iniciar una sesión en él.",
+  "bafbb077156f49a7": "Abrir proyectos",
+  "b1ca9652ec2755ea": "Ningún proveedor está listo para ejecutar una sesión.",
+  "8b5a0fe49cc5b60c": "¿Qué debería hacer el agente?",
+  "67bf73f43ec29248": ["Iniciada: ", ["title"]],
+  "e233249b7b56b90d": "Iniciar sesión de agente",
+  "badf22df6ed4c1ed": "Invitar miembro"
 }

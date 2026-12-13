@@ -11,6 +11,7 @@ import {
 } from "@t3tools/contracts";
 import { CheckIcon, CopyIcon, PlusIcon } from "lucide-react";
 import { T, useGT, useMessages, msg, part, plural } from "gt-react";
+import { useRouter } from "@tanstack/react-router";
 import { useId, useState } from "react";
 
 import { requestConfirmDialog } from "~/confirmDialog";
@@ -41,6 +42,9 @@ const ROLE_LABELS = {
   member: msg({ context: "member role" })`Member`,
 } as const;
 
+// The Polifenol graph's Invite member button opens this page with this hash.
+const INVITE_MEMBER_HASH = "invite-member";
+
 export function MembersSettings({
   environmentId,
   servedByEnvironment,
@@ -53,12 +57,15 @@ export function MembersSettings({
   readonly sessionCounts: ReadonlyMap<MemberId, number> | null;
 }) {
   const gt = useGT();
+  const router = useRouter();
   const snapshot = useEnvironmentQuery(
     memberEnvironment.snapshot({ environmentId, input: {} }),
   ).data;
   const canInvite = useAtomValue(memberEnvironment.invite.permissionAtom(environmentId));
   const invite = useAtomCommand(memberEnvironment.invite);
-  const [inviteOpen, setInviteOpen] = useState(false);
+  const [inviteOpen, setInviteOpen] = useState(
+    () => router.state.location.hash === INVITE_MEMBER_HASH,
+  );
   const [issued, setIssued] = useState<MembersInviteResult | null>(null);
   const [inviting, setInviting] = useState(false);
 

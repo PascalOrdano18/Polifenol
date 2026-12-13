@@ -7337,36 +7337,10 @@
   "99020a2649fd8ba8": "Dê uma estrela no GitHub para nos contar!",
   "0bd1b8f50cb4b363": "Dar estrela no GitHub",
   "a9c009ddc444e832": "Dispensar",
-  "6df5a5badc04a75a": "Este computador está desligado",
-  "ae659281075cedc6": "Nenhum computador conectado",
-  "3ad17519c118edf8": "Ligue-o novamente ou conecte outro computador.",
-  "1fa714c0c7855545": "Seus agentes rodam no seu computador.",
-  "5ba39b13f1bfe4f5": "Seus agentes rodam no seu computador. Inicie o T3 Code nele primeiro.",
   "0e2f68b7c6915c72": "Abrir Ambientes",
   "6b4bbecf3df324fa": "Tentar entrar novamente",
   "83be7aade7ff6360": "Conectado",
   "ec21b232e0eacd4a": "Entrar",
-  "665d27df5960e6b2": "Aguardando seu computador…",
-  "c65de112b48a66ed": "Adicionar link de pareamento",
-  "bc8ab792af1d656f": "Execute no seu computador:",
-  "0ba14e4e920cfa00": "Ou baixe o app para desktop",
-  "0e79b7a6508a6286": "Depois",
-  "363b9991fa23d36b": [
-    "Pule a instalação se você já tem o ",
-    {
-      "t": "code",
-      "i": 1,
-      "c": "t3"
-    },
-    ". Se o",
-    " ",
-    {
-      "t": "code",
-      "i": 2,
-      "c": "t3"
-    },
-    " não for encontrado após a instalação, adicione ao seu PATH a pasta indicada pelo instalador."
-  ],
   "ba27e7c4e7a7e907": "Não foi possível abrir o arquivo de atalhos de teclado",
   "36c667ef3056f8c7": "Erro desconhecido ao abrir o arquivo.",
   "72a2da9567734e5e": [
@@ -9128,9 +9102,6 @@
   "32f0bf2767460473": "Recarregar o app",
   "636ff2633ab8e813": "Usar o frontend incluído",
   "e1ee7933d7e81c9e": "Relatório de erro",
-  "dc51ec5b41e61ba0": "Início",
-  "a1c2e064ead9e88d": "Não foi possível iniciar uma nova thread",
-  "c9f0735ef91f895b": "O projeto continua disponível. Tente abrir o rascunho novamente.",
   "b3036052b23a9f21": "Não foi possível abrir o link",
   "967eb96bfc72256f": ["Reconecte ", ["label"], " para configurar os provedores."],
   "e005ab50ede7a5e6": "Conecte um ambiente para configurar os provedores.",
@@ -13586,7 +13557,6 @@
   "6d3317b4cf8f0db7": "Fazer checkout",
   "904fe8fd1930af4f": "Abrir novamente",
   "7e9bfc5116140d9e": "Usar sem projeto",
-  "27642c7640321f3b": "Não foi possível abrir o prompt do link",
   "261991dd979b4b5a": "Não foi possível copiar o link do prompt",
   "c677c4eeee78cf78": "Este prompt tinha caracteres ocultos e pode ser malicioso",
   "19abc2b1ac4dbf6e": "Prompt adicionado a partir de um link",
@@ -23533,5 +23503,13 @@
   "73183af38d972cb3": "Conecte-se ao servidor deste computador para ver a organização dele.",
   "f0192b4bb4a6addd": "meu nome nome de exibição função conta eu renomear",
   "81fdd98a66258a6c": "empresa equipe nome logotipo renomear marca",
-  "b595d2952bfe8693": "pessoas convidar equipe administrador membro função remover usuários"
+  "b595d2952bfe8693": "pessoas convidar equipe administrador membro função remover usuários",
+  "b69496a92e1da529": "Voltar ao painel",
+  "ebbde66c93038383": "Adicione um projeto para iniciar uma sessão nele.",
+  "bafbb077156f49a7": "Abrir projetos",
+  "b1ca9652ec2755ea": "Nenhum provedor está pronto para executar uma sessão.",
+  "8b5a0fe49cc5b60c": "O que o agente deve fazer?",
+  "67bf73f43ec29248": ["Iniciada: ", ["title"]],
+  "e233249b7b56b90d": "Iniciar sessão",
+  "badf22df6ed4c1ed": "Convidar membro"
 }

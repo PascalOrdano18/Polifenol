@@ -8086,36 +8086,10 @@
   "99020a2649fd8ba8": "Daj nam gwiazdkę na GitHubie, żebyśmy wiedzieli!",
   "0bd1b8f50cb4b363": "Daj gwiazdkę na GitHubie",
   "a9c009ddc444e832": "Zamknij",
-  "6df5a5badc04a75a": "Ten komputer jest wyłączony",
-  "ae659281075cedc6": "Brak podłączonego komputera",
-  "3ad17519c118edf8": "Włącz go ponownie lub podłącz inny komputer.",
-  "1fa714c0c7855545": "Twoi agenci działają na Twoim komputerze.",
-  "5ba39b13f1bfe4f5": "Twoi agenci działają na Twoim komputerze. Najpierw uruchom T3 Code tam.",
   "0e2f68b7c6915c72": "Otwórz Środowiska",
   "6b4bbecf3df324fa": "Ponów logowanie",
   "83be7aade7ff6360": "Zalogowano",
   "ec21b232e0eacd4a": "Zaloguj się",
-  "665d27df5960e6b2": "Czekanie na Twój komputer…",
-  "c65de112b48a66ed": "Dodaj link parowania",
-  "bc8ab792af1d656f": "Uruchom na swoim komputerze:",
-  "0ba14e4e920cfa00": "Albo pobierz aplikację desktopową",
-  "0e79b7a6508a6286": "Potem",
-  "363b9991fa23d36b": [
-    "Pomiń instalację, jeśli masz już ",
-    {
-      "t": "code",
-      "i": 1,
-      "c": "t3"
-    },
-    ". Jeśli",
-    " ",
-    {
-      "t": "code",
-      "i": 2,
-      "c": "t3"
-    },
-    " nie zostanie znalezione po instalacji, dodaj folder wskazany przez instalator do PATH."
-  ],
   "ba27e7c4e7a7e907": "Nie udało się otworzyć pliku skrótów klawiszowych",
   "36c667ef3056f8c7": "Nieznany błąd podczas otwierania pliku.",
   "72a2da9567734e5e": [
@@ -10041,9 +10015,6 @@
   "32f0bf2767460473": "Odśwież aplikację",
   "636ff2633ab8e813": "Użyj wbudowanego frontendu",
   "e1ee7933d7e81c9e": "Raport o błędach",
-  "dc51ec5b41e61ba0": "Strona główna",
-  "a1c2e064ead9e88d": "Nie udało się rozpocząć nowego wątku",
-  "c9f0735ef91f895b": "Projekt jest nadal dostępny. Spróbuj otworzyć szkic ponownie.",
   "b3036052b23a9f21": "Nie udało się otworzyć linku",
   "967eb96bfc72256f": ["Połącz ponownie ", ["label"], ", aby skonfigurować jego dostawców."],
   "e005ab50ede7a5e6": "Połącz środowisko, aby skonfigurować jego dostawców.",
@@ -14671,7 +14642,6 @@
   "6d3317b4cf8f0db7": "Checkout",
   "904fe8fd1930af4f": "Otwórz ponownie",
   "7e9bfc5116140d9e": "Użyj bez projektu",
-  "27642c7640321f3b": "Nie udało się otworzyć podlinkowanego promptu",
   "261991dd979b4b5a": "Nie udało się skopiować linku do promptu",
   "c677c4eeee78cf78": "Ten prompt zawierał ukryte znaki, może być złośliwy",
   "19abc2b1ac4dbf6e": "Prompt dodany z linku",
@@ -25172,5 +25142,13 @@
   "73183af38d972cb3": "Połącz się z serwerem tego komputera, aby zobaczyć jego organizację.",
   "f0192b4bb4a6addd": "moje imię nazwa wyświetlana rola konto ja zmień nazwę",
   "81fdd98a66258a6c": "firma zespół nazwa logo zmień nazwę marka",
-  "b595d2952bfe8693": "osoby zaproś zespół administrator członek rola usuń użytkownicy"
+  "b595d2952bfe8693": "osoby zaproś zespół administrator członek rola usuń użytkownicy",
+  "b69496a92e1da529": "Wróć do pulpitu",
+  "ebbde66c93038383": "Dodaj projekt, aby rozpocząć w nim sesję.",
+  "bafbb077156f49a7": "Otwórz projekty",
+  "b1ca9652ec2755ea": "Żaden dostawca nie jest gotowy do uruchomienia sesji.",
+  "8b5a0fe49cc5b60c": "Co ma zrobić agent?",
+  "67bf73f43ec29248": ["Rozpoczęto: ", ["title"]],
+  "e233249b7b56b90d": "Rozpocznij sesję",
+  "badf22df6ed4c1ed": "Zaproś członka"
 }

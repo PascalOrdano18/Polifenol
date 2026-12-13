@@ -7276,36 +7276,10 @@
   "99020a2649fd8ba8": "Ge oss en stjärna på GitHub och berätta det!",
   "0bd1b8f50cb4b363": "Stjärnmärk på GitHub",
   "a9c009ddc444e832": "Stäng",
-  "6df5a5badc04a75a": "Den här datorn är avstängd",
-  "ae659281075cedc6": "Ingen dator ansluten",
-  "3ad17519c118edf8": "Slå på den igen eller anslut en annan dator.",
-  "1fa714c0c7855545": "Dina agenter körs på din dator.",
-  "5ba39b13f1bfe4f5": "Dina agenter körs på din dator. Starta T3 Code där först.",
   "0e2f68b7c6915c72": "Öppna Miljöer",
   "6b4bbecf3df324fa": "Försök logga in igen",
   "83be7aade7ff6360": "Inloggad",
   "ec21b232e0eacd4a": "Logga in",
-  "665d27df5960e6b2": "Väntar på din dator…",
-  "c65de112b48a66ed": "Lägg till parkopplingslänk",
-  "bc8ab792af1d656f": "Kör på din dator:",
-  "0ba14e4e920cfa00": "Eller ladda ned skrivbordsappen",
-  "0e79b7a6508a6286": "Sedan",
-  "363b9991fa23d36b": [
-    "Hoppa över installationen om du redan har ",
-    {
-      "t": "code",
-      "i": 1,
-      "c": "t3"
-    },
-    ". Om",
-    " ",
-    {
-      "t": "code",
-      "i": 2,
-      "c": "t3"
-    },
-    " inte hittas efter installationen, lägg till mappen som installationsprogrammet anger i din PATH."
-  ],
   "ba27e7c4e7a7e907": "Det gick inte att öppna filen med kortkommandon",
   "36c667ef3056f8c7": "Okänt fel när filen öppnades.",
   "72a2da9567734e5e": [
@@ -9044,9 +9018,6 @@
   "32f0bf2767460473": "Läs in appen igen",
   "636ff2633ab8e813": "Använd det medföljande gränssnittet",
   "e1ee7933d7e81c9e": "Felrapport",
-  "dc51ec5b41e61ba0": "Hem",
-  "a1c2e064ead9e88d": "Kunde inte starta en ny tråd",
-  "c9f0735ef91f895b": "Projektet är fortfarande tillgängligt. Försök öppna utkastet igen.",
   "b3036052b23a9f21": "Kunde inte öppna länken",
   "967eb96bfc72256f": ["Återanslut ", ["label"], " för att konfigurera dess leverantörer."],
   "e005ab50ede7a5e6": "Anslut en miljö för att konfigurera dess leverantörer.",
@@ -13484,7 +13455,6 @@
   "6d3317b4cf8f0db7": "Checka ut",
   "904fe8fd1930af4f": "Öppna den igen",
   "7e9bfc5116140d9e": "Använd utan projekt",
-  "27642c7640321f3b": "Kunde inte öppna den länkade prompten",
   "261991dd979b4b5a": "Kunde inte kopiera promptlänken",
   "c677c4eeee78cf78": "Den här prompten hade dolda tecken och kan vara skadlig",
   "19abc2b1ac4dbf6e": "Prompt tillagd från en länk",
@@ -23365,5 +23335,13 @@
   "73183af38d972cb3": "Anslut till den här datorns server för att se dess organisation.",
   "f0192b4bb4a6addd": "mitt namn visningsnamn roll konto jag byt namn",
   "81fdd98a66258a6c": "företag team namn logotyp byt namn varumärke",
-  "b595d2952bfe8693": "personer bjud in team administratör medlem roll ta bort användare"
+  "b595d2952bfe8693": "personer bjud in team administratör medlem roll ta bort användare",
+  "b69496a92e1da529": "Tillbaka till översikten",
+  "ebbde66c93038383": "Lägg till ett projekt för att starta en session i det.",
+  "bafbb077156f49a7": "Öppna projekt",
+  "b1ca9652ec2755ea": "Ingen leverantör är redo att köra en session.",
+  "8b5a0fe49cc5b60c": "Vad ska agenten göra?",
+  "67bf73f43ec29248": ["Startad: ", ["title"]],
+  "e233249b7b56b90d": "Starta session",
+  "badf22df6ed4c1ed": "Bjud in medlem"
 }

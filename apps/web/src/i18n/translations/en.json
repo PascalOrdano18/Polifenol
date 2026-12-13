@@ -7203,36 +7203,10 @@
   "99020a2649fd8ba8": "Give us a star on GitHub to let us know!",
   "0bd1b8f50cb4b363": "Star on GitHub",
   "a9c009ddc444e832": "Dismiss",
-  "6df5a5badc04a75a": "This computer is off",
-  "ae659281075cedc6": "No computer connected",
-  "3ad17519c118edf8": "Turn it back on, or connect a different computer.",
-  "1fa714c0c7855545": "Your agents run on your computer.",
-  "5ba39b13f1bfe4f5": "Your agents run on your computer. Start T3 Code there first.",
   "0e2f68b7c6915c72": "Open Environments",
   "6b4bbecf3df324fa": "Retry sign-in",
   "83be7aade7ff6360": "Signed in",
   "ec21b232e0eacd4a": "Sign in",
-  "665d27df5960e6b2": "Waiting for your computer…",
-  "c65de112b48a66ed": "Add pairing link",
-  "bc8ab792af1d656f": "Run on your computer:",
-  "0ba14e4e920cfa00": "Or download the desktop app",
-  "0e79b7a6508a6286": "Then",
-  "363b9991fa23d36b": [
-    "Skip the install if you already have ",
-    {
-      "t": "code",
-      "i": 1,
-      "c": "t3"
-    },
-    ". If",
-    " ",
-    {
-      "t": "code",
-      "i": 2,
-      "c": "t3"
-    },
-    " is not found after installing, add the folder the installer names to your PATH."
-  ],
   "ba27e7c4e7a7e907": "Unable to open keybindings file",
   "36c667ef3056f8c7": "Unknown error opening file.",
   "72a2da9567734e5e": [
@@ -8945,9 +8919,6 @@
   "32f0bf2767460473": "Reload app",
   "636ff2633ab8e813": "Use bundled frontend",
   "e1ee7933d7e81c9e": "Error report",
-  "dc51ec5b41e61ba0": "Home",
-  "a1c2e064ead9e88d": "Couldn’t start a new thread",
-  "c9f0735ef91f895b": "The project is still available. Try opening the draft again.",
   "b3036052b23a9f21": "Could not open the link",
   "967eb96bfc72256f": ["Reconnect ", ["label"], " to set up its providers."],
   "e005ab50ede7a5e6": "Connect an environment to set up its providers.",
@@ -13337,7 +13308,6 @@
   "6d3317b4cf8f0db7": "Check out",
   "904fe8fd1930af4f": "Open it again",
   "7e9bfc5116140d9e": "Use without project",
-  "27642c7640321f3b": "Could not open the linked prompt",
   "261991dd979b4b5a": "Could not copy the prompt link",
   "c677c4eeee78cf78": "This prompt had hidden characters, it may be malicious",
   "19abc2b1ac4dbf6e": "Prompt added from a link",
@@ -23224,5 +23194,13 @@
   "73183af38d972cb3": "Connect to this computer's server to see its organization.",
   "f0192b4bb4a6addd": "my name display name role account me rename",
   "81fdd98a66258a6c": "company team name logo rename brand",
-  "b595d2952bfe8693": "people invite team admin member role remove users"
+  "b595d2952bfe8693": "people invite team admin member role remove users",
+  "b69496a92e1da529": "Back to dashboard",
+  "ebbde66c93038383": "Add a project to start a session in it.",
+  "bafbb077156f49a7": "Open projects",
+  "b1ca9652ec2755ea": "No provider is ready to run a session.",
+  "8b5a0fe49cc5b60c": "What should the agent do?",
+  "67bf73f43ec29248": ["Started: ", ["title"]],
+  "e233249b7b56b90d": "Start session",
+  "badf22df6ed4c1ed": "Invite member"
 }

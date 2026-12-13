@@ -7384,36 +7384,10 @@
   "99020a2649fd8ba8": "Donnez-nous une étoile sur GitHub pour nous le faire savoir !",
   "0bd1b8f50cb4b363": "Mettre une étoile sur GitHub",
   "a9c009ddc444e832": "Ignorer",
-  "6df5a5badc04a75a": "Cet ordinateur est éteint",
-  "ae659281075cedc6": "Aucun ordinateur connecté",
-  "3ad17519c118edf8": "Rallumez-le ou connectez un autre ordinateur.",
-  "1fa714c0c7855545": "Vos agents tournent sur votre ordinateur.",
-  "5ba39b13f1bfe4f5": "Vos agents tournent sur votre ordinateur. Lancez d’abord T3 Code dessus.",
   "0e2f68b7c6915c72": "Ouvrir Environnements",
   "6b4bbecf3df324fa": "Réessayer la connexion",
   "83be7aade7ff6360": "Connecté",
   "ec21b232e0eacd4a": "Se connecter",
-  "665d27df5960e6b2": "En attente de votre ordinateur…",
-  "c65de112b48a66ed": "Ajouter un lien d’appairage",
-  "bc8ab792af1d656f": "Exécutez sur votre ordinateur :",
-  "0ba14e4e920cfa00": "Ou téléchargez l’app desktop",
-  "0e79b7a6508a6286": "Puis",
-  "363b9991fa23d36b": [
-    "Ignorez l’installation si vous avez déjà ",
-    {
-      "t": "code",
-      "i": 1,
-      "c": "t3"
-    },
-    ". Si",
-    " ",
-    {
-      "t": "code",
-      "i": 2,
-      "c": "t3"
-    },
-    " est introuvable après l’installation, ajoutez à votre PATH le dossier indiqué par l’installateur."
-  ],
   "ba27e7c4e7a7e907": "Impossible d’ouvrir le fichier des raccourcis clavier",
   "36c667ef3056f8c7": "Erreur inconnue à l’ouverture du fichier.",
   "72a2da9567734e5e": [
@@ -9147,9 +9121,6 @@
   "32f0bf2767460473": "Recharger l’app",
   "636ff2633ab8e813": "Utiliser le frontend intégré",
   "e1ee7933d7e81c9e": "Rapport d’erreur",
-  "dc51ec5b41e61ba0": "Accueil",
-  "a1c2e064ead9e88d": "Impossible de démarrer un nouveau fil",
-  "c9f0735ef91f895b": "Le projet est toujours disponible. Essayez de rouvrir le brouillon.",
   "b3036052b23a9f21": "Impossible d’ouvrir le lien",
   "967eb96bfc72256f": ["Reconnectez ", ["label"], " pour configurer ses fournisseurs."],
   "e005ab50ede7a5e6": "Connectez un environnement pour configurer ses fournisseurs.",
@@ -13624,7 +13595,6 @@
   "6d3317b4cf8f0db7": "Récupérer",
   "904fe8fd1930af4f": "L’ouvrir à nouveau",
   "7e9bfc5116140d9e": "Utiliser sans projet",
-  "27642c7640321f3b": "Impossible d’ouvrir le prompt lié",
   "261991dd979b4b5a": "Impossible de copier le lien du prompt",
   "c677c4eeee78cf78": "Ce prompt contenait des caractères cachés, il est peut-être malveillant",
   "19abc2b1ac4dbf6e": "Prompt ajouté depuis un lien",
@@ -23636,5 +23606,13 @@
   "73183af38d972cb3": "Connectez-vous au serveur de cet ordinateur pour voir son organisation.",
   "f0192b4bb4a6addd": "mon nom nom affiché rôle compte moi renommer",
   "81fdd98a66258a6c": "entreprise équipe nom logo renommer marque",
-  "b595d2952bfe8693": "personnes inviter équipe administrateur membre rôle retirer utilisateurs"
+  "b595d2952bfe8693": "personnes inviter équipe administrateur membre rôle retirer utilisateurs",
+  "b69496a92e1da529": "Retour au tableau de bord",
+  "ebbde66c93038383": "Ajoutez un projet pour y démarrer une session.",
+  "bafbb077156f49a7": "Ouvrir les projets",
+  "b1ca9652ec2755ea": "Aucun fournisseur n’est prêt à exécuter une session.",
+  "8b5a0fe49cc5b60c": "Que doit faire l’agent ?",
+  "67bf73f43ec29248": ["Démarrée : ", ["title"]],
+  "e233249b7b56b90d": "Démarrer la session",
+  "badf22df6ed4c1ed": "Inviter un membre"
 }

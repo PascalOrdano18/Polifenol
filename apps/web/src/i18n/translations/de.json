@@ -7406,36 +7406,10 @@
   "99020a2649fd8ba8": "Gib uns einen Stern auf GitHub und lass es uns wissen!",
   "0bd1b8f50cb4b363": "Stern auf GitHub",
   "a9c009ddc444e832": "Verwerfen",
-  "6df5a5badc04a75a": "Dieser Computer ist aus",
-  "ae659281075cedc6": "Kein Computer verbunden",
-  "3ad17519c118edf8": "Schalte ihn wieder ein oder verbinde einen anderen Computer.",
-  "1fa714c0c7855545": "Deine Agenten laufen auf deinem Computer.",
-  "5ba39b13f1bfe4f5": "Deine Agenten laufen auf deinem Computer. Starte dort zuerst T3 Code.",
   "0e2f68b7c6915c72": "Umgebungen öffnen",
   "6b4bbecf3df324fa": "Anmeldung wiederholen",
   "83be7aade7ff6360": "Angemeldet",
   "ec21b232e0eacd4a": "Anmelden",
-  "665d27df5960e6b2": "Warte auf deinen Computer…",
-  "c65de112b48a66ed": "Kopplungslink hinzufügen",
-  "bc8ab792af1d656f": "Auf deinem Computer ausführen:",
-  "0ba14e4e920cfa00": "Oder lade die Desktop-App herunter",
-  "0e79b7a6508a6286": "Dann",
-  "363b9991fa23d36b": [
-    "Überspringe die Installation, wenn du ",
-    {
-      "t": "code",
-      "i": 1,
-      "c": "t3"
-    },
-    " bereits hast. Wenn",
-    " ",
-    {
-      "t": "code",
-      "i": 2,
-      "c": "t3"
-    },
-    " nach der Installation nicht gefunden wird, füge den Ordner, den das Installationsprogramm nennt, zu deinem PATH hinzu."
-  ],
   "ba27e7c4e7a7e907": "Tastenkürzel-Datei kann nicht geöffnet werden",
   "36c667ef3056f8c7": "Unbekannter Fehler beim Öffnen der Datei.",
   "72a2da9567734e5e": [
@@ -9178,9 +9152,6 @@
   "32f0bf2767460473": "App neu laden",
   "636ff2633ab8e813": "Mitgeliefertes Frontend verwenden",
   "e1ee7933d7e81c9e": "Fehlerbericht",
-  "dc51ec5b41e61ba0": "Start",
-  "a1c2e064ead9e88d": "Neuer Thread konnte nicht gestartet werden",
-  "c9f0735ef91f895b": "Das Projekt ist noch verfügbar. Versuche, den Entwurf erneut zu öffnen.",
   "b3036052b23a9f21": "Der Link konnte nicht geöffnet werden",
   "967eb96bfc72256f": ["Verbinde ", ["label"], " neu, um die Anbieter einzurichten."],
   "e005ab50ede7a5e6": "Verbinde eine Umgebung, um ihre Anbieter einzurichten.",
@@ -13693,7 +13664,6 @@
   "6d3317b4cf8f0db7": "Auschecken",
   "904fe8fd1930af4f": "Erneut öffnen",
   "7e9bfc5116140d9e": "Ohne Projekt verwenden",
-  "27642c7640321f3b": "Der verlinkte Prompt konnte nicht geöffnet werden",
   "261991dd979b4b5a": "Der Prompt-Link konnte nicht kopiert werden",
   "c677c4eeee78cf78": "Dieser Prompt enthielt versteckte Zeichen und ist möglicherweise bösartig",
   "19abc2b1ac4dbf6e": "Prompt aus einem Link hinzugefügt",
@@ -23594,5 +23564,13 @@
   "73183af38d972cb3": "Verbinde dich mit dem Server dieses Computers, um seine Organisation zu sehen.",
   "f0192b4bb4a6addd": "mein Name Anzeigename Rolle Konto ich umbenennen",
   "81fdd98a66258a6c": "Firma Team Name Logo umbenennen Marke",
-  "b595d2952bfe8693": "Personen einladen Team Admin Mitglied Rolle entfernen Benutzer"
+  "b595d2952bfe8693": "Personen einladen Team Admin Mitglied Rolle entfernen Benutzer",
+  "b69496a92e1da529": "Zurück zum Dashboard",
+  "ebbde66c93038383": "Füge ein Projekt hinzu, um darin eine Sitzung zu starten.",
+  "bafbb077156f49a7": "Projekte öffnen",
+  "b1ca9652ec2755ea": "Kein Anbieter ist bereit, eine Sitzung auszuführen.",
+  "8b5a0fe49cc5b60c": "Was soll der Agent tun?",
+  "67bf73f43ec29248": ["Gestartet: ", ["title"]],
+  "e233249b7b56b90d": "Sitzung starten",
+  "badf22df6ed4c1ed": "Mitglied einladen"
 }
