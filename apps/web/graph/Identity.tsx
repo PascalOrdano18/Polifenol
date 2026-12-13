@@ -44,6 +44,7 @@ import {
   FlaskConical,
   Layers,
   Network,
+  Newspaper,
   Rocket,
   ShieldCheck,
   Workflow,
@@ -97,6 +98,7 @@ const logos: Record<string, string> = {
   Figma: figma,
 };
 const icons: Record<string, LucideIcon> = {
+  Feed: Newspaper,
   Product: Boxes,
   Planner: ClipboardList,
   Researcher: FileSearch,

@@ -71,3 +71,10 @@ it("gives an agent a mailbox on its first email grant and removes it with its la
   expect(granted.email).toEqual({ address: "fixer", recipients: ["*@acme.com"], read: false });
   expect(applyGrant(granted, "email:send:*@acme.com", false).email).toBeNull();
 });
+
+it("grants asking in the feed without granting plain posts", () => {
+  const asking = applyGrant(agent, "feed:ask:*", true);
+  expect(asking.feed).toEqual({ post: false, ask: true });
+  expect(grantsOf(asking)).toContain("feed:ask:*");
+  expect(grantsOf(asking)).not.toContain("feed:post:*");
+});

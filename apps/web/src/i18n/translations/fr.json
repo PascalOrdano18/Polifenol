@@ -23786,5 +23786,8 @@
   "f932f388907dace5": "Vérifications réussies",
   "2a9208d614854a21": "Adds the project",
   "5452d344f16246dc": "Everyone who can open its agent graph sees the chats open on this machine: title, project, model and state. Messages stay here.",
-  "5f6e43fdbafe9a3b": "Send them this link. If they have T3 Code on their computer, they should paste it under Connect to cloud on the agent graph there instead of opening it. It works once, on one device, and expires in 7 days."
+  "5f6e43fdbafe9a3b": "Send them this link. If they have T3 Code on their computer, they should paste it under Connect to cloud on the agent graph there instead of opening it. It works once, on one device, and expires in 7 days.",
+  "e9786b99843d3afd": "Publier des nouvelles dans le fil",
+  "767dbe59bd9c3c0b": "Demander des décisions dans le fil",
+  "d410bd96f2c044d6": "Fil"
 }
