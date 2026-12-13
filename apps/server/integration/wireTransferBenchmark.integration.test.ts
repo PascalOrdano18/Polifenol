@@ -67,6 +67,7 @@ import {
   type VcsStatusRemoteResult,
   type VcsStatusStreamEvent,
   type WsSubscribeServerConfigRpc,
+  OWNER_MEMBER_ID,
 } from "@t3tools/contracts";
 import * as FeatureFlags from "@t3tools/shared/FeatureFlags";
 import { KEYBINDINGS_DEFAULTS_DIGEST } from "@t3tools/shared/keybindings";
@@ -96,6 +97,7 @@ import * as HttpApiBuilder from "effect/http-api/HttpApiBuilder";
 import * as AssetSigner from "../src/assets/AssetSigner.ts";
 import * as WorkspacePreviewRevisions from "../src/assets/WorkspacePreviewRevisions.ts";
 import * as EnvironmentAuth from "../src/auth/EnvironmentAuth.ts";
+import * as MemberService from "../src/auth/MemberService.ts";
 import * as PairingGrantStore from "../src/auth/PairingGrantStore.ts";
 import * as ServerSecretStore from "../src/auth/ServerSecretStore.ts";
 import * as SessionStore from "../src/auth/SessionStore.ts";
@@ -1524,10 +1526,12 @@ const runModeBenchmark = Effect.fn("wireBench.runModeBenchmark")(function* (
             Effect.succeed({
               sessionId: AuthSessionId.make(`wire-bench-${mode}`),
               subject: sessionSubject,
+              memberId: OWNER_MEMBER_ID,
               method: "bearer-access-token",
               scopes: [...AuthEnvironmentScope.literals],
             }),
         }),
+        Layer.mock(MemberService.MemberService)({}),
         Layer.mock(SessionStore.SessionStore)({
           cookieName: "wire-bench-session",
           legacyCookieName: undefined,

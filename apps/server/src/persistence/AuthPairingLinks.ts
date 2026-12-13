@@ -7,7 +7,7 @@ import * as Schema from "effect/Schema";
 import * as SqlClient from "effect/sql/SqlClient";
 import * as SqlSchema from "effect/sql/SqlSchema";
 
-import { AuthClientMetadata, AuthEnvironmentScopes } from "@t3tools/contracts";
+import { AuthClientMetadata, AuthEnvironmentScopes, MemberId } from "@t3tools/contracts";
 
 import {
   type AuthPairingLinkRepositoryError,
@@ -41,6 +41,8 @@ export const AuthPairingLinkRecord = Schema.Struct({
   requiresConnectApproval: SqliteFlag,
   connectApproved: SqliteFlag,
   requestedClient: Schema.NullOr(Schema.fromJsonString(AuthClientMetadata)),
+  /** The member a session redeemed from this link acts for; null for the owner. */
+  memberId: Schema.NullOr(MemberId),
 });
 export type AuthPairingLinkRecord = typeof AuthPairingLinkRecord.Type;
 
@@ -53,6 +55,7 @@ export const CreateAuthPairingLinkInput = Schema.Struct({
   label: Schema.NullOr(Schema.String),
   proofKeyThumbprint: Schema.NullOr(Schema.String),
   requiresConnectApproval: Schema.optionalKey(Schema.Boolean),
+  memberId: Schema.optionalKey(MemberId),
   createdAt: Schema.DateTimeUtcFromString,
   expiresAt: Schema.DateTimeUtcFromString,
 });
@@ -110,6 +113,12 @@ export const RevokeUnspentByProofKeyInput = Schema.Struct({
 });
 export type RevokeUnspentByProofKeyInput = typeof RevokeUnspentByProofKeyInput.Type;
 
+export const RevokeUnspentByMemberInput = Schema.Struct({
+  memberId: MemberId,
+  revokedAt: Schema.DateTimeUtcFromString,
+});
+export type RevokeUnspentByMemberInput = typeof RevokeUnspentByMemberInput.Type;
+
 export const RecordConnectRequestClientInput = Schema.Struct({
   id: Schema.String,
   client: Schema.fromJsonString(AuthClientMetadata),
@@ -131,6 +140,7 @@ const AuthPairingLinkRawDbRow = Schema.Struct({
   requiresConnectApproval: Schema.Unknown,
   connectApproved: Schema.Unknown,
   requestedClient: Schema.Unknown,
+  memberId: Schema.Unknown,
 });
 
 const decodeAuthPairingLinkDbRow = Schema.decodeUnknownEffect(AuthPairingLinkRecord);
@@ -167,6 +177,9 @@ export class AuthPairingLinkRepository extends Context.Service<
     readonly revokeUnspentByProofKey: (
       input: RevokeUnspentByProofKeyInput,
     ) => Effect.Effect<ReadonlyArray<string>, AuthPairingLinkRepositoryError>;
+    readonly revokeUnspentByMember: (
+      input: RevokeUnspentByMemberInput,
+    ) => Effect.Effect<ReadonlyArray<string>, AuthPairingLinkRepositoryError>;
   }
 >()("t3/persistence/AuthPairingLinks/AuthPairingLinkRepository") {}
 
@@ -202,6 +215,7 @@ export const make = Effect.gen(function* () {
           label,
           proof_key_thumbprint,
           requires_connect_approval,
+          member_id,
           created_at,
           expires_at,
           consumed_at,
@@ -216,6 +230,7 @@ export const make = Effect.gen(function* () {
           ${input.label},
           ${input.proofKeyThumbprint},
           ${input.requiresConnectApproval ? 1 : 0},
+          ${input.memberId ?? null},
           ${input.createdAt},
           ${input.expiresAt},
           NULL,
@@ -286,7 +301,8 @@ export const make = Effect.gen(function* () {
             SELECT 1 FROM auth_connect_devices
             WHERE auth_connect_devices.proof_key_thumbprint = auth_pairing_links.proof_key_thumbprint
           ) AS "connectApproved",
-          requested_client_json AS "requestedClient"
+          requested_client_json AS "requestedClient",
+          member_id AS "memberId"
       `,
   });
 
@@ -312,7 +328,8 @@ export const make = Effect.gen(function* () {
             SELECT 1 FROM auth_connect_devices
             WHERE auth_connect_devices.proof_key_thumbprint = auth_pairing_links.proof_key_thumbprint
           ) AS "connectApproved",
-          requested_client_json AS "requestedClient"
+          requested_client_json AS "requestedClient",
+          member_id AS "memberId"
         FROM auth_pairing_links
         WHERE revoked_at IS NULL
           AND consumed_at IS NULL
@@ -364,7 +381,8 @@ export const make = Effect.gen(function* () {
             SELECT 1 FROM auth_connect_devices
             WHERE auth_connect_devices.proof_key_thumbprint = auth_pairing_links.proof_key_thumbprint
           ) AS "connectApproved",
-          requested_client_json AS "requestedClient"
+          requested_client_json AS "requestedClient",
+          member_id AS "memberId"
         FROM auth_pairing_links
         WHERE credential = ${credential}
       `,
@@ -388,7 +406,8 @@ export const make = Effect.gen(function* () {
         SELECT 1 FROM auth_connect_devices
         WHERE auth_connect_devices.proof_key_thumbprint = auth_pairing_links.proof_key_thumbprint
       ) AS "connectApproved",
-      requested_client_json AS "requestedClient"
+      requested_client_json AS "requestedClient",
+          member_id AS "memberId"
     FROM auth_pairing_links
   `;
 
@@ -509,6 +528,33 @@ export const make = Effect.gen(function* () {
         RETURNING id AS "id"
       `,
   });
+
+  const revokeUnspentByMemberRows = SqlSchema.findAll({
+    Request: RevokeUnspentByMemberInput,
+    Result: Schema.Struct({ id: Schema.String }),
+    execute: ({ memberId, revokedAt }) =>
+      sql`
+        UPDATE auth_pairing_links
+        SET revoked_at = ${revokedAt}
+        WHERE member_id = ${memberId}
+          AND revoked_at IS NULL
+          AND consumed_at IS NULL
+        RETURNING id AS "id"
+      `,
+  });
+
+  const revokeUnspentByMember: AuthPairingLinkRepository["Service"]["revokeUnspentByMember"] = (
+    input,
+  ) =>
+    revokeUnspentByMemberRows(input).pipe(
+      Effect.mapError(
+        toPersistenceSqlOrDecodeError(
+          "AuthPairingLinkRepository.revokeUnspentByMember:query",
+          "AuthPairingLinkRepository.revokeUnspentByMember:decodeRows",
+        ),
+      ),
+      Effect.map((rows) => rows.map((row) => row.id)),
+    );
 
   const revokeUnspentByProofKey: AuthPairingLinkRepository["Service"]["revokeUnspentByProofKey"] = (
     input,
@@ -633,6 +679,7 @@ export const make = Effect.gen(function* () {
     findPendingConnect,
     recordConnectRequestClient,
     revokeUnspentByProofKey,
+    revokeUnspentByMember,
   } satisfies AuthPairingLinkRepository["Service"];
 });
 

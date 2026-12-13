@@ -294,6 +294,7 @@ import * as DefectReporter from "./observability/DefectReporter.ts";
 import * as EventLoopMonitor from "./observability/EventLoopMonitor.ts";
 import * as BackgroundPolicy from "./background/BackgroundPolicy.ts";
 import * as EnvironmentAuth from "./auth/EnvironmentAuth.ts";
+import * as MemberService from "./auth/MemberService.ts";
 import { requiredScopeForDeviceList, rpcAuthorizationError } from "./auth/RpcAuthorization.ts";
 import * as RpcAuthorization from "./auth/RpcAuthorization.ts";
 import { RpcInstrumentation, rpcInstrumentationLayer } from "./observability/RpcInstrumentation.ts";
@@ -2195,6 +2196,7 @@ export const layerWsRpc = (
         ),
       );
       const serverAuth = yield* EnvironmentAuth.EnvironmentAuth;
+      const members = yield* MemberService.MemberService;
       const sourceControlDiscovery = yield* SourceControlDiscovery.SourceControlDiscovery;
       const secretCheck = yield* SecretCheck.SecretCheck;
       const otlpEndpointCheck = yield* OtlpEndpointCheck.OtlpEndpointCheck;
@@ -3637,6 +3639,16 @@ export const layerWsRpc = (
         [WS_METHODS.serverReclaimDatabaseSpace]: () => databaseStorage.requestReclaim,
         [WS_METHODS.peerLinksList]: (_input) =>
           peerLinks.list.pipe(Effect.map((links) => ({ links }))),
+        [WS_METHODS.membersList]: (_input) =>
+          members.list.pipe(Effect.map((list) => ({ members: list, me: currentSession.memberId }))),
+        [WS_METHODS.membersMe]: (_input) => members.get(currentSession.memberId),
+        [WS_METHODS.membersInvite]: (input) => members.invite(input, currentSession.scopes),
+        [WS_METHODS.membersUpdate]: (input) => members.update(input),
+        [WS_METHODS.membersRemove]: ({ memberId }) => members.remove(memberId),
+        [WS_METHODS.subscribeMembers]: (_input) =>
+          members.snapshots.pipe(
+            Stream.map((list) => ({ members: list, me: currentSession.memberId })),
+          ),
         [WS_METHODS.peerLinksNames]: (_input) =>
           peerLinks.names.pipe(Effect.map((links) => ({ links }))),
         [WS_METHODS.peerLinksLink]: (input) => peerLinks.link(input),

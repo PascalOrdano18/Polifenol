@@ -87,4 +87,5 @@ export type MembersRemoveInput = typeof MembersRemoveInput.Type;
 export class MemberError extends Schema.TaggedError<MemberError>()("MemberError", {
   reason: Schema.Literals(["not_found", "removed", "owner", "storage", "pairing"]),
   message: Schema.String,
+  cause: Schema.optionalKey(Schema.Defect()),
 }) {}

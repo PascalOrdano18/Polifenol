@@ -287,6 +287,12 @@ const RPC_AGGREGATES = {
   [WS_METHODS.subscribeServerConfig]: "server",
   [WS_METHODS.subscribeServerLifecycle]: "server",
   [WS_METHODS.subscribeAuthAccess]: "auth",
+  [WS_METHODS.subscribeMembers]: "auth",
+  [WS_METHODS.membersList]: "auth",
+  [WS_METHODS.membersMe]: "auth",
+  [WS_METHODS.membersInvite]: "auth",
+  [WS_METHODS.membersUpdate]: "auth",
+  [WS_METHODS.membersRemove]: "auth",
 } as const satisfies Readonly<Record<WsRpcMethod, string>>;
 
 const RPC_SPAN_PREFIX = "ws.rpc";

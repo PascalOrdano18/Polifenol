@@ -6,6 +6,7 @@ import {
   type AuthEnvironmentScope,
   type AuthMcpClientAccess,
   type AuthPairingLink,
+  type MemberId,
   mcpApprovalCode,
   PAIRING_CODE_ALPHABET,
   PAIRING_CODE_LENGTH,
@@ -40,6 +41,8 @@ export interface BootstrapGrant {
   readonly subject: string;
   readonly label?: string;
   readonly proofKeyThumbprint?: string;
+  /** Absent for grants made for no one in particular, whose sessions act for the owner. */
+  readonly memberId?: MemberId;
   readonly expiresAt: DateTime.DateTime;
 }
 
@@ -132,6 +135,18 @@ export class PairingLinkRevokeError extends Schema.TaggedError<PairingLinkRevoke
   }
 }
 
+export class MemberPairingLinksRevokeError extends Schema.TaggedError<MemberPairingLinksRevokeError>()(
+  "MemberPairingLinksRevokeError",
+  {
+    memberId: Schema.String,
+    cause: Schema.Defect(),
+  },
+) {
+  override get message(): string {
+    return `Failed to revoke the pairing links of member '${this.memberId}'.`;
+  }
+}
+
 export class PairingCredentialIssueError extends Schema.TaggedError<PairingCredentialIssueError>()(
   "PairingCredentialIssueError",
   {
@@ -206,6 +221,7 @@ export class BootstrapCredentialLookupError extends Schema.TaggedError<Bootstrap
 export const BootstrapCredentialInternalError = Schema.Union([
   ActivePairingLinksLoadError,
   PairingLinkRevokeError,
+  MemberPairingLinksRevokeError,
   PairingCredentialIssueError,
   PairingCredentialRandomGenerationError,
   BootstrapCredentialConsumeError,
@@ -258,6 +274,7 @@ export class PairingGrantStore extends Context.Service<
       readonly mcpApproval?: AuthMcpClientAccess;
       /** Spendable only after someone trusts `proofKeyThumbprint` as a T3 Connect device. */
       readonly requiresConnectApproval?: boolean;
+      readonly memberId?: MemberId;
     }) => Effect.Effect<IssuedBootstrapCredential, BootstrapCredentialInternalError>;
     /** A device's open or denied request, reused so retries keep one request and one code. */
     readonly findPendingConnect: (
@@ -295,6 +312,10 @@ export class PairingGrantStore extends Context.Service<
     >;
     readonly streamChanges: Stream.Stream<BootstrapCredentialChange>;
     readonly revoke: (id: string) => Effect.Effect<boolean, BootstrapCredentialInternalError>;
+    /** Revokes every unspent link that would sign a device in as this member. */
+    readonly revokeByMember: (
+      memberId: MemberId,
+    ) => Effect.Effect<number, BootstrapCredentialInternalError>;
     readonly consume: (
       credential: string,
       input?: {
@@ -455,6 +476,17 @@ const make = Effect.gen(function* () {
     },
   );
 
+  const revokeByMember: PairingGrantStore["Service"]["revokeByMember"] = Effect.fn(
+    "PairingGrantStore.revokeByMember",
+  )(function* (memberId) {
+    const revokedAt = yield* DateTime.now;
+    const ids = yield* pairingLinks
+      .revokeUnspentByMember({ memberId, revokedAt })
+      .pipe(Effect.mapError((cause) => new MemberPairingLinksRevokeError({ memberId, cause })));
+    yield* Effect.forEach(ids, emitRemoved, { discard: true });
+    return ids.length;
+  });
+
   const issueOneTimeToken: PairingGrantStore["Service"]["issueOneTimeToken"] = Effect.fn(
     "PairingGrantStore.issueOneTimeToken",
   )(function* (input) {
@@ -495,6 +527,7 @@ const make = Effect.gen(function* () {
         label: input?.label ?? null,
         proofKeyThumbprint: input?.proofKeyThumbprint ?? null,
         ...(input?.requiresConnectApproval ? { requiresConnectApproval: true } : {}),
+        ...(input?.memberId ? { memberId: input.memberId } : {}),
         createdAt: now,
         expiresAt: expiresAt,
       })
@@ -670,6 +703,7 @@ const make = Effect.gen(function* () {
           ...(consumed.value.proofKeyThumbprint
             ? { proofKeyThumbprint: consumed.value.proofKeyThumbprint }
             : {}),
+          ...(consumed.value.memberId ? { memberId: consumed.value.memberId } : {}),
           expiresAt: consumed.value.expiresAt,
         } satisfies BootstrapGrant;
       }
@@ -859,6 +893,7 @@ const make = Effect.gen(function* () {
       return Stream.fromPubSub(changesPubSub);
     },
     revoke,
+    revokeByMember,
     consume,
   });
 });

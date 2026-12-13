@@ -1,6 +1,11 @@
 import * as NodePlatformCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
-import { AuthAdministrativeClientScopes, connectDeviceVerificationCode } from "@t3tools/contracts";
+import {
+  AuthAccessWriteScope,
+  AuthAdministrativeClientScopes,
+  connectDeviceVerificationCode,
+  OWNER_MEMBER_ID,
+} from "@t3tools/contracts";
 import { expect, it } from "@effect/vitest";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
@@ -13,6 +18,7 @@ import { makeDpopKey } from "./dpop.testkit.ts";
 import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
 import * as EnvironmentAuth from "./EnvironmentAuth.ts";
+import * as MemberService from "./MemberService.ts";
 import * as PairingGrantStore from "./PairingGrantStore.ts";
 
 import * as ServerSecretStore from "./ServerSecretStore.ts";
@@ -717,7 +723,47 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodePlatformCrypto.layer))(
 
         expect(verified.scopes).toEqual(AuthAdministrativeClientScopes);
         expect(verified.subject).toBe("administrative-bootstrap");
+        expect(verified.memberId).toBe(OWNER_MEMBER_ID);
       }).pipe(Effect.provide(layerEnvironmentAuth())),
+    );
+
+    it.effect("signs an invited device in as its member, with that member's role", () =>
+      Effect.gen(function* () {
+        const serverAuth = yield* EnvironmentAuth.EnvironmentAuth;
+        const sessions = yield* SessionStore.SessionStore;
+        const members = yield* MemberService.MemberService;
+
+        const invite = yield* members.invite(
+          { displayName: "Ada", role: "member" },
+          AuthAdministrativeClientScopes,
+        );
+        const exchanged = yield* serverAuth.createBrowserSession(
+          invite.credential,
+          requestMetadata,
+        );
+        const request = makeCookieRequest(sessions.cookieName, exchanged.sessionToken);
+        const asMember = yield* serverAuth.authenticateHttpRequest(request);
+        expect(asMember.memberId).toBe(invite.member.id);
+        expect(asMember.scopes).not.toContain(AuthAccessWriteScope);
+
+        yield* members.update({ memberId: invite.member.id, role: "admin" });
+        expect((yield* serverAuth.authenticateHttpRequest(request)).scopes).toContain(
+          AuthAccessWriteScope,
+        );
+
+        const unspent = yield* members.invite(
+          { memberId: invite.member.id },
+          AuthAdministrativeClientScopes,
+        );
+        yield* members.remove(invite.member.id);
+        expect((yield* Effect.flip(serverAuth.authenticateHttpRequest(request)))._tag).toBe(
+          "ServerAuthInvalidCredentialError",
+        );
+        expect(
+          (yield* Effect.flip(serverAuth.createBrowserSession(unspent.credential, requestMetadata)))
+            ._tag,
+        ).toBe("ServerAuthInvalidCredentialError");
+      }).pipe(Effect.provide(MemberService.layer.pipe(Layer.provideMerge(layerEnvironmentAuth())))),
     );
 
     it.effect(
