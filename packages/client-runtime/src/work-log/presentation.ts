@@ -92,6 +92,8 @@ export function contextCompactionLabel(item: CompactionLabelItem, resolve: M = m
 
 export interface WorkLogPresentationEntry {
   readonly questionAnswer?: import("@t3tools/contracts").UserInputAttachmentAnswerPayload;
+  /** The member who answered this question or approval. */
+  readonly respondedByMemberId?: import("@t3tools/contracts").MemberId;
   readonly id: string;
   readonly createdAt: string;
   readonly label: string;

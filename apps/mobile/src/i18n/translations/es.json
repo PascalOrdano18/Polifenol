@@ -14175,5 +14175,6 @@
   "0c4be7438a3bdded": "Estas funciones pueden cambiar o desaparecer en cualquier actualización.",
   "7d2f836f6eff012a": "Pueden fallar",
   "a5c40a364c408a84": "Algunas actúan sobre tus hilos y máquinas, así que espera algún que otro fallo.",
-  "d0a912f64f4ba86f": "Tú decides"
+  "d0a912f64f4ba86f": "Tú decides",
+  "b3d14fe0d5a4e374": ["Respondida por ", ["name"]]
 }

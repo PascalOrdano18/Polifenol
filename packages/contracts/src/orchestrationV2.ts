@@ -2201,6 +2201,8 @@ function turnItemSchema<T extends Schema.DateTimeUtc | Schema.DateTimeUtcFromStr
       questions: Schema.Array(OrchestrationV2UserInputQuestion),
       questionAnswer: Schema.optional(UserInputAttachmentAnswerPayload),
       responseMode: Schema.optional(Schema.Literal("message")),
+      /** The member who answered, when a member's session did. */
+      respondedByMemberId: Schema.optional(MemberId),
     }),
     Schema.Struct({
       ...base,
@@ -2250,6 +2252,8 @@ function turnItemSchema<T extends Schema.DateTimeUtc | Schema.DateTimeUtcFromStr
       appName: Schema.optional(Schema.String),
       pushHooks: Schema.optional(ProviderApprovalPushHooks),
       options: Schema.optional(Schema.Array(ProviderApprovalOption)),
+      /** The member who answered, when a member's session did. */
+      respondedByMemberId: Schema.optional(MemberId),
     }),
     Schema.Struct({
       ...base,

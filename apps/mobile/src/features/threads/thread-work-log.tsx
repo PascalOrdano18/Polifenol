@@ -1,5 +1,6 @@
 import { ProviderIcon } from "../../components/ProviderIcon";
 import { Button } from "../../components/ui/Button";
+import { MemberAnsweredBy } from "./MemberMessageName";
 import { ProposedPlanCard } from "./ProposedPlanCard";
 import {
   WorkLogLabel,
@@ -1408,6 +1409,10 @@ const ThreadWorkLogRow = function ThreadWorkLogRow(
                 >
                   {answerPreview}
                 </Text>
+                <MemberAnsweredBy
+                  environmentId={props.environmentId}
+                  memberId={row.workEntry.respondedByMemberId}
+                />
               </View>
             ) : (
               <WorkLogLabel

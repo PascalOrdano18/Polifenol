@@ -13180,6 +13180,11 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
                   },
                 }
               : {}),
+            ...(command.senderMemberId !== undefined &&
+            (approvalTurnItem.type === "user_input_request" ||
+              approvalTurnItem.type === "approval_request")
+              ? { respondedByMemberId: command.senderMemberId }
+              : {}),
             status: resolvedNodeStatus,
             completedAt: now,
             updatedAt: now,
@@ -13230,6 +13235,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           attachments: Object.values(command.attachmentsByQuestionId ?? {}).flat(),
           createdBy: "user" as const,
           creationSource: "server" as const,
+          ...replyMember,
           dispatchMode,
         };
         yield* dispatchMessage(answer, events, effects);
