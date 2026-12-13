@@ -23362,5 +23362,9 @@
   "fb976abe5b22bbe6": "Tasks",
   "0c66be22365ace69": "Organization",
   "7047d8eae31d39d7": "Agent permissions",
-  "73faa0637b446773": "The Orchestrator needs access to this graph on its server."
+  "73faa0637b446773": "The Orchestrator needs access to this graph on its server.",
+  "3c0542507815298b": "Pause demo",
+  "db1a415a76673ea5": "Play demo",
+  "fe2705a1000b4615": "Demo",
+  "38e1efa0e1e78722": "Hide demo"
 }

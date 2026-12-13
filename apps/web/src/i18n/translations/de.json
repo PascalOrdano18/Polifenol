@@ -23732,5 +23732,9 @@
   "fb976abe5b22bbe6": "Aufgaben",
   "0c66be22365ace69": "Organisation",
   "7047d8eae31d39d7": "Agentenberechtigungen",
-  "73faa0637b446773": "Der Orchestrator benötigt auf seinem Server Zugriff auf diesen Graphen."
+  "73faa0637b446773": "Der Orchestrator benötigt auf seinem Server Zugriff auf diesen Graphen.",
+  "3c0542507815298b": "Demo pausieren",
+  "db1a415a76673ea5": "Demo abspielen",
+  "fe2705a1000b4615": "Demo",
+  "38e1efa0e1e78722": "Demo ausblenden"
 }

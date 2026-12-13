@@ -25310,5 +25310,9 @@
   "fb976abe5b22bbe6": "Zadania",
   "0c66be22365ace69": "Organizacja",
   "7047d8eae31d39d7": "Uprawnienia agentów",
-  "73faa0637b446773": "Orchestrator potrzebuje dostępu do tego grafu na swoim serwerze."
+  "73faa0637b446773": "Orchestrator potrzebuje dostępu do tego grafu na swoim serwerze.",
+  "3c0542507815298b": "Wstrzymaj demo",
+  "db1a415a76673ea5": "Odtwórz demo",
+  "fe2705a1000b4615": "Demo",
+  "38e1efa0e1e78722": "Ukryj demo"
 }

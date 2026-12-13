@@ -85,7 +85,44 @@
   }
 }
 
+@keyframes graph-signal {
+  from {
+    stroke-dashoffset: 8;
+    opacity: 0;
+  }
+  15%,
+  82% {
+    opacity: 1;
+  }
+  to {
+    stroke-dashoffset: -100;
+    opacity: 0;
+  }
+}
+
+@keyframes graph-arrival {
+  from {
+    opacity: 0.25;
+    transform: translateY(3px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
 @layer components {
+  .factory-graph .graph-signal {
+    opacity: 0;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .factory-graph .graph-signal {
+      animation: graph-signal 1.8s ease-in-out;
+    }
+    .factory-graph :is(.graph-change, .graph-pull) {
+      animation: graph-arrival 320ms ease-out;
+    }
+  }
   .factory-graph {
     /* The chat's desktop gutters normally assume the full window. */
     .orchestrator-chat .chat-composer-lane,
@@ -129,6 +166,9 @@
         outline-color 180ms ease-out,
         scale 180ms ease-out,
         box-shadow 180ms ease-out;
+    }
+    .node-tile[data-running="true"] .node-mark {
+      box-shadow: 0 0 14px color-mix(in srgb, var(--node-color) 23%, transparent);
     }
     .node-name {
       color: var(--color-ink);

@@ -1,6 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import type { FactoryFlowType, FactoryPosition, ThreadId } from "@t3tools/contracts";
-import { fileDisplayName } from "@t3tools/shared/path";
+import type { FactoryFlowType, FactoryPosition } from "@t3tools/contracts";
 import {
   ArrowLeft,
   ArrowLeftRight,
@@ -18,8 +17,8 @@ import {
   Zap,
   type LucideIcon,
 } from "lucide-react";
-import { Tooltip, TooltipPopup, TooltipTrigger } from "../src/components/ui/tooltip";
-import { useQuietThreadShell, useQuietThreadVisibleTurnItems } from "../src/state/entities";
+import { useQuietThreadShells } from "../src/state/entities";
+import { FileActivity, linkedPulls, LinkedPullBadge, type Sessions } from "./NodeActivity";
 import { agentWarning, useFactory, useProjectTitle } from "./context";
 import {
   agentName,
@@ -36,6 +35,12 @@ import {
   waitingOn,
 } from "./factory";
 import { Identity, IntegrationIcon, serviceMark } from "./Identity";
+import {
+  SampleActivity,
+  SampleControls,
+  useSampleActivity,
+  type SampleRun,
+} from "./SampleActivity";
 
 /** Every kind of arrow has to say here what it does. */
 export const flowKinds: Record<
@@ -368,6 +373,7 @@ function Wire({
   b,
   flow,
   label: name,
+  pulse,
   active,
   muted,
   curve,
@@ -378,6 +384,7 @@ function Wire({
   b: Placed;
   flow: Flow;
   label: string;
+  pulse: string | undefined;
   active: boolean;
   muted: boolean;
   curve: ReturnType<typeof route>;
@@ -392,7 +399,7 @@ function Wire({
     <g
       className="wire cursor-pointer outline-none"
       data-active={active}
-      opacity={(muted ? 0.08 : 0.55) * Math.min(a.visibility, b.visibility)}
+      opacity={(muted ? 0.08 : pulse ? 1 : 0.55) * Math.min(a.visibility, b.visibility)}
       onClick={open}
       role="button"
       tabIndex={0}
@@ -413,6 +420,19 @@ function Wire({
         fill="none"
         strokeDasharray={flow.type === "message" ? "5 5" : undefined}
       />
+      {!muted && pulse && (
+        <path
+          key={pulse}
+          className="graph-signal pointer-events-none"
+          d={path}
+          pathLength={100}
+          fill="none"
+          stroke="var(--color-accent)"
+          strokeWidth="2.5"
+          strokeLinecap="round"
+          strokeDasharray="8 100"
+        />
+      )}
       {space > width + 35 && (
         <g
           transform={arrow(Math.abs(a.x - b.x) < Math.abs(a.y - b.y) * 0.45 ? 32 : width / 2 + 12)}
@@ -456,39 +476,6 @@ function Wire({
   );
 }
 
-function FileActivity({ threadId }: { threadId: ThreadId }) {
-  const { environmentId } = useFactory();
-  const ref = { environmentId, threadId };
-  const runId = useQuietThreadShell(ref)?.runtime?.activeRunId;
-  const items = useQuietThreadVisibleTurnItems(runId ? ref : null);
-  const change = items.findLast(
-    ({ item }) =>
-      item.type === "file_change" && item.runId === runId && item.status === "completed",
-  )?.item;
-  if (change?.type !== "file_change") return null;
-
-  const paths = change.changes?.length
-    ? change.changes.map((file) => file.path)
-    : [change.fileName];
-  return (
-    <span className="absolute top-full left-1/2 flex w-full -translate-x-1/2 flex-col items-center">
-      <span className="h-4 w-px bg-current opacity-50" />
-      <span className="flex max-w-full items-center gap-2 rounded-md bg-canvas px-2 py-1 font-mono text-[11px] font-semibold tabular-nums">
-        <Tooltip>
-          <TooltipTrigger render={<span className="truncate font-normal text-muted" />}>
-            {paths.map(fileDisplayName).join(", ")}
-          </TooltipTrigger>
-          <TooltipPopup variant="path">{paths.join("\n")}</TooltipPopup>
-        </Tooltip>
-        {change.additions !== undefined && <span className="text-accent">+{change.additions}</span>}
-        {change.deletions !== undefined && (
-          <span className="text-deletion">−{change.deletions}</span>
-        )}
-      </span>
-    </span>
-  );
-}
-
 function GraphNode({
   node,
   open,
@@ -499,6 +486,9 @@ function GraphNode({
   compact,
   movable,
   showActivity,
+  sample,
+  focus,
+  sessions,
 }: {
   node: Placed;
   open: () => void;
@@ -509,6 +499,9 @@ function GraphNode({
   compact: boolean;
   movable: boolean;
   showActivity: boolean;
+  sample: SampleRun | undefined;
+  focus: (agent: string) => void;
+  sessions: Sessions;
 }) {
   const factory = useFactory();
   const { graph, viewer } = factory;
@@ -518,20 +511,19 @@ function GraphNode({
   const project = useProjectTitle();
   const waiting = waitingIn(node);
   const mine = waitingOn(node, viewer).length > 0;
-  const status = nodeStatus(node);
+  const status = sample && !sample.merged ? "Running" : nodeStatus(node);
   const owner = members.find((agent) => agent.id === waiting[0]?.agent)?.owner;
   const working = node.kind === "chat" ? 0 : node.working;
   const warning = members.map((agent) => agentWarning(agent, factory)).find(Boolean);
-  // Reading turn items opens a live thread subscription. Only follow a visible, expanded leaf.
+  const pulls = muted ? [] : linkedPulls(node, factory.server, sessions);
+  // Subscribe to thread detail only on visible, expanded leaves.
   const thread =
     showActivity && !cluster && !muted
       ? node.runs.find(
-          (run) =>
-            run.environment === factory.server &&
-            run.thread &&
-            (run.state === "running" || run.state === "waiting" || run.state === "needs_you"),
+          (run) => run.environment === factory.server && run.thread && sessions.has(run.thread),
         )?.thread
       : undefined;
+  const session = thread && sessions.get(thread);
   const mark = serviceMark(node);
   const logos = integrations(graph, node)
     .map((id) => graph.definitions.services[id]!.name)
@@ -540,7 +532,7 @@ function GraphNode({
     );
   return (
     <div
-      className="graph-node absolute -translate-x-1/2 -translate-y-1/2 hover:z-10 focus-within:z-10"
+      className="graph-node group/node absolute -translate-x-1/2 -translate-y-1/2 hover:z-10 focus-within:z-10"
       style={{
         left: node.x,
         top: node.y,
@@ -557,6 +549,7 @@ function GraphNode({
       <button
         type="button"
         data-node={node.key}
+        data-running={status === "Running"}
         className={`node-tile relative flex size-full items-center gap-3 px-2 text-left ${movable ? "cursor-grab active:cursor-grabbing" : ""}`}
         aria-label={
           node.name +
@@ -620,14 +613,35 @@ function GraphNode({
             {working > 0 && working + " running"}
           </span>
         )}
-        {thread && <FileActivity threadId={thread} />}
       </button>
+      <div
+        className={`absolute top-full left-2 flex w-[calc(100%-1rem)] flex-col items-start gap-0.5 text-ink ${working > 0 ? "mt-3" : ""}`}
+      >
+        {sample && !muted && (
+          <SampleActivity
+            key={sample.number}
+            run={sample}
+            zoom={zoom}
+            focus={() => focus(sample.agent)}
+          />
+        )}
+        {pulls.length > 0 && <LinkedPullBadge pulls={pulls} expanded={showActivity} />}
+        {session && <FileActivity session={session} />}
+      </div>
     </div>
   );
 }
 
 export function FactoryMap({ place, scope, enter, selected, select, filters }: MapProps) {
-  const { graph, viewer, canEdit } = useFactory();
+  const { graph, viewer, canEdit, environmentId, server } = useFactory();
+  const activity = useSampleActivity(scope, filters.mine);
+  const samples = new Map<string, SampleRun>(activity.runs.map((run) => [run.agent, run]));
+  const shells = useQuietThreadShells();
+  const sessions = new Map(
+    shells
+      .filter((session) => session.environmentId === environmentId)
+      .map((session) => [session.id, session]),
+  );
   const canvas = useRef<HTMLDivElement>(null);
   const pointers = useRef(new Map<number, Point>());
   const moved = useRef(false);
@@ -681,14 +695,42 @@ export function FactoryMap({ place, scope, enter, selected, select, filters }: M
     landscape ? Math.min(1, width / 1220, height / 705) : Math.min(1, width / 462, height / 940),
   );
   const saved = graph.definitions.layout;
-  const nodes = layout(
-    graph.nodes,
-    scope,
-    drag ? { ...saved, [drag.key]: drag.position } : saved,
-    landscape ? width / fit : Math.min(820, width / fit),
-    height / fit,
-    view.zoom,
-  );
+  const layoutAt = (zoom: number) =>
+    layout(
+      graph.nodes,
+      scope,
+      drag ? { ...saved, [drag.key]: drag.position } : saved,
+      landscape ? width / fit : Math.min(820, width / fit),
+      height / fit,
+      zoom,
+    );
+  const nodes = layoutAt(view.zoom);
+  function focus(agent: string) {
+    const zoom = 3.5;
+    const node = layoutAt(zoom).find((item) => item.kind === "agent" && item.id === agent);
+    if (node) moveCamera({ zoom, x: -node.x * fit, y: -(node.y + 40) * fit }, true);
+  }
+  function pulse(flow: Flow) {
+    if (activity.playing) {
+      const outgoing = samples.get(flow.from);
+      const incoming = samples.get(flow.to);
+      if (incoming?.age === 0) return "start-" + incoming.number;
+      if (outgoing && [5, 12, 15].includes(outgoing.age))
+        return outgoing.number + "-" + outgoing.age;
+    }
+    if (flow.type !== "summon") return;
+    const parents = graph.agents.get(flow.from)?.runs;
+    for (const run of graph.agents.get(flow.to)?.runs ?? []) {
+      if (run.environment !== server || !run.thread || run.state !== "running") continue;
+      const session = sessions.get(run.thread);
+      const parent = session?.delegatedFrom;
+      if (
+        parent?.environmentId === environmentId &&
+        parents?.some((item) => item.environment === server && item.thread === parent.threadId)
+      )
+        return run.id;
+    }
+  }
   const links = linkNodes(graph, nodes);
   const [hover, setHover] = useState<string | null>(null);
   const small = width < 960 || height < 560;
@@ -844,6 +886,7 @@ export function FactoryMap({ place, scope, enter, selected, select, filters }: M
                   a={a}
                   b={b}
                   flow={flow}
+                  pulse={pulse(flow)}
                   label={agentName(graph, flow.from) + " → " + agentName(graph, flow.to)}
                   active={
                     hover
@@ -869,11 +912,14 @@ export function FactoryMap({ place, scope, enter, selected, select, filters }: M
             <GraphNode
               key={node.key}
               node={node}
+              sessions={sessions}
+              sample={node.members.map((member) => samples.get(member.id)).find(Boolean)}
+              focus={focus}
               zoom={zoom}
               compact={!landscape && !scope}
               movable={canEdit && node.area !== null}
               showActivity={
-                zoom >= 2.2 &&
+                (zoom >= 1.85 || hover === node.key) &&
                 Math.abs(view.x + node.x * scale) < width / 2 &&
                 Math.abs(view.y + node.y * scale) < height / 2
               }
@@ -907,6 +953,9 @@ export function FactoryMap({ place, scope, enter, selected, select, filters }: M
           )}
         </button>
       )}
+      <div className={`absolute left-4 ${scope ? "top-16" : "top-4"}`}>
+        <SampleControls activity={activity} />
+      </div>
       <div className="absolute bottom-4 left-4 flex items-center rounded-lg bg-canvas p-1">
         <button className="tool" aria-label="Zoom out" onClick={() => zoomAt(1 / 1.2)}>
           <Minus />

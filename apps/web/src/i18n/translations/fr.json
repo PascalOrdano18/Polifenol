@@ -23774,5 +23774,9 @@
   "fb976abe5b22bbe6": "Tâches",
   "0c66be22365ace69": "Organisation",
   "7047d8eae31d39d7": "Autorisations des agents",
-  "73faa0637b446773": "L’Orchestrator doit avoir accès à ce graphe sur son serveur."
+  "73faa0637b446773": "L’Orchestrator doit avoir accès à ce graphe sur son serveur.",
+  "3c0542507815298b": "Mettre la démo en pause",
+  "db1a415a76673ea5": "Lancer la démo",
+  "fe2705a1000b4615": "Démo",
+  "38e1efa0e1e78722": "Masquer la démo"
 }

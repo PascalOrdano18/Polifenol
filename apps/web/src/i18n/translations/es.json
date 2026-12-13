@@ -23662,5 +23662,9 @@
   "fb976abe5b22bbe6": "Tareas",
   "0c66be22365ace69": "Organización",
   "7047d8eae31d39d7": "Permisos de los agentes",
-  "73faa0637b446773": "El Orchestrator necesita acceso a este grafo en su servidor."
+  "73faa0637b446773": "El Orchestrator necesita acceso a este grafo en su servidor.",
+  "3c0542507815298b": "Pausar demo",
+  "db1a415a76673ea5": "Reproducir demo",
+  "fe2705a1000b4615": "Demo",
+  "38e1efa0e1e78722": "Ocultar demo"
 }

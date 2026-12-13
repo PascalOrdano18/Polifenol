@@ -23503,5 +23503,9 @@
   "fb976abe5b22bbe6": "Uppgifter",
   "0c66be22365ace69": "Organisation",
   "7047d8eae31d39d7": "Agentbehörigheter",
-  "73faa0637b446773": "Orchestrator behöver åtkomst till grafen på sin server."
+  "73faa0637b446773": "Orchestrator behöver åtkomst till grafen på sin server.",
+  "3c0542507815298b": "Pausa demo",
+  "db1a415a76673ea5": "Spela upp demo",
+  "fe2705a1000b4615": "Demo",
+  "38e1efa0e1e78722": "Dölj demo"
 }
