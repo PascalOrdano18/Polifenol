@@ -1,6 +1,6 @@
 import { Dialog as DialogPrimitive } from "@base-ui/react/dialog";
 import { T, useGT } from "gt-react";
-import { ArrowLeftIcon, XIcon } from "lucide-react";
+import { XIcon } from "lucide-react";
 import { useRouter } from "@tanstack/react-router";
 import {
   useEffect,
@@ -173,17 +173,8 @@ function blurFocusedWithin(container: HTMLElement | null) {
   if (focused instanceof HTMLElement && container?.contains(focused)) focused.blur();
 }
 
-/** With a `label`, a labeled button back to the page the modal opened over. */
-export function AppRouteModalClose({ label }: { readonly label?: string }) {
+export function AppRouteModalClose() {
   const gt = useGT();
-  if (label !== undefined) {
-    return (
-      <DialogPrimitive.Close render={<Button size="xs" variant="ghost" />}>
-        <ArrowLeftIcon className="size-3.5" />
-        {label}
-      </DialogPrimitive.Close>
-    );
-  }
   return (
     <SharedTooltipTrigger
       render={

@@ -91,6 +91,8 @@ import {
   EnvironmentSpeechStatus,
   EnvironmentSpeechTranscriptionResult,
 } from "./speech.ts";
+import { AgentDefinition } from "./agentDefinition.ts";
+import { PolifenolLiveState } from "./integration.ts";
 import { PeerLinkClientPairingCredential, PeerLinkClientPairingRequest } from "./peerLink.ts";
 import { SecretReference } from "./secretReference.ts";
 import {
@@ -1261,6 +1263,29 @@ class EnvironmentWebhooksHttpApi extends HttpApiGroup.make("webhooks")
   .add(HttpApiEndpoint.get("webhookGet", WEBHOOK_PATH, webhookEndpoint))
   .annotate(HttpApi.RedactedNames, { params: ["token"] }) {}
 
+// GitHub's redirects carry no credential; the one-time state of a started setup is the proof,
+// and an installation is checked against GitHub with the app's own key.
+class EnvironmentIntegrationsHttpApi extends HttpApiGroup.make("integrations")
+  .add(HttpApiEndpoint.get("gitHubAppStart", "/api/integrations/github/start"))
+  .add(HttpApiEndpoint.get("gitHubAppCreated", "/api/integrations/github/created"))
+  .add(HttpApiEndpoint.get("gitHubAppInstalled", "/api/integrations/github/installed"))
+  // For the organization graph, a separate page with no socket of its own.
+  .add(
+    HttpApiEndpoint.get("polifenolLive", "/api/polifenol/live", {
+      headers: OptionalBearerHeaders,
+      success: PolifenolLiveState,
+      error: [EnvironmentAuthInvalidError, ...EnvironmentScopedOperationErrors],
+    }).middleware(EnvironmentAuthenticatedAuth),
+  )
+  .add(
+    HttpApiEndpoint.put("polifenolSaveAgent", "/api/polifenol/agents", {
+      headers: OptionalBearerHeaders,
+      payload: AgentDefinition,
+      success: HttpApiSchema.NoContent,
+      error: [EnvironmentAuthInvalidError, ...EnvironmentScopedOperationErrors],
+    }).middleware(EnvironmentAuthenticatedAuth),
+  ) {}
+
 export class EnvironmentHttpApi extends HttpApi.make("environment")
   .add(EnvironmentMetadataHttpApi)
   .add(EnvironmentAuthHttpApi)
@@ -1271,4 +1296,5 @@ export class EnvironmentHttpApi extends HttpApi.make("environment")
   .add(EnvironmentVoiceHttpApi)
   .add(EnvironmentConnectHttpApi)
   .add(EnvironmentWebhooksHttpApi)
+  .add(EnvironmentIntegrationsHttpApi)
   .add(EnvironmentPeerLinkHttpApi) {}

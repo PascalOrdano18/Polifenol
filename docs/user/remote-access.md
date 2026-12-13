@@ -106,6 +106,14 @@ Link two T3 Code machines so agents on one can launch, message, delegate to, and
 
 Open a delegated task or thread link on a linked machine to follow it live (read-only) in the right panel without pairing your client directly. Click **Connect to interact** to pair and take action (one-click if the link has Full access and you can manage access). Files, images, and HTML renders stay on the remote machine until you connect directly.
 
+### Share what runs on your computer
+
+If your organization keeps its agent graph on a server, your own computer can appear on it. Link your computer to that server (**Read only** is enough), then turn on **Share what runs here** on that link in **Settings → Environments**.
+
+Everyone who can open the graph then sees the chats and Claude Code sessions open on your computer, including sessions in your own terminals: title, project, model and state. Messages and files stay on your computer, and the server cannot start anything there. Sharing is off until you turn it on. Turning it off clears your computer's chats from the graph right away.
+
+When your computer is asleep or offline, the graph shows it as offline after about 90 seconds. A computer shares with one server at a time.
+
 ### Continue a thread on another machine
 
 A thread can move to a linked machine with its conversation and its code: commits you have not pushed, uncommitted edits and new files. Choose **Continue on another machine** from the thread's menu or the command palette (the thread's long-press menu on mobile), then pick the machine. The thread has to be idle.

@@ -185,7 +185,7 @@ const organization: Node[] = [
           assignment("Report the policy decision", "commentIssue"),
         ],
         task: "The CSV export includes team names. Can we include that column in the public release?",
-        request: { person: "Pascal", text: "Approve the team name column for CSV exports." },
+        request: { person: "Pascal", text: "Include team names in public CSV exports?" },
       },
       {
         name: "Compliance",
@@ -268,7 +268,7 @@ const organization: Node[] = [
           assignment("Announce the rollout", "announceRelease"),
         ],
         task: "Release v2.8.0 is staged. Can I schedule rollout for 16:00 once all reviews pass?",
-        request: { person: "Pascal", text: "Authorize the 16:00 rollout window for v2.8.0." },
+        request: { person: "Pascal", text: "Release v2.8.0 at 16:00?" },
       },
     ],
   },
@@ -309,7 +309,7 @@ const organization: Node[] = [
     name: "Commerce",
     x: 0.298,
     y: 0.21,
-    color: "light-dark(#b54a16, #ff9856)",
+    color: "light-dark(#96601e, #eaba83)",
     members: [
       {
         name: "Checkout Dev",
@@ -380,7 +380,7 @@ const organization: Node[] = [
     name: "Data",
     x: 0.702,
     y: 0.21,
-    color: "light-dark(#186dba, #6dbbff)",
+    color: "light-dark(#13778b, #79cce8)",
     members: [
       {
         name: "Analytics Engineer",
@@ -1006,8 +1006,8 @@ export const pullRequests = [
 
 export type PullRequest = (typeof pullRequests)[number];
 
-export function openPulls(node: Node) {
-  return pullRequests.filter((pr) => node.members.some((agent) => pr.agents.includes(agent.name)));
+export function openPulls(node: Node, pulls: PullRequest[]) {
+  return pulls.filter((pr) => node.members.some((agent) => pr.agents.includes(agent.name)));
 }
 
 export function integrations(node: Node, access: Access) {

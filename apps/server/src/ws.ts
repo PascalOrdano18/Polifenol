@@ -169,6 +169,7 @@ import * as ThreadLaunchService from "./orchestration-v2/ThreadLaunchService.ts"
 import * as ThreadMessageIntake from "./orchestration-v2/ThreadMessageIntake.ts";
 import * as DocumentText from "./provider/DocumentText.ts";
 import * as ScheduledTasks from "./scheduledTasks/ScheduledTaskService.ts";
+import * as Factory from "./factory/Factory.ts";
 import * as Workflows from "./workflows/Workflows.ts";
 import * as WorkflowRuntime from "./workflows/WorkflowRuntime.ts";
 import * as SecretRequests from "./secrets/SecretRequests.ts";
@@ -318,6 +319,13 @@ import * as TriageService from "./triage/TriageService.ts";
 import * as PullRequestService from "./pullRequest/PullRequestService.ts";
 import * as IssueService from "./issue/IssueService.ts";
 import * as ThreadIssueService from "./orchestration-v2/ThreadIssueService.ts";
+import * as AgentDefinitions from "./agents/AgentDefinitions.ts";
+import * as EgressProxy from "./integrations/EgressProxy.ts";
+import * as GitHubApps from "./integrations/GitHubApps.ts";
+import * as LinearApp from "./integrations/LinearApp.ts";
+import * as EmailApp from "./integrations/EmailApp.ts";
+import * as SlackApp from "./integrations/SlackApp.ts";
+import * as VercelApp from "./integrations/VercelApp.ts";
 import * as IssueTrackerConnections from "./issue/IssueTrackerConnections.ts";
 import * as PullRequestReviewGuideService from "./pullRequest/PullRequestReviewGuideService.ts";
 import { listLinkedPullRequestThreads } from "./pullRequest/linkedThreads.ts";
@@ -2092,8 +2100,16 @@ export const layerWsRpc = (
       const threadViewers = yield* ThreadViewers.ThreadViewers;
       const providerSessionManager = yield* ProviderSessionManager.ProviderSessionManagerV2;
       const scheduledTasks = yield* ScheduledTasks.ScheduledTaskService;
+      const gitHubApps = yield* GitHubApps.GitHubApps;
+      const egressProxy = yield* EgressProxy.EgressProxy;
+      const slackApp = yield* SlackApp.SlackApp;
+      const vercelApp = yield* VercelApp.VercelApp;
+      const emailApp = yield* EmailApp.EmailApp;
+      const agentDefinitions = yield* AgentDefinitions.AgentDefinitions;
+      const linearApp = yield* LinearApp.LinearApp;
       const workflows = yield* Workflows.Workflows;
       const workflowDefinitions = yield* WorkflowRuntime.WorkflowDefinitions;
+      const factory = yield* Factory.Factory;
       // The service's messages are built from its own attributes, so they are safe to send.
       const toWorkflowRequestError = (error: Workflows.WorkflowError) =>
         new WorkflowRequestError({ message: error.message });
@@ -2750,6 +2766,36 @@ export const layerWsRpc = (
         [WS_METHODS.issuesUpdate]: (input) => issues.update(input),
         [WS_METHODS.issuesSetState]: (input) => issues.setState(input),
         [WS_METHODS.issuesReact]: (input) => issues.react(input),
+        [WS_METHODS.agentDefinitionsSubscribe]: () => agentDefinitions.subscribe,
+        [WS_METHODS.agentDefinitionsSave]: (input) => agentDefinitions.save(input),
+        [WS_METHODS.agentDefinitionsRemove]: (input) => agentDefinitions.remove(input.name),
+        [WS_METHODS.integrationsSubscribe]: () =>
+          Stream.merge(
+            Stream.merge(
+              Stream.merge(gitHubApps.subscribe, slackApp.subscribe),
+              linearApp.subscribe,
+            ),
+            Stream.merge(vercelApp.subscribe, emailApp.subscribe),
+          ).pipe(
+            Stream.mapEffect(() =>
+              Effect.all({
+                github: gitHubApps.list,
+                slack: slackApp.describe,
+                linear: linearApp.describe,
+                vercel: vercelApp.describe,
+                email: emailApp.describe,
+                proxyActive: egressProxy.active,
+              }),
+            ),
+          ),
+        [WS_METHODS.integrationsStartGitHubApp]: (input) => gitHubApps.start(input),
+        [WS_METHODS.integrationsRefreshGitHubApp]: (input) => gitHubApps.refresh(input.role),
+        [WS_METHODS.integrationsRemoveGitHubApp]: (input) => gitHubApps.remove(input.role),
+        [WS_METHODS.integrationsConnectSlack]: (input) => slackApp.connect(input.token),
+        [WS_METHODS.integrationsUpdateSlack]: (input) => slackApp.update(input),
+        [WS_METHODS.integrationsConnectLinear]: (input) => linearApp.connect(input.credentials),
+        [WS_METHODS.integrationsConnectVercel]: (input) => vercelApp.connect(input.token),
+        [WS_METHODS.integrationsConnectEmail]: (input) => emailApp.connect(input.account),
         [WS_METHODS.issueTrackersList]: () => issueTrackers.list,
         [WS_METHODS.issueTrackersConnect]: (input) => issueTrackers.connect(input),
         [WS_METHODS.issueTrackersBindProject]: (input) => issueTrackers.bindProject(input),
@@ -3274,6 +3320,14 @@ export const layerWsRpc = (
         [WS_METHODS.workflowsSaveDefinition]: (input) =>
           workflowDefinitions.save(input.name, input.source),
         [WS_METHODS.workflowsDeleteDefinition]: (input) => workflowDefinitions.remove(input.name),
+        [WS_METHODS.factorySubscribe]: (_input) => factory.changes,
+        [WS_METHODS.factoryEdit]: (input) =>
+          Effect.option(members.get(currentSession.memberId)).pipe(
+            Effect.flatMap((member) =>
+              factory.edit(input, Option.getOrUndefined(member)?.displayName),
+            ),
+          ),
+        [WS_METHODS.factoryStart]: (input) => factory.start(input, currentSession.memberId),
         [WS_METHODS.scheduledTasksSubscribe]: (_input) =>
           scheduledTasks.subscribeList().pipe(Stream.map(withVisibleWebhookUrls)),
         [WS_METHODS.scheduledTasksUpsert]: (input) => scheduledTasks.upsert(input),
@@ -4841,6 +4895,7 @@ export const layer = Layer.unwrap(
     const issues = yield* IssueService.IssueService;
     const threadIssues = yield* ThreadIssueService.ThreadIssueService;
     const issueTrackers = yield* IssueTrackerConnections.IssueTrackerConnections;
+    const linearApp = yield* LinearApp.LinearApp;
     const reviewGuides = yield* PullRequestReviewGuideService.PullRequestReviewGuideService;
     const peerLinks = yield* PeerLinks.PeerLinks;
     const peerLinkRequests = yield* PeerLinkRequests.PeerLinkRequests;
@@ -4973,6 +5028,8 @@ export const layer = Layer.unwrap(
               Layer.provide(
                 Layer.succeed(IssueTrackerConnections.IssueTrackerConnections, issueTrackers),
               ),
+              // One instance, so the token renewal it runs is not started per connection.
+              Layer.provide(Layer.succeed(LinearApp.LinearApp, linearApp)),
               Layer.provide(OtlpEndpointCheck.layer),
               Layer.provide(
                 Layer.succeed(

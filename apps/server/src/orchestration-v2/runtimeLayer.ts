@@ -61,6 +61,10 @@ import * as ThreadManagementService from "./ThreadManagementService.ts";
 import * as PeerLinks from "../peer/PeerLinks.ts";
 import * as ProcessRunner from "../processRunner.ts";
 import * as PeerMcpClient from "../peer/PeerMcpClient.ts";
+import * as Factory from "../factory/Factory.ts";
+import * as FactoryFiles from "../factory/FactoryFiles.ts";
+import * as FactoryPlaces from "../factory/FactoryPlaces.ts";
+import * as FactoryReporter from "../factory/FactoryReporter.ts";
 import * as WorkflowRuntime from "../workflows/WorkflowRuntime.ts";
 import * as ThreadIssueService from "./ThreadIssueService.ts";
 import * as ThreadImportService from "./ThreadImportService.ts";
@@ -308,6 +312,18 @@ const layerWorkflowsProvided = WorkflowRuntime.layer.pipe(
   // Layers memoize by reference, so these are the links Settings and agents use.
   Layer.provide(PeerMcpClient.layer.pipe(Layer.provideMerge(PeerLinks.layer))),
 );
+const layerFactoryProvided = Layer.merge(Factory.layer, FactoryReporter.layer).pipe(
+  Layer.provideMerge(FactoryPlaces.layer),
+  Layer.provide(FactoryFiles.layer),
+  Layer.provide(
+    Layer.mergeAll(
+      layerOrchestratorProvided,
+      layerThreadLaunchProvided,
+      layerThreadManagementProvided,
+      PeerLinks.layer,
+    ).pipe(Layer.provideMerge(layerProjectService)),
+  ),
+);
 const layerSecretRequestsProvided = SecretRequests.layer.pipe(
   Layer.provide(layerThreadManagementProvided),
 );
@@ -432,6 +448,7 @@ export const layerProduction = Layer.mergeAll(
   layerThreadImportProvided,
   layerScheduledTaskProvided,
   layerWorkflowsProvided,
+  layerFactoryProvided,
   layerThreadWorkspaceServiceProvided,
   layerSecretRequestsProvided,
   layerFeedbackStoreProvided,

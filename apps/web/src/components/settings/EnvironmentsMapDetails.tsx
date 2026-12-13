@@ -40,7 +40,11 @@ import {
   linkNeedsAttention,
   linkTroubleRank,
 } from "./environmentsMap.logic";
-import { peerLinkStatusText, useForgetPeerLink } from "./LinkedEnvironmentsSettings";
+import {
+  peerLinkStatusText,
+  ShareRunsSwitch,
+  useForgetPeerLink,
+} from "./LinkedEnvironmentsSettings";
 import { savedBackendStatus } from "./SavedEnvironmentRows";
 
 type GT = ReturnType<typeof useGT>;
@@ -944,6 +948,7 @@ function LinkDetails({
           </>
         ) : null}
       </dl>
+      <ShareRunsSwitch environmentId={edge.sourceEnvironmentId} link={link} className="mt-3" />
     </div>
   );
 }

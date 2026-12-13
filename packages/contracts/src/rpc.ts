@@ -235,6 +235,23 @@ import {
 } from "./provider.ts";
 import { ProviderInstanceId, ProviderInstanceMutation } from "./providerInstance.ts";
 import {
+  AgentDefinition,
+  AgentDefinitionList,
+  AgentDefinitionRemoveInput,
+} from "./agentDefinition.ts";
+import {
+  IntegrationError,
+  IntegrationGitHubRoleInput,
+  IntegrationGitHubStartInput,
+  IntegrationGitHubStartResult,
+  IntegrationEmailConnectInput,
+  IntegrationLinearConnectInput,
+  IntegrationVercelConnectInput,
+  IntegrationSlackConnectInput,
+  IntegrationSlackSettingsInput,
+  IntegrationsState,
+} from "./integration.ts";
+import {
   IssueCandidates,
   IssueCandidatesInput,
   IssueCommentInput,
@@ -489,6 +506,15 @@ import {
   WorkflowRunsSubscribeInput,
 } from "./workflow.ts";
 import {
+  FactoryEditError,
+  FactoryEditInput,
+  FactorySnapshot,
+  FactoryStartError,
+  FactoryStartInput,
+  FactoryStartResult,
+  FactorySubscribeInput,
+} from "./factory.ts";
+import {
   ScheduledTaskDeleteInput,
   ScheduledTaskDeleteResult,
   ScheduledTaskError,
@@ -718,6 +744,9 @@ export const WS_METHODS = {
   workflowsGetDefinition: "workflows.getDefinition",
   workflowsSaveDefinition: "workflows.saveDefinition",
   workflowsDeleteDefinition: "workflows.deleteDefinition",
+  factorySubscribe: "factory.subscribe",
+  factoryEdit: "factory.edit",
+  factoryStart: "factory.start",
 
   scheduledTasksSubscribe: "scheduledTasks.subscribe",
   scheduledTasksUpsert: "scheduledTasks.upsert",
@@ -783,6 +812,18 @@ export const WS_METHODS = {
   issuesSetState: "issues.setState",
   issuesReact: "issues.react",
   issuesLinkedThreads: "issues.linkedThreads",
+  agentDefinitionsSubscribe: "agentDefinitions.subscribe",
+  agentDefinitionsSave: "agentDefinitions.save",
+  agentDefinitionsRemove: "agentDefinitions.remove",
+  integrationsSubscribe: "integrations.subscribe",
+  integrationsStartGitHubApp: "integrations.startGitHubApp",
+  integrationsRefreshGitHubApp: "integrations.refreshGitHubApp",
+  integrationsRemoveGitHubApp: "integrations.removeGitHubApp",
+  integrationsConnectSlack: "integrations.connectSlack",
+  integrationsUpdateSlack: "integrations.updateSlack",
+  integrationsConnectLinear: "integrations.connectLinear",
+  integrationsConnectVercel: "integrations.connectVercel",
+  integrationsConnectEmail: "integrations.connectEmail",
   issueTrackersList: "issueTrackers.list",
   issueTrackersConnect: "issueTrackers.connect",
   issueTrackersBindProject: "issueTrackers.bindProject",
@@ -1735,6 +1776,90 @@ const WsIssuesReactRpc = Rpc.make(WS_METHODS.issuesReact, {
   payload: IssueReactionInput,
   success: Schema.Void,
   error: IssueRpcError,
+});
+
+const IntegrationRpcError = Schema.Union([IntegrationError, EnvironmentAuthorizationError]);
+
+const WsAgentDefinitionsSubscribeRpc = Rpc.make(WS_METHODS.agentDefinitionsSubscribe, {
+  payload: Schema.Struct({}),
+  success: AgentDefinitionList,
+  error: IntegrationRpcError,
+  stream: true,
+});
+
+/** Adds the agent, or replaces the one with its name. */
+const WsAgentDefinitionsSaveRpc = Rpc.make(WS_METHODS.agentDefinitionsSave, {
+  payload: AgentDefinition,
+  success: Schema.Void,
+  error: IntegrationRpcError,
+});
+
+const WsAgentDefinitionsRemoveRpc = Rpc.make(WS_METHODS.agentDefinitionsRemove, {
+  payload: AgentDefinitionRemoveInput,
+  success: Schema.Void,
+  error: IntegrationRpcError,
+});
+
+const WsIntegrationsSubscribeRpc = Rpc.make(WS_METHODS.integrationsSubscribe, {
+  payload: Schema.Struct({}),
+  success: IntegrationsState,
+  error: IntegrationRpcError,
+  stream: true,
+});
+
+/** Returns a page on this environment to open in a browser; it hands the app manifest to GitHub. */
+const WsIntegrationsStartGitHubAppRpc = Rpc.make(WS_METHODS.integrationsStartGitHubApp, {
+  payload: IntegrationGitHubStartInput,
+  success: IntegrationGitHubStartResult,
+  error: IntegrationRpcError,
+});
+
+/** Asks GitHub where the app is installed, for an install finished without its redirect. */
+const WsIntegrationsRefreshGitHubAppRpc = Rpc.make(WS_METHODS.integrationsRefreshGitHubApp, {
+  payload: IntegrationGitHubRoleInput,
+  success: Schema.Void,
+  error: IntegrationRpcError,
+});
+
+/** Forgets the app's key here. The app itself stays on GitHub until deleted there. */
+const WsIntegrationsRemoveGitHubAppRpc = Rpc.make(WS_METHODS.integrationsRemoveGitHubApp, {
+  payload: IntegrationGitHubRoleInput,
+  success: Schema.Void,
+  error: IntegrationRpcError,
+});
+
+/** Checks the bot token against Slack before storing it. A null token disconnects. */
+const WsIntegrationsConnectSlackRpc = Rpc.make(WS_METHODS.integrationsConnectSlack, {
+  payload: IntegrationSlackConnectInput,
+  success: Schema.Void,
+  error: IntegrationRpcError,
+});
+
+const WsIntegrationsUpdateSlackRpc = Rpc.make(WS_METHODS.integrationsUpdateSlack, {
+  payload: IntegrationSlackSettingsInput,
+  success: Schema.Void,
+  error: IntegrationRpcError,
+});
+
+/** Checks the application's credentials against Linear before storing them. Null disconnects. */
+const WsIntegrationsConnectLinearRpc = Rpc.make(WS_METHODS.integrationsConnectLinear, {
+  payload: IntegrationLinearConnectInput,
+  success: Schema.Void,
+  error: IntegrationRpcError,
+});
+
+/** Checks the token against Vercel before storing it. Null disconnects. */
+const WsIntegrationsConnectVercelRpc = Rpc.make(WS_METHODS.integrationsConnectVercel, {
+  payload: IntegrationVercelConnectInput,
+  success: Schema.Void,
+  error: IntegrationRpcError,
+});
+
+/** Checks the key and its domain against the email service before storing it. Null disconnects. */
+const WsIntegrationsConnectEmailRpc = Rpc.make(WS_METHODS.integrationsConnectEmail, {
+  payload: IntegrationEmailConnectInput,
+  success: Schema.Void,
+  error: IntegrationRpcError,
 });
 
 const IssueTrackerRpcError = Schema.Union([
@@ -2693,6 +2818,24 @@ const WsWorkflowsDeleteDefinitionRpc = Rpc.make(WS_METHODS.workflowsDeleteDefini
   error: EnvironmentAuthorizationError,
 });
 
+const WsFactorySubscribeRpc = Rpc.make(WS_METHODS.factorySubscribe, {
+  payload: FactorySubscribeInput,
+  success: FactorySnapshot,
+  error: EnvironmentAuthorizationError,
+  stream: true,
+});
+
+const WsFactoryEditRpc = Rpc.make(WS_METHODS.factoryEdit, {
+  payload: FactoryEditInput,
+  error: Schema.Union([...FactoryEditError.members, EnvironmentAuthorizationError]),
+});
+
+const WsFactoryStartRpc = Rpc.make(WS_METHODS.factoryStart, {
+  payload: FactoryStartInput,
+  success: FactoryStartResult,
+  error: Schema.Union([FactoryStartError, EnvironmentAuthorizationError]),
+});
+
 const WsScheduledTasksSubscribeRpc = Rpc.make(WS_METHODS.scheduledTasksSubscribe, {
   payload: ScheduledTaskListInput,
   success: ScheduledTaskListResult,
@@ -2799,6 +2942,18 @@ export const WsRpcGroup = RpcGroup.make(
   WsIssuesUpdateRpc,
   WsIssuesSetStateRpc,
   WsIssuesReactRpc,
+  WsAgentDefinitionsSubscribeRpc,
+  WsAgentDefinitionsSaveRpc,
+  WsAgentDefinitionsRemoveRpc,
+  WsIntegrationsSubscribeRpc,
+  WsIntegrationsStartGitHubAppRpc,
+  WsIntegrationsRefreshGitHubAppRpc,
+  WsIntegrationsRemoveGitHubAppRpc,
+  WsIntegrationsConnectSlackRpc,
+  WsIntegrationsUpdateSlackRpc,
+  WsIntegrationsConnectLinearRpc,
+  WsIntegrationsConnectVercelRpc,
+  WsIntegrationsConnectEmailRpc,
   WsIssueTrackersListRpc,
   WsIssueTrackersConnectRpc,
   WsIssueTrackersBindProjectRpc,
@@ -2894,6 +3049,9 @@ export const WsRpcGroup = RpcGroup.make(
   WsWorkflowsGetDefinitionRpc,
   WsWorkflowsSaveDefinitionRpc,
   WsWorkflowsDeleteDefinitionRpc,
+  WsFactorySubscribeRpc,
+  WsFactoryEditRpc,
+  WsFactoryStartRpc,
   WsScheduledTasksSubscribeRpc,
   WsScheduledTasksUpsertRpc,
   WsScheduledTasksSetEnabledRpc,

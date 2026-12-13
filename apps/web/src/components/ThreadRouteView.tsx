@@ -72,9 +72,10 @@ export function useThreadLoadFailure(
 }
 
 /**
- * @public Not routed while the Polifenol graph is the app's only main view.
- * Unkeyed so navigating between threads reuses one ChatView; `background` keeps it mounted,
- * inert and in place under Settings or Usage.
+ * Unkeyed so navigating between server threads reuses one ChatView. Rendered by the `_chat`
+ * layout, since an element only survives a route swap when the same parent renders it. Draft
+ * promotion runs in the draft store; this only follows the redirect it leaves behind.
+ * `background` keeps the thread mounted, inert and in place under Settings or Usage.
  */
 export function ThreadRouteView({
   target,

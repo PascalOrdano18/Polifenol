@@ -44,6 +44,11 @@ side lists and revokes it in Sharing & access like any other session, and owns i
 - **Clients read linked threads as standard thread streams.**
   [`PeerThreadRelay`](../../apps/server/src/peer/PeerThreadRelay.ts) proxies the same stream format
   read-only so there is no second transcript schema to maintain.
+- **A computer reports what runs on it; the factory's server never asks.** Linking grants the
+  opposite direction (the computer may work on the server), so it must not share anything by itself:
+  the computer's own `factoryReportsTo` setting does. A report names its computer itself, so
+  [`FactoryPlaces`](../../apps/server/src/factory/FactoryPlaces.ts) lets one link speak for a
+  computer at a time, and a run counts for an agent only where that agent runs.
 
 ## Hosted web is a client
 

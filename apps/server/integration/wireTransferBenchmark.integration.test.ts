@@ -187,6 +187,13 @@ import * as NativeTelemetryClient from "../src/resourceTelemetry/NativeTelemetry
 import * as ResourceAttribution from "../src/resourceTelemetry/ResourceAttribution.ts";
 import * as ResourceTelemetry from "../src/resourceTelemetry/ResourceTelemetry.ts";
 import * as ReviewService from "../src/review/ReviewService.ts";
+import * as AgentDefinitions from "../src/agents/AgentDefinitions.ts";
+import * as EgressProxy from "../src/integrations/EgressProxy.ts";
+import * as GitHubApps from "../src/integrations/GitHubApps.ts";
+import * as LinearApp from "../src/integrations/LinearApp.ts";
+import * as EmailApp from "../src/integrations/EmailApp.ts";
+import * as SlackApp from "../src/integrations/SlackApp.ts";
+import * as VercelApp from "../src/integrations/VercelApp.ts";
 import * as ScheduledTasks from "../src/scheduledTasks/ScheduledTaskService.ts";
 import * as SecretCheck from "../src/secrets/SecretCheck.ts";
 import * as SecretRequests from "../src/secrets/SecretRequests.ts";
@@ -208,6 +215,7 @@ import * as VcsAutomaticFetchInterval from "../src/vcs/VcsAutomaticFetchInterval
 import * as VcsProcess from "../src/vcs/VcsProcess.ts";
 import * as VcsProvisioningService from "../src/vcs/VcsProvisioningService.ts";
 import * as VcsStatusBroadcaster from "../src/vcs/VcsStatusBroadcaster.ts";
+import * as Factory from "../src/factory/Factory.ts";
 import * as WorkflowRuntime from "../src/workflows/WorkflowRuntime.ts";
 import * as Workflows from "../src/workflows/Workflows.ts";
 // oxlint-disable-next-line t3code/no-layout-command-approval-writes -- Test harness mounts Ws.layer which requires LayoutCommandApprovalWrites.
@@ -1381,8 +1389,16 @@ const runModeBenchmark = Effect.fn("wireBench.runModeBenchmark")(function* (
           getDiffPreview: () => Effect.succeed(reviewDiffFixture),
         }),
         Layer.mock(ScheduledTasks.ScheduledTaskService)({}),
+        Layer.mock(GitHubApps.GitHubApps)({}),
+        Layer.mock(EgressProxy.EgressProxy)({}),
+        Layer.mock(SlackApp.SlackApp)({}),
+        Layer.mock(VercelApp.VercelApp)({}),
+        Layer.mock(EmailApp.EmailApp)({}),
+        Layer.mock(AgentDefinitions.AgentDefinitions)({}),
+        Layer.mock(LinearApp.LinearApp)({}),
         Workflows.layerDisabled,
         Layer.mock(WorkflowRuntime.WorkflowDefinitions)({}),
+        Layer.mock(Factory.Factory)({}),
         Layer.mock(SecretRequests.SecretRequests)({}),
         Layer.mock(FeedbackStore.FeedbackStore)({}),
         Layer.mock(SecretResolver.SecretResolver)({}),

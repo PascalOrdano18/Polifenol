@@ -83,6 +83,7 @@ import {
   useThreadShell,
   useVisibleThreadShells,
 } from "../../state/entities";
+import { buildThreadRouteParams } from "../../threadRoutes";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { environmentAtomList, environmentIdsKey } from "../../state/environmentAtomList";
 import { usePaginatedBranches, useThreadSearch } from "../../state/queries";
@@ -1081,8 +1082,15 @@ function ScheduledTaskThreadLink({
   const gt = useGT();
   const ref = scopeThreadRef(environmentId, threadId);
   const title = useQuietThreadShell(ref)?.title.trim();
-  // Named, not linked: T3's thread view is out of reach behind Polifenol's graph.
-  return <span className="max-w-64 truncate">{title || gt`Untitled thread`}</span>;
+  return (
+    <Link
+      to="/$environmentId/$threadId"
+      params={buildThreadRouteParams(ref)}
+      className="max-w-64 truncate underline underline-offset-2 hover:text-foreground"
+    >
+      {title || gt`Open thread`}
+    </Link>
+  );
 }
 
 function WebhookDeliveriesDialog({

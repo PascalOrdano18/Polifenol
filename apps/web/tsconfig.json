@@ -16,6 +16,7 @@
   },
   "include": [
     "src",
+    "graph",
     "vite",
     "vite.config.ts",
     "vercel.ts",

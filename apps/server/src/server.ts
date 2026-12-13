@@ -122,6 +122,15 @@ import * as PeerThreadRelay from "./peer/PeerThreadRelay.ts";
 import * as McpSessionRegistry from "./mcp/McpSessionRegistry.ts";
 import * as McpClientOAuth from "./mcp/McpClientOAuth.ts";
 import * as McpGateway from "./mcp/McpGateway.ts";
+import * as AgentDefinitions from "./agents/AgentDefinitions.ts";
+import * as EgressProxy from "./integrations/EgressProxy.ts";
+import * as GitHubApps from "./integrations/GitHubApps.ts";
+import * as IntegrationsHttp from "./integrations/http.ts";
+import * as LinearApp from "./integrations/LinearApp.ts";
+import * as EmailApp from "./integrations/EmailApp.ts";
+import * as SlackApp from "./integrations/SlackApp.ts";
+import * as VercelApp from "./integrations/VercelApp.ts";
+import * as SlackMentions from "./integrations/SlackMentions.ts";
 import * as AgentMcpServers from "./mcp/AgentMcpServers.ts";
 import * as McpServerIcons from "./mcp/McpServerIcons.ts";
 import * as McpSignInNotices from "./mcp/McpSignInNotices.ts";
@@ -216,6 +225,7 @@ import * as MemberService from "./auth/MemberService.ts";
 import * as EnvironmentAuthPolicy from "./auth/EnvironmentAuthPolicy.ts";
 import * as CloudHttp from "./cloud/http.ts";
 import * as GuestHttp from "./guest/http.ts";
+import * as FactoryReportHttp from "./factory/factoryReportHttp.ts";
 import * as LinkThreadHttp from "./peer/linkThreadHttp.ts";
 import * as CloudLink from "./cloud/CloudLink.ts";
 import * as HostEnrollment from "./cloud/HostEnrollment.ts";
@@ -981,6 +991,7 @@ const layerMakeRoutes = Layer.mergeAll(
       Layer.provide(PullRequestHttp.layer),
       Layer.provide(ProjectHttp.layer),
       Layer.provide(speechHttpApiLayer),
+      Layer.provide(IntegrationsHttp.layer),
       Layer.provide(ServerHttp.layerServerEnvironmentHttpApi),
       Layer.provide(WebhookRoute.layer.pipe(Layer.provide(RelayDeliveryProof.layer))),
       Layer.provide(AuthHttp.layerAuthenticatedAuth),
@@ -992,6 +1003,7 @@ const layerMakeRoutes = Layer.mergeAll(
     ServerHttp.layerAttachmentUploadRoute,
     GuestHttp.layer,
     LinkThreadHttp.layer,
+    FactoryReportHttp.layer,
     DeviceHubProxy.layer,
     ServerBrowserStream.routeLayer,
     PreviewTunnel.routeLayer,
@@ -1044,6 +1056,7 @@ const layerMakeRoutes = Layer.mergeAll(
   // Share the service so HTTP/WS clients single-flight reads and invalidate each other's cached patches.
   Layer.provide(layerPullRequestService),
   Layer.provide(layerThreadIssueService),
+  Layer.provide(LinearApp.layer.pipe(Layer.provide(ServerSecretStore.layer))),
   Layer.provide(layerIssueService),
   // The same activity instance RunExecutionService reports to, by layer memoization.
   Layer.provide(
@@ -1429,6 +1442,7 @@ const layerMakeServer = Layer.unwrap(
       layerTailscaleServe,
       layerCloudDesiredLinkReconcile,
       HeapSnapshot.layer,
+      SlackMentions.layer,
     );
 
     return layerServerApplication.pipe(
@@ -1439,6 +1453,17 @@ const layerMakeServer = Layer.unwrap(
         McpGateway.layer.pipe(
           Layer.provideMerge(McpClientOAuth.layer.pipe(Layer.provide(ServerSecretStore.layer))),
         ),
+      ),
+      // The services agents act through, and who each agent is. Grouped because `.pipe` is only
+      // typed up to 20 steps.
+      Layer.provideMerge(
+        Layer.mergeAll(
+          EgressProxy.layer.pipe(Layer.provideMerge(GitHubApps.layer)),
+          SlackApp.layer,
+          VercelApp.layer,
+          EmailApp.layer,
+          AgentDefinitions.layer,
+        ).pipe(Layer.provide(ServerSecretStore.layer)),
       ),
       Layer.provideMerge(AgentMcpServers.layer),
       Layer.provideMerge(McpServerIcons.layer),
