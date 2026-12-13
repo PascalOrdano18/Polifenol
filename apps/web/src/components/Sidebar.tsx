@@ -79,7 +79,7 @@ import {
 } from "@t3tools/contracts";
 import { resolveListedAncestorThreadRef } from "@t3tools/client-runtime/state/threads";
 
-import { ArrowLeftIcon, ChevronDownIcon, PlusIcon } from "lucide-react";
+import { ChevronDownIcon, PlusIcon } from "lucide-react";
 import {
   memo,
   useEffect,
@@ -100,7 +100,6 @@ import {
   type AtomCommandResult,
 } from "@t3tools/client-runtime/state/runtime";
 import { isElectron } from "../env";
-import { fromPolifenol, graphUrl } from "../polifenolSession";
 import {
   resolveShortcutCommand,
   shortcutLabelForCommand,
@@ -3505,16 +3504,6 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   return (
     <SidebarFolderDrop>
       <SidebarChromeHeader isElectron={isElectron} />
-      {fromPolifenol ? (
-        <a
-          href={graphUrl}
-          className="mx-2 mb-1 flex h-8 shrink-0 items-center gap-2 rounded-md px-2 text-sm font-medium text-sidebar-foreground hover:bg-accent"
-        >
-          <ArrowLeftIcon className="size-4" />
-          {/* oxlint-disable-next-line t3code/no-untranslated-copy -- product name */}
-          {"Polifenol"}
-        </a>
-      ) : null}
       <SidebarContent
         ref={sidebarContentRef}
         className="min-h-full"

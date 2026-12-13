@@ -4,8 +4,6 @@ import { AsyncResult, Atom } from "effect/reactivity";
 import { createContext, Fragment, useContext, useEffect, useState, type ReactNode } from "react";
 
 import { useAssetUrlState } from "../../src/assets/assetUrls";
-import { isHostedStaticApp } from "../../src/hostedPairing";
-import { AppAtomRegistryProvider } from "../../src/rpc/atomRegistry";
 import { memberEnvironment } from "../../src/state/members";
 import { primaryEnvironmentIdAtom } from "../../src/state/primaryEnvironment";
 import { people, type Person } from "../factory";
@@ -16,9 +14,9 @@ import { applyPeople, toPeople } from "./people";
 export { useGraphThreads, type GraphThread } from "./threads";
 
 /**
- * The graph's live data: this server's organization and its members, read the way T3's web app
- * reads them (its connection runtime, with this browser's session). Without a server, a session
- * or members, the graph keeps its sample organization.
+ * The graph's live data: this server's organization and its members, read through the app's
+ * connection runtime. Without a server, a session or members, the graph keeps its sample
+ * organization.
  */
 export interface OrganizationData {
   readonly source: "live" | "sample";
@@ -29,6 +27,8 @@ export interface OrganizationData {
   readonly me: MemberId | null;
   /** The graph's name for each member, as `team`'s keys and agents' owners use it. */
   readonly memberOf: ReadonlyMap<string, MemberId>;
+  /** Whether the signed-in member may invite others (admins). */
+  readonly canInvite: boolean;
 }
 
 const SAMPLE: OrganizationData = {
@@ -39,6 +39,7 @@ const SAMPLE: OrganizationData = {
   members: [],
   me: null,
   memberOf: new Map(),
+  canInvite: false,
 };
 
 // Long enough for a cold connection to answer; the sample shows if it never does.
@@ -50,44 +51,40 @@ export function useOrganization(): OrganizationData {
   return useContext(OrganizationContext);
 }
 
-/** The viewer a graph opens as: the one it was left on if still listed, else the signed-in member. */
-export function initialViewer(restored: Person | undefined): Person {
-  return restored !== undefined && people.includes(restored) ? restored : people[0]!;
+/** The viewer a graph opens as: the signed-in member, listed first. */
+export function initialViewer(): Person {
+  return people[0]!;
 }
 
-const desktop = location.protocol === "t3code-dev:" || location.protocol === "t3code:";
-
-export function PolifenolData({ children }: { readonly children: ReactNode }) {
-  // The desktop app signs in through its bridge, so only a browser asks for its session first.
-  const [session, setSession] = useState<"checking" | "none" | "signed-in">(
-    desktop ? "signed-in" : isHostedStaticApp() ? "none" : "checking",
-  );
-  useEffect(() => {
-    if (session !== "checking") return;
-    void fetch("/api/auth/session", { signal: AbortSignal.timeout(FIRST_SNAPSHOT_TIMEOUT_MS) })
-      .then((response) => (response.ok ? response.json() : null))
-      .then((state: { readonly authenticated?: boolean } | null) =>
-        setSession(state?.authenticated === true ? "signed-in" : "none"),
-      )
-      .catch(() => setSession("none"));
-  }, [session]);
-
-  if (session === "checking") return null;
-  return (
-    <AppAtomRegistryProvider>
-      {session === "signed-in" ? <Live>{children}</Live> : <Shown data={null}>{children}</Shown>}
-    </AppAtomRegistryProvider>
+/** `live` when the app is signed in to its own server; a hosted page without one shows the sample. */
+export function PolifenolData({
+  live,
+  children,
+}: {
+  readonly live: boolean;
+  readonly children: ReactNode;
+}) {
+  return live ? (
+    <Live>{children}</Live>
+  ) : (
+    <Shown data={null} canInvite={false}>
+      {children}
+    </Shown>
   );
 }
 
 const NO_SNAPSHOT = Atom.make(AsyncResult.initial<MembersSnapshot, never>()).pipe(
   Atom.withLabel("polifenol-members:none"),
 );
+const NO_PERMISSION = Atom.make(false).pipe(Atom.withLabel("polifenol-members:no-permission"));
 
 function Live({ children }: { readonly children: ReactNode }) {
   const environmentId = useAtomValue(primaryEnvironmentIdAtom);
   const result = useAtomValue(
     environmentId === null ? NO_SNAPSHOT : memberEnvironment.snapshot({ environmentId, input: {} }),
+  );
+  const canInvite = useAtomValue(
+    environmentId === null ? NO_PERMISSION : memberEnvironment.invite.permissionAtom(environmentId),
   );
   const [gaveUp, setGaveUp] = useState(false);
   useEffect(() => {
@@ -97,7 +94,10 @@ function Live({ children }: { readonly children: ReactNode }) {
   const snapshot = AsyncResult.getOrElse(result, () => null);
   if (snapshot === null && result._tag !== "Failure" && !gaveUp) return null;
   return (
-    <Shown data={snapshot === null ? null : { snapshot, environmentId: environmentId! }}>
+    <Shown
+      data={snapshot === null ? null : { snapshot, environmentId: environmentId! }}
+      canInvite={canInvite}
+    >
       {children}
     </Shown>
   );
@@ -105,12 +105,14 @@ function Live({ children }: { readonly children: ReactNode }) {
 
 function Shown({
   data,
+  canInvite,
   children,
 }: {
   readonly data: {
     readonly snapshot: MembersSnapshot;
     readonly environmentId: EnvironmentId;
   } | null;
+  readonly canInvite: boolean;
   readonly children: ReactNode;
 }) {
   const real = data === null ? null : toPeople(data.snapshot.members, data.snapshot.me);
@@ -134,6 +136,7 @@ function Shown({
           members: data.snapshot.members,
           me: data.snapshot.me,
           memberOf: real.memberOf,
+          canInvite,
         };
   return (
     <OrganizationContext.Provider value={value}>

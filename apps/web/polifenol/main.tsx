@@ -1,10 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { GTProvider, useGT } from "gt-react";
-import { initializeI18n } from "../src/i18n/initializeI18n";
-import { resolveWebLocaleSelection } from "../src/i18n/locales";
-import { newSessionUrl } from "../src/polifenolSession";
-import { isHostedStaticApp } from "../src/hostedPairing";
-import { createRoot } from "react-dom/client";
+import { useGT } from "gt-react";
+import { useNavigate } from "@tanstack/react-router";
 import {
   Activity,
   Bot,
@@ -18,7 +14,9 @@ import {
   Sun,
   Moon,
   Search,
+  Settings,
   SlidersHorizontal,
+  UserPlus,
 } from "lucide-react";
 import {
   type Decisions,
@@ -41,7 +39,7 @@ import { IntegrationIcon } from "./Identity";
 import { PullRequestGlyph } from "../src/components/pullRequest/pullRequestIcons";
 import { Avatar, type Chats, Directory, Inspector } from "./Inspector";
 import { initialViewer, PolifenolData, useOrganization } from "./data";
-import "@fontsource-variable/inter";
+import { NewSession } from "./NewSession";
 import "./theme.css";
 
 const desktop = location.protocol === "t3code-dev:" || location.protocol === "t3code:";
@@ -86,31 +84,6 @@ type Page = {
 };
 const home: Page = { directory: null, selected: null, tab: "Chat", query: "", expanded: false };
 
-type GraphSnapshot = {
-  viewer: Person;
-  scope: Node | null;
-  filters: Filters;
-  camera: typeof initialView;
-  layouts: Record<string, Record<string, { x: number; y: number }>>;
-  access: Access;
-  decisions: Decisions;
-  history: Page[];
-  chats: Chats;
-  drafts: Record<string, string>;
-};
-
-// The T3 shell is a separate document. Restore this tab's graph only on the trip back.
-const snapshotKey = "polifenol.graph.v1";
-function takeSnapshot(): GraphSnapshot | null {
-  try {
-    const saved = window.sessionStorage.getItem(snapshotKey);
-    window.sessionStorage.removeItem(snapshotKey);
-    return saved ? JSON.parse(saved) : null;
-  } catch {
-    return null;
-  }
-}
-
 const themeKey = "polifenol.theme";
 function initialTheme() {
   try {
@@ -122,8 +95,9 @@ function initialTheme() {
   return window.matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark";
 }
 
-function App({ restored }: { restored: GraphSnapshot | null }) {
+function App() {
   const gt = useGT();
+  const navigate = useNavigate();
   const organization = useOrganization();
   const newSession = gt`New session`;
   const [theme, setTheme] = useState<"light" | "dark">(initialTheme);
@@ -139,55 +113,27 @@ function App({ restored }: { restored: GraphSnapshot | null }) {
   useEffect(() => {
     document.title = "Polifenol · " + organization.name;
   }, [organization.name]);
-  const [viewer, setViewer] = useState<Person>(initialViewer(restored?.viewer));
-  const [history, setHistory] = useState<Page[]>(restored?.history ?? []);
+  const [viewer, setViewer] = useState<Person>(initialViewer);
+  const [history, setHistory] = useState<Page[]>([]);
   const page = history.at(-1) ?? home;
   const { directory, selected, expanded } = page;
   const connectionsPage = history.findLast((entry) => entry.service);
-  const [drafts, setDrafts] = useState<Record<string, string>>(restored?.drafts ?? {});
+  const [drafts, setDrafts] = useState<Record<string, string>>({});
   const draftKey = viewer + "/" + (selected && "node" in selected ? selected.node.name : "");
-  const [scope, setScope] = useState<Node | null>(restored?.scope ?? null);
-  const [filters, setFilters] = useState(restored?.filters ?? defaults);
-  const [popup, setPopup] = useState<"team" | "filters" | "scope" | "offline" | null>(null);
-  const [chats, setChats] = useState<Chats>(restored?.chats ?? {});
-  const [access, setAccess] = useState<Access>(restored?.access ?? {});
-  const [decisions, setDecisions] = useState<Decisions>(restored?.decisions ?? {});
-  const camera = useRef(restored?.camera ?? initialView);
+  const [scope, setScope] = useState<Node | null>(null);
+  const [filters, setFilters] = useState(defaults);
+  const [popup, setPopup] = useState<"team" | "filters" | "scope" | "session" | null>(null);
+  const [chats, setChats] = useState<Chats>({});
+  const [access, setAccess] = useState<Access>({});
+  const [decisions, setDecisions] = useState<Decisions>({});
+  const camera = useRef(initialView);
   const [reset, setReset] = useState(0);
-  const [layouts, setLayouts] = useState<GraphSnapshot["layouts"]>(restored?.layouts ?? {});
+  const [layouts, setLayouts] = useState<Record<string, Record<string, { x: number; y: number }>>>(
+    {},
+  );
   const layoutKey = scope?.name ?? "organization";
   const count = factory.flatMap((node) => pending(node, decisions, viewer)).length;
 
-  async function launchSession() {
-    // The standalone graph preview can run on Vite without T3's API proxy.
-    if (!desktop && !isHostedStaticApp()) {
-      const response = await fetch("/api/auth/session", {
-        signal: AbortSignal.timeout(5000),
-      }).catch(() => null);
-      if (!response?.headers.get("content-type")?.includes("application/json")) {
-        setPopup("offline");
-        return;
-      }
-    }
-    try {
-      const snapshot: GraphSnapshot = {
-        viewer,
-        scope,
-        filters,
-        camera: camera.current,
-        layouts,
-        access,
-        decisions,
-        history,
-        chats,
-        drafts,
-      };
-      window.sessionStorage.setItem(snapshotKey, JSON.stringify(snapshot));
-    } catch {
-      // A full or disabled session store shouldn't block launching T3.
-    }
-    location.assign(newSessionUrl);
-  }
   function changeAccess(agent: string, ids: PermissionId[]) {
     setAccess((current) => ({ ...current, [agent]: ids }));
   }
@@ -227,6 +173,14 @@ function App({ restored }: { restored: GraphSnapshot | null }) {
   }
   useEffect(() => {
     function keydown(e: KeyboardEvent) {
+      // Keys pressed in the app's dialogs over the graph, such as Settings, are theirs.
+      const target = e.target;
+      if (
+        target instanceof Element &&
+        target !== document.body &&
+        !target.closest("[data-polifenol]")
+      )
+        return;
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
         show("Search");
@@ -327,12 +281,29 @@ function App({ restored }: { restored: GraphSnapshot | null }) {
           </button>
         </nav>
         <div className="flex items-center gap-2 md:gap-4">
+          {organization.canInvite && (
+            <button
+              className="chip py-1.5 text-xs"
+              aria-label={gt`Invite member`}
+              onClick={() => void navigate({ to: "/settings/organization", hash: "invite-member" })}
+            >
+              <UserPlus size={14} />
+              <span className="hidden xl:inline">{gt`Invite member`}</span>
+            </button>
+          )}
           <button
             className="tool text-muted hover:text-ink"
             aria-label={"Switch to " + nextTheme + " theme"}
             onClick={toggleTheme}
           >
             {theme === "dark" ? <Sun /> : <Moon />}
+          </button>
+          <button
+            className="tool text-muted hover:text-ink"
+            aria-label={gt`Settings`}
+            onClick={() => void navigate({ to: "/settings" })}
+          >
+            <Settings />
           </button>
           <button
             className="flex items-center gap-2 text-muted hover:text-ink"
@@ -487,21 +458,17 @@ function App({ restored }: { restored: GraphSnapshot | null }) {
               <button
                 className="flex h-8 items-center justify-center gap-1.5 rounded-lg bg-accent px-2 font-semibold text-panel hover:brightness-110 @[540px]:px-3"
                 aria-label={newSession}
-                onClick={() => void launchSession()}
+                aria-expanded={popup === "session"}
+                onClick={() => setPopup(popup === "session" ? null : "session")}
               >
                 <Plus size={16} strokeWidth={2.4} />
                 <span className="hidden @[540px]:inline">{newSession}</span>
               </button>
-              {popup === "offline" && (
-                <div className="menu right-0 w-60 p-3" role="status">
-                  {gt`You're not connected to a server yet.`}
-                </div>
-              )}
+              {popup === "session" && <NewSession />}
             </div>
           </div>
           <FactoryMap
             key={reset}
-            startView={reset === 0 && restored ? restored.camera : initialView}
             onViewChange={(next) => {
               camera.current = next;
             }}
@@ -591,16 +558,11 @@ function App({ restored }: { restored: GraphSnapshot | null }) {
   );
 }
 
-initializeI18n();
-const { catalogLocale } = resolveWebLocaleSelection(
-  "system",
-  navigator.languages,
-  window.desktopBridge?.getPreferredSystemLanguages(),
-);
-createRoot(document.getElementById("root")!).render(
-  <GTProvider locale={catalogLocale}>
-    <PolifenolData>
-      <App restored={takeSnapshot()} />
+/** The organization's agent graph: the app's home page, mounted by PolifenolHome. */
+export default function PolifenolGraph({ live }: { readonly live: boolean }) {
+  return (
+    <PolifenolData live={live}>
+      <App />
     </PolifenolData>
-  </GTProvider>,
-);
+  );
+}

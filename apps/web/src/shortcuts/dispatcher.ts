@@ -124,12 +124,23 @@ function runScopes(scopes: readonly CommandScope[], event: KeyboardEvent, view: 
   return false;
 }
 
+let appShortcutPauses = 0;
+
+/** While the Polifenol graph is the page, its own keys (⌘K, Esc) win over the app's shortcuts. */
+export function pauseAppShortcuts(): () => void {
+  appShortcutPauses += 1;
+  return () => {
+    appShortcutPauses -= 1;
+  };
+}
+
 function dispatchCaptureKeyDown(event: KeyboardEvent, view: Window): void {
-  if (isInsideKeybindingCapture(event.target)) return;
+  if (appShortcutPauses > 0 || isInsideKeybindingCapture(event.target)) return;
   runScopes(captureScopes, event, view);
 }
 
 function dispatchKeyDown(event: KeyboardEvent, view: Window): void {
+  if (appShortcutPauses > 0) return;
   const consumed = runScopes(globalScopes, event, view) || event.defaultPrevented;
   for (const scope of observerScopes.slice()) {
     if (hears(scope, view)) scope.options.observe?.(event, consumed);
