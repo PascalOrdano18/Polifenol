@@ -2,6 +2,9 @@
  * The agent graph's own look, kept inside .factory-graph. It follows the app's light and dark
  * theme. muted, accent and warning are names the app has too, so they are set again in here.
  */
+/* Vite can transform this file on its own during development, outside the app stylesheet. */
+@import "tailwindcss/theme.css" layer(theme);
+
 @theme {
   --color-canvas: #f8f9fb;
   --color-panel: #fff;
@@ -33,8 +36,8 @@
       outline: 2px solid var(--color-accent);
       outline-offset: 2px;
     }
-    & h3 {
-      @apply mt-6 mb-2 text-[11px] font-semibold tracking-widest text-muted uppercase;
+    & h3:not(.orchestrator-chat *) {
+      @apply mt-6 mb-2 text-[11px] font-semibold tracking-widest text-(--muted) uppercase;
     }
   }
   .dark .factory-graph {
@@ -54,16 +57,110 @@
       filter: invert(1);
     }
   }
+
+  /* Chat uses muted and accent as surface colors. The graph uses them for text. */
+  .factory-graph .orchestrator-chat {
+    --background: var(--color-panel);
+    --card: var(--color-panel);
+    --app-theme-surface-raised: var(--color-hover);
+    --app-theme-toolbar-border: var(--color-line);
+    --surface-raised: var(--color-hover);
+    --foreground: var(--color-ink);
+    --contrast-foreground: var(--color-ink);
+    --contrast-muted-foreground: var(--color-muted);
+    --contrast-placeholder: var(--color-muted);
+    --contrast-border: var(--color-line);
+    --contrast-input: var(--color-line);
+    --contrast-ring: var(--color-accent);
+    --muted: var(--color-hover);
+    --contrast-accent: var(--color-hover);
+    --contrast-accent-foreground: var(--color-ink);
+    --primary: var(--color-accent);
+    --primary-foreground: var(--color-panel);
+    --message-surface: var(--color-hover);
+    --contrast-message-foreground: var(--color-ink);
+    --message-action: var(--color-accent);
+    --message-action-hover: color-mix(in srgb, var(--color-accent) 90%, var(--color-ink));
+    --message-action-foreground: var(--color-panel);
+  }
+}
+
+@keyframes graph-signal {
+  from {
+    stroke-dashoffset: 8;
+    opacity: 0;
+  }
+  15%,
+  82% {
+    opacity: 1;
+  }
+  to {
+    stroke-dashoffset: -100;
+    opacity: 0;
+  }
+}
+
+@keyframes graph-worker {
+  from {
+    opacity: 0;
+    scale: 0.45;
+  }
+  65% {
+    scale: 1.14;
+  }
+  to {
+    opacity: 1;
+    scale: 1;
+  }
+}
+
+@keyframes graph-merge {
+  from {
+    box-shadow: 0 0 0 0 color-mix(in srgb, currentColor 40%, transparent);
+  }
+  to {
+    box-shadow: 0 0 0 12px transparent;
+  }
+}
+
+@keyframes graph-arrival {
+  from {
+    opacity: 0.25;
+    transform: translateY(3px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 @layer components {
+  .factory-graph .graph-signal {
+    opacity: 0;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .factory-graph .graph-signal {
+      animation: graph-signal 1.8s ease-in-out;
+    }
+    .factory-graph .graph-worker {
+      animation: graph-worker 440ms ease-out;
+    }
+    .factory-graph .graph-merge {
+      animation: graph-merge 950ms ease-out;
+    }
+    .factory-graph :is(.graph-change, .graph-pull) {
+      animation: graph-arrival 320ms ease-out;
+    }
+  }
   .factory-graph {
+    /* The chat's desktop gutters normally assume the full window. */
+    .orchestrator-chat .chat-composer-lane,
+    .orchestrator-chat [data-chat-canvas] .messages-timeline-scroll {
+      padding-inline: 0.75rem;
+    }
+
     header[data-platform] {
       -webkit-app-region: drag;
-      height: 52px;
-    }
-    header[data-platform="mac"] {
-      padding-left: 96px;
     }
     header[data-platform="desktop"] {
       padding-right: 155px;
@@ -71,18 +168,19 @@
     header[data-platform] :is(button, .menu) {
       -webkit-app-region: no-drag;
     }
+    .factory-map {
+      --color-canvas: light-dark(#f9fafb, #111316);
+      --color-panel: light-dark(#fff, #191b20);
+      --color-wire: light-dark(#acb6c6, #596376);
+      --color-grid: light-dark(#e7eaef, #1c1f24);
+    }
     .map {
       background-image: radial-gradient(circle, var(--color-grid) 0.8px, transparent 1px);
       cursor: grab;
     }
     .node-tile {
-      background: var(--color-panel);
-      border: 1px solid color-mix(in srgb, currentColor 38%, var(--color-line));
-      border-radius: 16px;
-      box-shadow: 0 3px 8px #1118270b;
-    }
-    .node-mark {
-      border-radius: 50%;
+      background: var(--color-canvas);
+      border-radius: 18px;
     }
     .node-mark img {
       background: #fff;
@@ -90,41 +188,74 @@
       border-radius: 5px;
       filter: none !important;
     }
-    .cluster .node-mark {
-      border-radius: 11px;
+    .node-tile .node-mark {
+      outline: 3px solid transparent;
+      outline-offset: 2px;
+      transition:
+        outline-color 180ms ease-out,
+        scale 180ms ease-out,
+        box-shadow 180ms ease-out;
     }
-    .cluster::before {
-      content: "";
-      position: absolute;
-      inset: 3px 4px -5px;
-      background: color-mix(in srgb, currentColor 24%, var(--color-panel));
-      border: 1px solid color-mix(in srgb, currentColor 48%, var(--color-panel));
-      z-index: -1;
-      border-radius: 14px;
+    .node-tile[data-running="true"] .node-mark {
+      box-shadow: 0 0 14px color-mix(in srgb, var(--node-color) 23%, transparent);
     }
-    .node-tile:is(:hover, :focus-visible, [aria-pressed="true"]) {
-      outline: 2px solid var(--color-accent);
-      outline-offset: 3px;
+    .node-name {
+      color: var(--color-ink);
+      transition: color 150ms ease-out;
     }
-    .trace {
-      transition: stroke 0.16s;
+    .graph-node:hover .node-name,
+    .node-tile:is(:focus-visible, [aria-pressed="true"]) .node-name {
+      color: color-mix(in srgb, var(--node-color) 65%, var(--color-ink));
+    }
+    .graph-node:hover .node-tile .node-mark,
+    .node-tile:is(:focus-visible, [aria-pressed="true"]) .node-mark {
+      scale: 1.055;
+      outline-color: color-mix(in srgb, var(--node-color) 44%, transparent);
+      box-shadow: 0 0 16px color-mix(in srgb, var(--node-color) 22%, transparent);
+    }
+    .node-tile[aria-pressed="true"] .node-mark {
+      outline-color: color-mix(in srgb, var(--node-color) 76%, transparent);
+    }
+    .graph-node .node-tile:active .node-mark {
+      scale: 0.97;
+    }
+    .wire,
+    .wire-label {
+      transition: opacity 180ms ease-out;
+    }
+    .trace,
+    .wire-label rect {
+      transition:
+        stroke 180ms ease-out,
+        stroke-width 180ms ease-out;
+    }
+    .map[data-labels="false"] .wire:not(:hover, :focus-visible) .wire-label {
+      opacity: 0;
+      pointer-events: none;
     }
     .wire:is(:hover, :focus-visible, [data-active="true"]) {
       opacity: 1;
-      & .trace,
-      & rect {
+      & .trace {
         stroke: var(--color-accent);
-        stroke-width: 1.6;
+        stroke-width: 1.55;
       }
-      & text {
-        fill: var(--color-accent);
+    }
+    .wire:is(:hover, :focus-visible) rect {
+      stroke: var(--color-accent);
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .factory-map .graph-node .node-tile .node-mark {
+        scale: 1;
+      }
+      .factory-map :is(.wire, .wire-label, .wire-label rect, .trace, .node-mark, .node-name) {
+        transition: none;
       }
     }
     .muted {
       color: var(--color-muted);
     }
     .tab {
-      @apply flex items-center justify-center gap-2 border-b-2 border-transparent px-1 py-3 font-medium text-muted hover:text-ink aria-pressed:border-accent aria-pressed:text-accent;
+      @apply flex items-center justify-center gap-2 border-b-2 border-transparent px-1 py-3 font-medium text-(--muted) hover:text-ink aria-pressed:border-(--contrast-accent) aria-pressed:text-(--contrast-accent);
     }
     .floating,
     .menu {
@@ -140,7 +271,7 @@
       @apply px-2 py-2;
     }
     .segment {
-      @apply flex h-[30px] items-center gap-2 rounded-md px-3 text-muted hover:text-ink hover:bg-hover aria-pressed:bg-hover aria-pressed:text-ink;
+      @apply flex h-[30px] items-center gap-2 rounded-md px-3 text-(--muted) hover:text-ink hover:bg-hover aria-pressed:bg-hover aria-pressed:text-ink;
     }
     .row {
       @apply flex w-full shrink-0 items-center gap-3 rounded-lg px-1 py-3 text-left hover:bg-hover;

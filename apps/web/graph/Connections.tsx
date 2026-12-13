@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { T, useGT } from "gt-react";
 import {
   ArrowLeft,
   ArrowUpRight,
@@ -12,10 +13,12 @@ import {
   Users,
   X,
 } from "lucide-react";
+import { Button } from "../src/components/ui/button";
 import { useFactory } from "./context";
 import { type Agent, agentNode, groupOf, personName, withTools } from "./factory";
 import type { FormTarget } from "./Form";
 import { Identity, IntegrationIcon } from "./Identity";
+import { Integrations } from "./Integrations";
 
 const dragType = "application/x-polifenol-permission";
 const matches = (text: string, query: string) =>
@@ -216,7 +219,44 @@ function AgentAccess({
   );
 }
 
-export function Connections({ back, inspect, highlight, openForm, initialService }: Props) {
+export function Connections({ back, ...props }: Props) {
+  const gt = useGT();
+  const [showServices, setShowServices] = useState(props.initialService !== "");
+  return (
+    <section
+      aria-label="Company connections"
+      className="absolute inset-0 z-10 flex flex-col bg-canvas"
+    >
+      <div className="flex h-14 shrink-0 items-center gap-2 border-b border-line bg-panel px-3 sm:gap-4 sm:px-5">
+        <Button variant="ghost" size="icon-sm" aria-label={gt`Back`} onClick={back}>
+          <ArrowLeft />
+        </Button>
+        <h1 className="text-base font-semibold tracking-tight max-sm:sr-only">Connections</h1>
+        <Button
+          variant="ghost"
+          size="sm"
+          className="text-muted aria-pressed:bg-hover aria-pressed:text-ink"
+          aria-pressed={!showServices}
+          onClick={() => setShowServices(false)}
+        >
+          <T>Integrations</T>
+        </Button>
+        <Button
+          variant="ghost"
+          size="sm"
+          className="text-muted aria-pressed:bg-hover aria-pressed:text-ink"
+          aria-pressed={showServices}
+          onClick={() => setShowServices(true)}
+        >
+          <T>Graph services</T>
+        </Button>
+      </div>
+      {showServices ? <GraphServices {...props} /> : <Integrations />}
+    </section>
+  );
+}
+
+function GraphServices({ inspect, highlight, openForm, initialService }: Omit<Props, "back">) {
   const { graph, canEdit, quickSave } = useFactory();
   const { permissions, services } = graph;
   const agents = [...graph.agents.values()];
@@ -230,7 +270,7 @@ export function Connections({ back, inspect, highlight, openForm, initialService
   const [dragging, setDragging] = useState<string | null>(null);
   const [query, setQuery] = useState("");
   const [search, setSearch] = useState("");
-  const [filter, setFilter] = useState<"All" | "Connected" | "Selected">("All");
+  const [filter, setFilter] = useState<"All" | "Assigned" | "Selected">("All");
   const [notice, setNotice] = useState<{ agent: string; id: string; enable: boolean } | null>(null);
   useEffect(() => {
     if (!notice) return;
@@ -249,7 +289,7 @@ export function Connections({ back, inspect, highlight, openForm, initialService
   const using = rows.filter((row) => row.ids.length > 0);
   const subsets = {
     All: rows,
-    Connected: using,
+    Assigned: using,
     Selected: using.filter((row) => row.ids.includes(selected)),
   };
   const results = subsets[filter].filter(({ agent }) =>
@@ -281,15 +321,8 @@ export function Connections({ back, inspect, highlight, openForm, initialService
     setNotice({ agent: agent.id, id, enable });
   }
   return (
-    <section
-      aria-label="Company connections"
-      className="connections-page absolute inset-0 z-10 flex flex-col bg-canvas"
-    >
+    <div className="connections-page relative flex min-h-0 flex-1 flex-col">
       <div className="flex h-14 shrink-0 items-center gap-3 border-b border-line bg-panel px-3 sm:px-5">
-        <button className="tool" aria-label="Back from connections" onClick={back}>
-          <ArrowLeft />
-        </button>
-        <h1 className="text-base font-semibold tracking-tight">Connections</h1>
         <span className="hidden text-xs text-muted lg:inline">
           {services.length} services · {agents.length} agents
         </span>
@@ -313,7 +346,9 @@ export function Connections({ back, inspect, highlight, openForm, initialService
             ))}
           </select>
         )}
-        <span className="ml-auto hidden text-xs text-muted lg:block">Not enforced yet</span>
+        <span className="ml-auto text-xs text-muted">
+          <T>Graph only</T>
+        </span>
         {canEdit && (
           <button className="chip text-xs" onClick={() => openForm({ kind: "services", id: null })}>
             <Plus size={14} /> <span className="hidden sm:inline">Add service</span>
@@ -453,14 +488,14 @@ export function Connections({ back, inspect, highlight, openForm, initialService
                 <div className="flex flex-wrap items-center justify-between gap-1">
                   <h2 className="text-sm font-semibold">Agent access</h2>
                   <div className="flex gap-1 text-xs font-medium">
-                    {(["All", "Connected", "Selected"] as const).map((name) => (
+                    {(["All", "Assigned", "Selected"] as const).map((name) => (
                       <button
                         key={name}
                         className="segment px-2"
                         aria-pressed={filter === name}
                         onClick={() => setFilter(name)}
                       >
-                        {name} {subsets[name].length}
+                        {name === "Assigned" ? <T>Assigned</T> : name} {subsets[name].length}
                       </button>
                     ))}
                   </div>
@@ -518,6 +553,6 @@ export function Connections({ back, inspect, highlight, openForm, initialService
           </button>
         </div>
       )}
-    </section>
+    </div>
   );
 }

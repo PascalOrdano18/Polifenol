@@ -7,6 +7,12 @@ import { isElectron } from "./env";
  */
 export function landOnGraph() {
   const { pathname, search, hash } = window.location;
+  // Bookmarks from the standalone prototype now open the connected graph.
+  if (/^\/polifenol(?:\/index\.html|\/)?$/.test(pathname)) {
+    const target = isElectron ? `/${search}#/graph` : `/graph${search}${hash}`;
+    window.history.replaceState(window.history.state, "", target);
+    return;
+  }
   if (new URLSearchParams(search).has("polifenol")) return;
   if (isElectron) {
     if (hash === "" || hash === "#" || hash === "#/") {
@@ -14,5 +20,6 @@ export function landOnGraph() {
     }
     return;
   }
-  if (pathname === "/") window.history.replaceState(window.history.state, "", `/graph${hash}`);
+  if (pathname === "/")
+    window.history.replaceState(window.history.state, "", `/graph${search}${hash}`);
 }

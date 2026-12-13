@@ -17,6 +17,15 @@ import {
   Zap,
   type LucideIcon,
 } from "lucide-react";
+import { useQuietThreadShells } from "../src/state/entities";
+import {
+  FileActivity,
+  SessionActivity,
+  linkedPulls,
+  LinkedPullBadge,
+  type Sessions,
+} from "./NodeActivity";
+import { reveal } from "./WorkBranch";
 import { agentWarning, useFactory, useProjectTitle } from "./context";
 import {
   agentName,
@@ -33,7 +42,13 @@ import {
   waitingIn,
   waitingOn,
 } from "./factory";
-import { Identity, IntegrationIcon } from "./Identity";
+import { Identity, IntegrationIcon, serviceMark } from "./Identity";
+import {
+  SampleActivity,
+  SampleControls,
+  useSampleActivity,
+  type SampleRun,
+} from "./SampleActivity";
 
 /** Every kind of arrow has to say here what it does. */
 export const flowKinds: Record<
@@ -84,6 +99,7 @@ type Placed = Node & {
   x: number;
   y: number;
   size: number;
+  working: number;
   visibility: number;
   /** Where it sits in what holds it, and how far it moves on the map for all of that. */
   position: FactoryPosition;
@@ -102,8 +118,7 @@ type MapProps = {
 const initialView = { x: 0, y: 0, zoom: 1 };
 
 function expansion(zoom: number) {
-  const t = Math.min(1, Math.max(0, (zoom - 1.14) / 0.42));
-  return t * t * (3 - 2 * t);
+  return reveal(zoom, 1.14, 1.56);
 }
 
 const clamp = (value: number) => Math.round(Math.min(1, Math.max(0, value)) * 1000) / 1000;
@@ -161,6 +176,13 @@ const shownIn = ({ kind, inside }: Node) =>
 /** What comes out of it when zooming in. Nobody lays out the map for a computer's many chats. */
 const spreadOf = ({ kind, inside }: Node) => (kind === "place" ? [] : inside);
 
+function nodeSize(node: Node) {
+  const working = node.runs.filter(
+    (run) => run.state === "running" || run.state === "starting",
+  ).length;
+  return { working, size: 40 + 4 * Math.min(working, 4) };
+}
+
 function layout(
   nodes: readonly Node[],
   scope: Node | null,
@@ -171,10 +193,10 @@ function layout(
 ): Placed[] {
   const portrait = width < 950;
   const w = Math.min(portrait ? 620 : 1660, width);
-  const h = Math.min(1060, height);
+  const detail = reveal(zoom, 1.39, 2);
+  const h = Math.min(1060, Math.max(height, 705 + 335 * detail));
   const spread = Math.max(1, zoom);
   const progress = expansion(zoom);
-  const size = 46;
   // A chat is gone once it is settled, so it has no place of its own to be dragged to.
   const areaOf = (node: Node, area: Point) => (portrait || node.kind === "chat" ? null : area);
   if (scope) {
@@ -191,7 +213,7 @@ function layout(
         y: portrait
           ? (index - (count - 1) / 2) * step * h * spread
           : (position.y - 0.5) * h * spread,
-        size,
+        ...nodeSize(node),
         visibility: 1,
       };
     });
@@ -213,7 +235,8 @@ function layout(
     lanes.push({ nodes: pair, top: total, height: rows });
     total += rows;
   }
-  const unit = ((h - 80) / Math.min(24, Math.max(12, total))) * (1 + 0.34 * progress);
+  const unit =
+    ((h - 80) / Math.min(24, Math.max(12, total))) * (1 + 0.34 * progress + 1.55 * detail);
 
   return nodes.flatMap((group): Placed[] => {
     const position = spots[group.key]!;
@@ -228,7 +251,8 @@ function layout(
     }
     const shown = spreadOf(group);
     const count = shown.length;
-    if (!progress || !count) return [{ ...group, position, area, x, y, size, visibility: 1 }];
+    if (!progress || !count)
+      return [{ ...group, position, area, x, y, ...nodeSize(group), visibility: 1 }];
 
     // Each child starts at its parent's position. Flows follow it out.
     const room = { x: w * 0.182 * progress * spread, y: h * 0.387 * progress * spread };
@@ -244,12 +268,20 @@ function layout(
         area: areaOf(node, room),
         x: x + dx,
         y: y + dy,
-        size,
+        ...nodeSize(node),
         visibility: progress,
       };
     });
     if (progress < 1)
-      children.unshift({ ...group, position, area, x, y, size, visibility: 1 - progress });
+      children.unshift({
+        ...group,
+        position,
+        area,
+        x,
+        y,
+        ...nodeSize(group),
+        visibility: 1 - progress,
+      });
     return children;
   });
 }
@@ -350,6 +382,7 @@ function Wire({
   b,
   flow,
   label: name,
+  pulse,
   active,
   muted,
   curve,
@@ -360,6 +393,7 @@ function Wire({
   b: Placed;
   flow: Flow;
   label: string;
+  pulse: string | undefined;
   active: boolean;
   muted: boolean;
   curve: ReturnType<typeof route>;
@@ -374,7 +408,7 @@ function Wire({
     <g
       className="wire cursor-pointer outline-none"
       data-active={active}
-      opacity={(muted ? 0.16 : 1) * Math.min(a.visibility, b.visibility)}
+      opacity={(muted ? 0.08 : pulse ? 1 : 0.55) * Math.min(a.visibility, b.visibility)}
       onClick={open}
       role="button"
       tabIndex={0}
@@ -391,10 +425,23 @@ function Wire({
         className="trace"
         d={path}
         stroke="var(--color-wire)"
-        strokeWidth="1.45"
+        strokeWidth="1.25"
         fill="none"
         strokeDasharray={flow.type === "message" ? "5 5" : undefined}
       />
+      {!muted && pulse && (
+        <path
+          key={pulse}
+          className="graph-signal pointer-events-none"
+          d={path}
+          pathLength={100}
+          fill="none"
+          stroke="var(--color-accent)"
+          strokeWidth="2.5"
+          strokeLinecap="round"
+          strokeDasharray="8 100"
+        />
+      )}
       {space > width + 35 && (
         <g
           transform={arrow(Math.abs(a.x - b.x) < Math.abs(a.y - b.y) * 0.45 ? 32 : width / 2 + 12)}
@@ -409,7 +456,7 @@ function Wire({
         </g>
       )}
       {width > 0 && (
-        <g transform={`translate(${x} ${y})`}>
+        <g className="wire-label" transform={`translate(${x} ${y})`}>
           <rect
             x={-width / 2}
             y="-13"
@@ -447,6 +494,11 @@ function GraphNode({
   zoom,
   compact,
   movable,
+  showActivity,
+  sample,
+  playing,
+  focus,
+  sessions,
 }: {
   node: Placed;
   open: () => void;
@@ -456,6 +508,11 @@ function GraphNode({
   zoom: number;
   compact: boolean;
   movable: boolean;
+  showActivity: boolean;
+  sample: SampleRun | undefined;
+  playing: boolean;
+  focus: (agent: string) => void;
+  sessions: Sessions;
 }) {
   const factory = useFactory();
   const { graph, viewer } = factory;
@@ -466,26 +523,28 @@ function GraphNode({
   const project = useProjectTitle();
   const waiting = waitingIn(node);
   const mine = waitingOn(node, viewer).length > 0;
-  const status = nodeStatus(node);
+  const status = sample && !sample.merged ? "Running" : nodeStatus(node);
   const owner = members.find((agent) => agent.id === waiting[0]?.agent)?.owner;
-  const working =
-    node.kind === "chat"
-      ? 0
-      : node.runs.filter((run) => run.state === "running" || run.state === "starting").length;
+  const working = node.kind === "chat" ? 0 : node.working;
   const warning = members.map((agent) => agentWarning(agent, factory)).find(Boolean);
+  const pulls = muted ? [] : linkedPulls(node, factory.server, sessions);
+  // Subscribe to thread detail only on visible, expanded leaves.
+  const thread =
+    showActivity && !cluster && !muted
+      ? node.runs.find(
+          (run) => run.environment === factory.server && run.thread && sessions.has(run.thread),
+        )?.thread
+      : undefined;
+  const session = thread && sessions.get(thread);
+  const mark = serviceMark(node);
   const logos = integrations(graph, node)
     .map((id) => graph.definitions.services[id]!.name)
     .filter(
-      (tool) =>
-        tool !== "OpenAI" &&
-        tool !== "Anthropic" &&
-        tool !== "Agents" &&
-        !(node.name === "Slack Intake" && tool === "Slack") &&
-        !(node.name === "GitHub Sync" && tool === "GitHub"),
+      (tool) => tool !== "OpenAI" && tool !== "Anthropic" && tool !== "Agents" && tool !== mark,
     );
   return (
     <div
-      className="graph-node absolute -translate-x-1/2 -translate-y-1/2 hover:z-10 focus-within:z-10"
+      className="graph-node group/node absolute -translate-x-1/2 -translate-y-1/2 hover:z-10 focus-within:z-10"
       style={{
         left: node.x,
         top: node.y,
@@ -493,14 +552,17 @@ function GraphNode({
         height: size + 20,
         color: node.color,
         opacity: (muted ? 0.23 : 1) * node.visibility,
-        scale: (0.4 + 0.6 * node.visibility) * (compact ? 1 - 0.26 * expansion(zoom) : 1),
+        scale:
+          (0.4 + 0.6 * node.visibility) *
+          (compact ? 1 - 0.26 * expansion(zoom) + 0.34 * Math.min(1, Math.max(0, zoom - 2)) : 1),
       }}
       inert={node.visibility < 0.5}
     >
       <button
         type="button"
         data-node={node.key}
-        className={`node-tile relative flex size-full items-center gap-2.5 px-2 text-left ${movable ? "cursor-grab active:cursor-grabbing" : ""} ${cluster ? "cluster" : ""}`}
+        data-running={status === "Running"}
+        className={`node-tile relative flex size-full items-center gap-3 px-2 text-left ${movable ? "cursor-grab active:cursor-grabbing" : ""}`}
         aria-label={
           node.name +
           ", " +
@@ -509,36 +571,33 @@ function GraphNode({
           (warning ? ", " + warning : "") +
           (cluster ? `, open ${node.kind} details` : "")
         }
-        style={{ color: node.color }}
+        style={{ "--node-color": node.color } as React.CSSProperties}
         aria-pressed={selected}
         onClick={open}
         onDoubleClick={expand}
       >
-        <span
-          className="node-mark relative grid shrink-0 place-items-center"
-          style={{ width: size, height: size, background: node.color }}
-        >
+        <span className="relative shrink-0">
           <Identity node={node} size={size} tile />
           <span
-            className="absolute -right-0.5 -bottom-0.5 size-3 rounded-full border-2 border-panel"
+            className="absolute -right-0.5 -bottom-0.5 size-3 rounded-full border-2 border-canvas"
             style={{ background: statusColors[status] }}
           />
         </span>
         <span className="min-w-0 flex-1">
           <span
-            className={`font-semibold tracking-tight text-ink ${node.kind === "chat" ? "line-clamp-2 text-[12px] leading-4 wrap-anywhere" : "block truncate text-[13px] leading-5"}`}
+            className={`node-name font-semibold tracking-tight ${node.kind === "chat" ? "line-clamp-2 text-xs leading-4 wrap-anywhere" : "block truncate text-sm leading-5"}`}
           >
             {node.name}
           </span>
           <span
-            className={`flex h-4 items-center gap-1.5 ${node.kind === "chat" ? "mt-0.5" : "mt-1"}`}
+            className={`flex h-4 items-center gap-2 ${node.kind === "chat" ? "mt-0.5" : "mt-1"}`}
           >
             {vercel ? (
-              <span className="truncate text-[11px] font-medium text-muted">
+              <span className="truncate text-xs font-medium text-muted">
                 {offline ? "Offline" : "Vercel project"}
               </span>
             ) : cluster ? (
-              <span className="mr-0.5 flex items-center gap-1 border-r border-line pr-1.5 text-[11px] font-medium text-muted last:border-0">
+              <span className="flex items-center gap-1 text-xs font-medium text-muted">
                 {node.kind === "place" ? <MessagesSquare size={12} /> : <Layers size={12} />}
                 {offline ? "Offline" : node.inside.length}
               </span>
@@ -546,35 +605,66 @@ function GraphNode({
             {node.kind === "chat" && (
               <span className="truncate text-[11px] text-muted">{project(node.runs[0]!)}</span>
             )}
-            {logos.slice(0, 3).map((tool) => (
+            {logos.slice(0, 2).map((tool) => (
               <IntegrationIcon key={tool} name={tool} size={14} />
             ))}
-            {logos.length > 3 && (
-              <span className="text-[10px] text-muted">+{logos.length - 3}</span>
+            {logos.length > 2 && (
+              <span className="text-[10px] text-muted">+{logos.length - 2}</span>
             )}
           </span>
         </span>
         {waiting.length > 0 && (
           <span
-            className={`absolute -top-3.5 right-1 flex items-center gap-1 whitespace-nowrap rounded-md border px-1.5 py-0.5 text-[10px] font-semibold ${mine ? "border-warning/40 bg-notice text-warning" : "border-line bg-panel text-muted"}`}
+            className={`absolute -top-4 left-2 flex h-6 max-w-full items-center gap-1.5 rounded-full px-2 text-[11px] font-semibold whitespace-nowrap ${mine ? "bg-notice text-warning" : "bg-canvas text-muted"}`}
           >
-            <Hand size={11} />
-            {mine ? "You" : owner ? personName(graph, owner).split(" ")[0] : "Waiting"}
+            <Hand size={13} />
+            <span className="truncate">
+              {mine ? "You" : owner ? personName(graph, owner).split(" ")[0] : "Waiting"}
+            </span>
           </span>
         )}
         {(working > 0 || warning) && (
-          <span className="absolute right-1.5 -bottom-2.5 flex items-center gap-1 rounded-md border border-line bg-panel px-1.5 py-0.5 text-[11px] font-semibold whitespace-nowrap text-ink">
+          <span className="absolute right-1.5 -bottom-2.5 flex items-center gap-1 rounded-md bg-canvas px-1.5 py-0.5 text-[11px] font-semibold whitespace-nowrap text-ink">
             {warning && <TriangleAlert size={12} className="text-warning" />}
             {working > 0 && working + " running"}
           </span>
         )}
       </button>
+      <div
+        className={`absolute top-full left-2 flex w-[calc(100%-1rem)] flex-col items-start gap-0.5 text-ink ${working > 0 ? "mt-3" : ""}`}
+      >
+        {sample && !muted && (
+          <SampleActivity
+            key={sample.number}
+            run={sample}
+            playing={playing}
+            zoom={zoom}
+            focus={() => focus(sample.agent)}
+          />
+        )}
+        {session && zoom > 1.5 ? (
+          <SessionActivity session={session} pulls={pulls} zoom={zoom} />
+        ) : (
+          <>
+            {pulls.length > 0 && <LinkedPullBadge pulls={pulls} expanded={false} />}
+            {session && <FileActivity session={session} />}
+          </>
+        )}
+      </div>
     </div>
   );
 }
 
 export function FactoryMap({ place, scope, enter, selected, select, filters }: MapProps) {
-  const { graph, viewer, canEdit } = useFactory();
+  const { graph, viewer, canEdit, environmentId, server } = useFactory();
+  const activity = useSampleActivity(scope, filters.mine);
+  const samples = new Map<string, SampleRun>(activity.runs.map((run) => [run.agent, run]));
+  const shells = useQuietThreadShells();
+  const sessions = new Map(
+    shells
+      .filter((session) => session.environmentId === environmentId)
+      .map((session) => [session.id, session]),
+  );
   const canvas = useRef<HTMLDivElement>(null);
   const pointers = useRef(new Map<number, Point>());
   const moved = useRef(false);
@@ -597,10 +687,10 @@ export function FactoryMap({ place, scope, enter, selected, select, filters }: M
     // Track the latest wheel or pinch target with one animation loop.
     if (frame.current) return;
     let current = view;
-    let last = performance.now();
+    let last: number | undefined;
     function tick(now: number) {
       const goal = target.current;
-      const amount = 1 - Math.exp(-Math.max(0, now - last) / 52);
+      const amount = 1 - Math.exp(-(last === undefined ? 16 : Math.max(0, now - last)) / 52);
       last = now;
       current = {
         zoom: current.zoom + (goal.zoom - current.zoom) * amount,
@@ -621,20 +711,53 @@ export function FactoryMap({ place, scope, enter, selected, select, filters }: M
     frame.current = requestAnimationFrame(tick);
   }
   const { width, height } = bounds;
-  const landscape = width >= 840 || (width >= 700 && height <= 500);
+  // A laptop with the chat docked still has room for the saved layout and drag handles.
+  const landscape = width >= 700;
   const fit = Math.max(
     0.1,
     landscape ? Math.min(1, width / 1220, height / 705) : Math.min(1, width / 462, height / 940),
   );
   const saved = graph.definitions.layout;
-  const nodes = layout(
-    graph.nodes,
-    scope,
-    drag ? { ...saved, [drag.key]: drag.position } : saved,
-    landscape ? width / fit : Math.min(820, width / fit),
-    height / fit,
-    view.zoom,
-  );
+  const layoutAt = (zoom: number) =>
+    layout(
+      graph.nodes,
+      scope,
+      drag ? { ...saved, [drag.key]: drag.position } : saved,
+      landscape ? width / fit : Math.min(820, width / fit),
+      height / fit,
+      zoom,
+    );
+  const nodes = layoutAt(view.zoom);
+  function focus(agent: string) {
+    const zoom = 4.5;
+    const node = layoutAt(zoom).find((item) => item.kind === "agent" && item.id === agent);
+    if (node) center(node, zoom);
+  }
+  function center(node: Placed, zoom: number) {
+    const offset = 80 * reveal(zoom, 1.5, 2.3) + 35 * reveal(zoom, 2.3, 4.3);
+    moveCamera({ zoom, x: -node.x * fit, y: -(node.y + offset) * fit }, true);
+  }
+  function pulse(flow: Flow) {
+    if (activity.playing) {
+      const outgoing = samples.get(flow.from);
+      const incoming = samples.get(flow.to);
+      if (incoming?.age === 0) return "start-" + incoming.number;
+      if (outgoing && [5, 12, 15].includes(outgoing.age))
+        return outgoing.number + "-" + outgoing.age;
+    }
+    if (flow.type !== "summon") return;
+    const parents = graph.agents.get(flow.from)?.runs;
+    for (const run of graph.agents.get(flow.to)?.runs ?? []) {
+      if (run.environment !== server || !run.thread || run.state !== "running") continue;
+      const session = sessions.get(run.thread);
+      const parent = session?.delegatedFrom;
+      if (
+        parent?.environmentId === environmentId &&
+        parents?.some((item) => item.environment === server && item.thread === parent.threadId)
+      )
+        return run.id;
+    }
+  }
   const links = linkNodes(graph, nodes);
   const [hover, setHover] = useState<string | null>(null);
   const small = width < 960 || height < 560;
@@ -642,7 +765,7 @@ export function FactoryMap({ place, scope, enter, selected, select, filters }: M
   useEffect(() => () => window.clearTimeout(pendingClick.current), []);
   const { zoom } = view;
   const scale = Math.min(zoom, 1) * fit;
-  const wires = placeWires(nodes, links, zoom >= 0.95 && filters.labels && !small, scope !== null);
+  const wires = placeWires(nodes, links, zoom >= 0.95 && !small, scope !== null);
   const selectedNode = selected && "node" in selected ? nodeAt(graph, selected.node) : null;
   const active = (node: Node) =>
     selectedNode !== null &&
@@ -667,6 +790,36 @@ export function FactoryMap({ place, scope, enter, selected, select, filters }: M
     return () => observer.disconnect();
   }, []);
 
+  function zoomIn(factor: number, x = 0, y = 0) {
+    const previous = target.current;
+    const zoom = Math.min(4.5, previous.zoom * factor);
+    if (zoom <= 1.5) {
+      zoomAt(factor, x, y);
+      return;
+    }
+    const distance = (node: Placed) =>
+      Math.hypot(
+        previous.x + (node.x * fit * previous.zoom) / zoom,
+        previous.y + (node.y * fit * previous.zoom) / zoom,
+      );
+    const nearest = layoutAt(zoom)
+      .filter(
+        (node) =>
+          (node.kind === "agent" || node.kind === "chat") &&
+          involved(node) &&
+          (!filters.mine || mine(node)) &&
+          (!filters.kind ||
+            graph.flows.some(
+              (flow) =>
+                flow.type === filters.kind && (flow.from === node.id || flow.to === node.id),
+            )) &&
+          (node.runs.length > 0 || samples.has(node.id)),
+      )
+      .sort((a, b) => distance(a) - distance(b))[0];
+    if (nearest && distance(nearest) < Math.max(width, height) / 2) center(nearest, zoom);
+    else zoomAt(factor, x, y);
+  }
+
   function zoomAt(factor: number, x = 0, y = 0) {
     const previous = target.current;
     const next = previous.zoom * factor;
@@ -674,16 +827,26 @@ export function FactoryMap({ place, scope, enter, selected, select, filters }: M
       enter(null);
       return;
     }
-    const scale = Math.max(0.56, Math.min(next, 2.4));
+    const scale = Math.max(0.56, Math.min(next, 4.5));
     if (scale === previous.zoom) return;
-    moveCamera(
-      {
-        zoom: scale,
-        x: x - ((x - previous.x) * scale) / previous.zoom,
-        y: y - ((y - previous.y) * scale) / previous.zoom,
-      },
-      true,
-    );
+    const ratio = scale / previous.zoom;
+    const nextView = {
+      zoom: scale,
+      x: x - (x - previous.x) * ratio,
+      y: y - (y - previous.y) * ratio,
+    };
+    // Vertical spacing grows to fit worker nodes. Keep the agent under the pointer anchored.
+    if (Math.max(previous.zoom, scale) > 1.39 && Math.min(previous.zoom, scale) < 2) {
+      const distance = (node: Placed) =>
+        Math.hypot(previous.x + node.x * fit - x, previous.y + node.y * fit - y);
+      const anchor = layoutAt(previous.zoom).sort((a, b) => distance(a) - distance(b))[0];
+      const match = anchor && layoutAt(scale).find((node) => node.key === anchor.key);
+      if (anchor && match) {
+        nextView.x += (anchor.x * ratio - match.x) * fit;
+        nextView.y += (anchor.y * ratio - match.y) * fit;
+      }
+    }
+    moveCamera(nextView, true);
   }
 
   useEffect(() => {
@@ -691,21 +854,22 @@ export function FactoryMap({ place, scope, enter, selected, select, filters }: M
     function wheel(event: WheelEvent) {
       event.preventDefault();
       const rect = element.getBoundingClientRect();
-      zoomAt(
-        Math.exp(-event.deltaY * (event.ctrlKey ? 0.012 : 0.002)),
-        event.clientX - rect.left - width / 2,
-        event.clientY - rect.top - height / 2,
-      );
+      const factor = Math.exp(-event.deltaY * (event.ctrlKey ? 0.012 : 0.002));
+      const x = event.clientX - rect.left - width / 2;
+      const y = event.clientY - rect.top - height / 2;
+      if (factor > 1 && Math.hypot(x, y) < 60) zoomIn(factor, x, y);
+      else zoomAt(factor, x, y);
     }
     element.addEventListener("wheel", wheel, { passive: false });
     return () => element.removeEventListener("wheel", wheel);
   });
 
   return (
-    <div className="relative h-full min-w-0 flex-1 overflow-hidden">
+    <div className="factory-map relative h-full min-w-0 flex-1 overflow-hidden bg-canvas">
       <div
         ref={canvas}
         className="map absolute inset-0 touch-none select-none active:cursor-grabbing"
+        data-labels={filters.labels}
         style={{
           backgroundPosition: `calc(50% + ${view.x}px) calc(50% + ${view.y}px)`,
           backgroundSize: `${23 * zoom}px ${23 * zoom}px`,
@@ -789,6 +953,7 @@ export function FactoryMap({ place, scope, enter, selected, select, filters }: M
                   a={a}
                   b={b}
                   flow={flow}
+                  pulse={pulse(flow)}
                   label={agentName(graph, flow.from) + " → " + agentName(graph, flow.to)}
                   active={
                     hover
@@ -814,9 +979,18 @@ export function FactoryMap({ place, scope, enter, selected, select, filters }: M
             <GraphNode
               key={node.key}
               node={node}
+              sessions={sessions}
+              sample={node.members.map((member) => samples.get(member.id)).find(Boolean)}
+              playing={activity.playing}
+              focus={focus}
               zoom={zoom}
               compact={!landscape && !scope}
               movable={canEdit && node.area !== null}
+              showActivity={
+                (zoom > 1.5 || hover === node.key) &&
+                Math.abs(view.x + node.x * scale) < width / 2 + 160 * scale &&
+                Math.abs(view.y + (node.y + 115) * scale) < height / 2 + 155 * scale
+              }
               selected={active(node)}
               muted={(filters.mine && !mine(node)) || !relevant(node)}
               open={() => {
@@ -847,7 +1021,10 @@ export function FactoryMap({ place, scope, enter, selected, select, filters }: M
           )}
         </button>
       )}
-      <div className="floating absolute bottom-5 left-5 flex items-center p-1">
+      <div className={`absolute left-4 ${scope ? "top-16" : "top-4"}`}>
+        <SampleControls activity={activity} />
+      </div>
+      <div className="absolute bottom-4 left-4 flex items-center rounded-lg bg-canvas p-1">
         <button className="tool" aria-label="Zoom out" onClick={() => zoomAt(1 / 1.2)}>
           <Minus />
         </button>
@@ -858,7 +1035,7 @@ export function FactoryMap({ place, scope, enter, selected, select, filters }: M
         >
           {Math.round(zoom * 100)}%
         </button>
-        <button className="tool" aria-label="Zoom in" onClick={() => zoomAt(1.2)}>
+        <button className="tool" aria-label="Zoom in" onClick={() => zoomIn(1.2)}>
           <Plus />
         </button>
         <span className="mx-1 h-4 w-px bg-line" />
@@ -866,7 +1043,7 @@ export function FactoryMap({ place, scope, enter, selected, select, filters }: M
           <RotateCcw size={14} /> Reset
         </button>
       </div>
-      <div className="pointer-events-none absolute bottom-8 left-1/2 hidden -translate-x-1/2 gap-5 text-xs text-muted md:flex">
+      <div className="pointer-events-none absolute bottom-8 left-1/2 hidden -translate-x-1/2 gap-5 text-xs text-muted @[840px]:flex">
         {Object.entries(statusColors).map(([status, color]) => (
           <span className="flex items-center gap-2" key={status}>
             <span className="size-1.5 rounded-full" style={{ background: color }} />
@@ -874,7 +1051,7 @@ export function FactoryMap({ place, scope, enter, selected, select, filters }: M
           </span>
         ))}
       </div>
-      {!small && (
+      {!small && (zoom !== 1 || view.x !== 0 || view.y !== 0) && (
         <button
           className="floating absolute right-5 bottom-5 overflow-hidden"
           aria-label="Recenter map"

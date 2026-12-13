@@ -20,6 +20,7 @@ import {
   ChartPie,
   TrendingUp,
   Mail,
+  Users,
   Split,
   Contact,
   RadioTower,
@@ -135,6 +136,7 @@ const icons: Record<string, LucideIcon> = {
   "BI Publisher": ChartPie,
   Growth: TrendingUp,
   Lifecycle: Mail,
+  Email: Mail,
   "Experiment Lead": Split,
   "Audience Sync": Contact,
   Reliability: RadioTower,
@@ -145,7 +147,7 @@ const icons: Record<string, LucideIcon> = {
 };
 
 export function IntegrationIcon({ name, size = 14 }: { name: string; size?: number }) {
-  const src = logos[name];
+  const src = Object.hasOwn(logos, name) ? logos[name] : undefined;
   if (src)
     return (
       <img
@@ -160,8 +162,16 @@ export function IntegrationIcon({ name, size = 14 }: { name: string; size?: numb
         }
       />
     );
-  const Icon = icons[name] ?? Layers;
+  const Icon = Object.hasOwn(icons, name) ? icons[name]! : Layers;
   return <Icon size={size} aria-label={name} className="text-muted" />;
+}
+
+const defaultIcons = { team: Users, agent: Bot, chat: MessageSquare, place: Monitor };
+
+/** A service named first in an agent's title can serve as its mark. */
+export function serviceMark(node: Pick<Node, "kind" | "name">) {
+  const [service] = node.name.split(" ", 1);
+  return node.kind === "agent" && service && Object.hasOwn(logos, service) ? service : null;
 }
 
 export function Identity({
@@ -176,34 +186,28 @@ export function Identity({
   // Chats and computers are named by people, so their names say nothing about what they are.
   const { graph } = useFactory();
   const named = node.kind === "team" || node.kind === "agent";
-  const Icon = named ? (icons[node.name] ?? Bot) : node.kind === "chat" ? MessageSquare : Monitor;
-  const provider = !named
-    ? node.kind === "place" && isVercel(graph.definitions, node.id)
-      ? "Vercel"
-      : null
-    : node.name === "Slack Intake"
-      ? "Slack"
-      : node.name === "GitHub Sync"
-        ? "GitHub"
-        : null;
+  const cluster = node.kind === "team" || node.kind === "place";
+  const mark = cluster ? "node-mark rounded-[28%]" : "node-mark rounded-full";
+  const Icon =
+    named && Object.hasOwn(icons, node.name) ? icons[node.name]! : defaultIcons[node.kind];
+  const provider =
+    node.kind === "place" && isVercel(graph.definitions, node.id) ? "Vercel" : serviceMark(node);
   return (
     <span
-      className={
-        tile ? "grid shrink-0 place-items-center" : "grid shrink-0 place-items-center rounded-lg"
-      }
+      className={`grid shrink-0 place-items-center ${tile ? mark : "rounded-lg"}`}
       style={{
         width: size,
         height: size,
-        color: tile ? "light-dark(#fff, #10151e)" : node.color,
+        color: tile ? "light-dark(#fff, #12151b)" : node.color,
         backgroundColor: tile
-          ? undefined
+          ? node.color
           : `color-mix(in srgb, ${node.color} 14%, var(--color-panel))`,
       }}
     >
       {provider ? (
-        <IntegrationIcon name={provider} size={Math.round(size * (tile ? 0.48 : 0.6))} />
+        <IntegrationIcon name={provider} size={Math.round(size * (tile ? 0.62 : 0.6))} />
       ) : (
-        <Icon size={Math.round(size * (tile ? 0.46 : 0.57))} strokeWidth={1.7} />
+        <Icon size={Math.round(size * (tile ? 0.54 : 0.57))} strokeWidth={tile ? 1.8 : 1.7} />
       )}
     </span>
   );
